@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+/*
+ * Verde de lousa, usado só no nome, nos botões e no foco. O resto é neutro, para cansar menos à noite:
+ * no escuro, o fundo não é preto puro nem o texto é branco puro.
+ */
+:root {
+  color-scheme: light dark;
+
+  --background: oklch(0.98 0.004 165);
+  --foreground: oklch(0.25 0.015 165);
+  --primary: oklch(0.42 0.075 165);
+  --primary-foreground: oklch(0.98 0.004 165);
+  --ring: oklch(0.42 0.075 165);
+  --radius: 0.5rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(0.21 0.012 165);
+    --foreground: oklch(0.89 0.01 165);
+    --primary: oklch(0.8 0.08 165);
+    --primary-foreground: oklch(0.21 0.012 165);
+    --ring: oklch(0.8 0.08 165);
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-ring: var(--ring);
+  --radius-md: var(--radius);
+}
+
+@layer base {
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-4 outline-ring;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

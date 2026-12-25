@@ -20,6 +20,13 @@ Cada agente tem uma ficha em `.claude/agents/`. A sessão principal é o **líde
 - Sem contato com terceiros, cadastro, publicação, compra ou envio de mensagem.
 - Se um site recusar o acesso (403, captcha, login), não contorne. Registre e siga.
 
+## Economia do limite
+Medição e motivos em `docs/uso.md`.
+- **Comando demorado:** rode em segundo plano, com log em arquivo, e confira no máximo a cada 4 minutos. Esperar mais de 5 regrava todo o contexto.
+- **Saída longa:** até 10 mil caracteres. O log completo fica em arquivo, e você lê o trecho com `grep` ou `tail`.
+- **Correção depois do relatório:** vai para um agente novo, com arquivo, linha, defeito, decisões e critério de pronto. O antigo só é retomado em até 5 minutos.
+- **Economia nunca corta** teste, revisão de segurança ou conferência de fonte.
+
 ## Relatório final
 Curto, nesta ordem: arquivos, o que rodou e o resultado, decisões, pedidos ao líder e **o que não foi testado ou não foi encontrado**.
 

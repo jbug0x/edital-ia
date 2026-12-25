@@ -26,3 +26,6 @@ next-env.d.ts
 
 # Editais baixados: só o endereço e o hash entram no Git
 avaliacao/pdfs/
+
+# Estratégia: fora do Git enquanto o repositório for público
+docs/marketing/

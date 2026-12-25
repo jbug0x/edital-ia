@@ -30,7 +30,7 @@ Curto, nesta ordem: arquivos, o que rodou e o resultado, decisões, pedidos ao l
 | Líder | Raiz, `packages/config`, `.claude/`, `docs/` que não são de outro |
 | Backend | `packages/banco`, `packages/extracao`, `apps/worker`, `apps/leitor`, `apps/app/src/servidor`, `apps/app/src/app/api` |
 | Frontend | `apps/app`, menos as pastas do backend |
-| UI/UX | `docs/design.md`, `prototipo/` |
+| UI/UX | `docs/design.md`, `docs/design-pesquisa.md`, `prototipo/` |
 | DevOps | `compose*.yaml`, `infra/` (menos `infra/testes`), `.github/`, `.env.example`, `.dockerignore`, `docs/desenvolvimento.md` |
 | QA | `e2e/`, `packages/banco/testes`, `apps/leitor/testes`, `infra/testes` |
 | Pesquisador | `avaliacao/` |

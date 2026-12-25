@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>Protótipo do edital-app</title>
+    <link rel="icon" href="simbolo.svg" />
+    <link rel="stylesheet" href="estilo.css" />
+  </head>
+  <body>
+    <a class="pular" href="#conteudo" data-acao="pular">Pular para o conteúdo</a>
+    <div class="faixa" role="region" aria-label="Sobre o protótipo">
+      <span>Dados fictícios</span>
+      <span class="faixa-acoes">
+        <a href="#/">Todas as telas</a>
+        <button type="button" data-acao="tema">Tema: sistema</button>
+      </span>
+    </div>
+    <div id="raiz"></div>
+    <div id="aviso-vivo" class="so-leitor" role="status"></div>
+    <dialog id="pagina-cheia" aria-labelledby="pagina-titulo"></dialog>
+    <noscript>Este protótipo precisa de JavaScript.</noscript>
+    <script src="dados.js"></script>
+    <script src="telas.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

@@ -35,10 +35,14 @@ Curto, nesta ordem: arquivos, o que rodou e o resultado, decisões, pedidos ao l
 | QA | `e2e/`, `packages/banco/testes`, `apps/leitor/testes`, `infra/testes` |
 | Pesquisador | `avaliacao/` |
 | Marketing | `docs/marketing/` |
+| Vigia | `docs/uso.md`, `.claude/scripts/uso.mjs` |
+| Segurança | `testes-seguranca/` |
 
 ## Como o líder conduz
 1. Lê a etapa em `roadmap.md` e escreve o contrato da rodada: entregas, interfaces e portas de cada agente.
 2. Dispara os agentes em paralelo.
 3. Revisa o código e confere pelo menos uma afirmação de cada relatório.
 4. Devolve cada defeito ao responsável, e o QA testa de novo.
-5. Roda a bateria completa, faz os commits, confere o CI e para no fim da etapa.
+5. Depois do QA, a Segurança ataca o ambiente local. Falha aberta não vai para o repositório, que é público.
+6. Roda a bateria completa, faz os commits, confere o CI e para no fim da etapa.
+7. O Vigia mede o consumo da rodada uma vez e propõe economia.

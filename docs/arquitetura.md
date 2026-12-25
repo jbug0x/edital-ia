@@ -1,9 +1,9 @@
 # Arquitetura
 
-Este documento descreve o que será construído. Nada disto existe ainda.
+Este documento descreve o destino. Hoje existe a base (etapa 1): containers, redes, banco com RLS, fila e verificação de saúde. O caminho de um edital, a IA e o motor ainda não existem.
 
 ## Stack
-TypeScript estrito, Next.js, Tailwind, shadcn/ui, PostgreSQL com migrations e Docker Compose. As versões e a biblioteca de login serão escolhidas na etapa em que entram, com a documentação da época.
+TypeScript estrito, Next.js, Tailwind, shadcn/ui, PostgreSQL com migrations e Docker Compose. As versões estão em `decisoes.md`. A biblioteca de login será escolhida na etapa 4.
 
 ## Containers em produção
 VPS Contabo (4 vCPU, 8 GB) com Cloudflare Tunnel.
@@ -50,5 +50,16 @@ Preços por 1 milhão de tokens, conferidos em 25/12/2026:
 ## Motor do cronograma
 Módulo puro: recebe edital, disponibilidade, domínio, progresso e a data de hoje, e devolve o plano. Não acessa banco, relógio, rede nem IA. A mesma entrada gera sempre a mesma saída.
 
+## Pastas
+| Pasta | Conteúdo |
+|---|---|
+| `apps/app` | Site e API |
+| `apps/worker` | Consumidor da fila |
+| `apps/leitor` | Leitor de PDF, sem código do banco |
+| `packages/banco` | Tabelas, migrations, papéis e `comUsuario`, o único caminho para dados de usuário |
+| `packages/config` | Nome do app |
+| `infra` | Dockerfile, scripts e testes da configuração |
+| `e2e` | Testes no navegador |
+
 ## Desenvolvimento
-Docker Compose no Windows com 8 GB de RAM. O objetivo é rodar no Docker só o necessário para cada tarefa.
+Docker Compose no Windows com 8 GB de RAM. Por padrão, só o Postgres roda no Docker. Passo a passo em `desenvolvimento.md`.

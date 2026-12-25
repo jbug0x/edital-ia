@@ -4,8 +4,8 @@ Cada etapa termina com testes, documentação, commit, push e aprovação do don
 
 | Etapa | Entrega | Pronta quando | Situação |
 |---|---|---|---|
-| 0 | Git e documentação | Documentos aprovados e commits sem crédito a IA | Aguardando aprovação |
-| 1 | Base do projeto, Docker local, banco, testes e CI | Ambiente sobe no Windows, RLS testada e CI verde com varredura de segredos | Não iniciada |
+| 0 | Git e documentação | Documentos aprovados e commits sem crédito a IA | Aprovada |
+| 1 | Base do projeto, Docker local, banco, testes e CI | Ambiente sobe no Windows, RLS testada e CI verde com varredura de segredos | Aguardando aprovação |
 | 2 | Leitor de PDF, extração com IA, avaliação e custo | Avaliação com editais reais mostra acerto e custo por edital | Não iniciada |
 | 3 | Motor do cronograma | Todas as regras e casos obrigatórios têm teste | Não iniciada |
 | 4 | Login e telas do fluxo | Fluxo completo no celular, acessível e com teste de acesso cruzado | Não iniciada |

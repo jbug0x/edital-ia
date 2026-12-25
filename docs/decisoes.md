@@ -46,6 +46,15 @@ Ele faria commits como `dependabot[bot]`, contra a regra de autor único. As atu
 **D14. Alerta conhecido no `npm audit`.**
 O `drizzle-kit` traz um esbuild antigo, com 4 alertas moderados. A falha é no servidor de desenvolvimento do esbuild, que não usamos, e o pacote não vai para as imagens. Rever ao atualizar.
 
+**D15. O pesquisador reúne os editais, e o dono confere.**
+Substitui o plano em que o dono fornecia os arquivos. A base serve para avaliar a extração. O Git guarda endereço e hash, não os PDFs. Um resultado só conta como certo depois da conferência do dono.
+
+**D16. Marketing entra só como pesquisa e estratégia.**
+Pedido do dono. Nada é publicado, e o produto da primeira versão não muda.
+
+**D17. Desenho do fluxo antes das telas.**
+O protótipo navegável é aprovado antes de virar código na etapa 4. Assim, mudar de ideia custa pouco.
+
 ## Em aberto
 | Questão | Resolver até |
 |---|---|

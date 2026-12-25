@@ -12,6 +12,9 @@ Leia antes de mexer: `docs/roadmap.md` (etapa atual), `docs/decisoes.md` e o doc
 - Não adicione o que está fora da primeira versão (`docs/produto.md`).
 - Comandos para o usuário em PowerShell. O PC tem Windows e 8 GB de RAM.
 
+## Equipe
+Trabalho com vários agentes segue `docs/equipe.md`. As fichas estão em `.claude/agents/`. Fato sem fonte ou teste não entra: escreva "não encontrado" ou "não testado".
+
 ## Git
 - Trabalho na branch `desenvolvimento`. `main` só recebe o que foi testado e aprovado.
 - Commits pequenos, Conventional Commits, em português. Push para `desenvolvimento` depois do commit.

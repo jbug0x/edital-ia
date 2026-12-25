@@ -23,3 +23,6 @@ playwright-report/
 test-results/
 *.tsbuildinfo
 next-env.d.ts
+
+# Editais baixados: só o endereço e o hash entram no Git
+avaliacao/pdfs/

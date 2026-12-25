@@ -8,5 +8,6 @@ Situação: etapa 1 (base do projeto). Ainda não há função do produto.
 - [Arquitetura](docs/arquitetura.md)
 - [Segurança e LGPD](docs/seguranca.md)
 - [Decisões](docs/decisoes.md)
+- [Equipe de agentes](docs/equipe.md)
 - [Desenvolvimento no Windows](docs/desenvolvimento.md)
 - [Roadmap](docs/roadmap.md)

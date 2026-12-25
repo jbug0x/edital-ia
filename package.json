@@ -14,7 +14,7 @@
     "dev": "npm run dev -w @edital/app",
     "build": "npm run build -w @edital/app",
     "lint": "eslint . --max-warnings 0",
-    "tipos": "npm run tipos --workspaces --if-present",
+    "tipos": "npm run tipos --workspaces --if-present && tsc --noEmit -p infra",
     "teste": "vitest run --project unidade",
     "teste:banco": "vitest run --project banco",
     "teste:e2e": "npm run teste -w @edital/e2e",

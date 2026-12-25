@@ -1,0 +1,19 @@
+# Segredos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Configuração pessoal do Claude Code
+.claude/settings.local.json
+
+# Dependências e build
+node_modules/
+.next/
+dist/
+coverage/
+
+# Sistema
+.DS_Store
+Thumbs.db

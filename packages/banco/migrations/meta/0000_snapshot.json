@@ -1,0 +1,78 @@
+{
+  "id": "094cfafc-9675-4ca4-a588-d614958db90a",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "edital.editais": {
+      "name": "editais",
+      "schema": "edital",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "situacao": {
+          "name": "situacao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'recebido'"
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "editais_do_usuario": {
+          "name": "editais_do_usuario",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "edital_app",
+            "edital_worker"
+          ],
+          "using": "usuario_id = NULLIF(current_setting('app.usuario_id', true), '')::uuid",
+          "withCheck": "usuario_id = NULLIF(current_setting('app.usuario_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "editais_situacao_valida": {
+          "name": "editais_situacao_valida",
+          "value": "situacao IN ('recebido', 'processando', 'pronto', 'falhou')"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {
+    "edital": "edital"
+  },
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

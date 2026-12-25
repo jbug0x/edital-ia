@@ -1,0 +1,64 @@
+import pg from "pg";
+import { lerAmbiente, urlPostgres } from "./ambiente.ts";
+import { lerCredencial, type Credencial } from "./credencial.ts";
+import { executarComando } from "./comando.ts";
+
+const { escapeIdentifier, escapeLiteral } = pg;
+
+const ATRIBUTOS =
+  "LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT CONNECTION LIMIT -1";
+
+async function criarPapel(cliente: pg.Client, { usuario, senha }: Credencial) {
+  const papel = escapeIdentifier(usuario);
+  const { rowCount } = await cliente.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [usuario]);
+  if (!rowCount) await cliente.query(`CREATE ROLE ${papel}`);
+  // Comandos de papel não aceitam parâmetro, por isso o escape.
+  await cliente.query(`ALTER ROLE ${papel} WITH ${ATRIBUTOS} PASSWORD ${escapeLiteral(senha)}`);
+}
+
+async function preparar() {
+  const urls = lerAmbiente({
+    URL_BANCO_ADMIN: urlPostgres,
+    URL_BANCO_DONO: urlPostgres,
+    URL_BANCO_APP: urlPostgres,
+    URL_BANCO_WORKER: urlPostgres,
+  });
+  const dono = lerCredencial("URL_BANCO_DONO", urls.URL_BANCO_DONO, "edital_dono");
+  const app = lerCredencial("URL_BANCO_APP", urls.URL_BANCO_APP, "edital_app");
+  const worker = lerCredencial("URL_BANCO_WORKER", urls.URL_BANCO_WORKER, "edital_worker");
+
+  const cliente = new pg.Client({ connectionString: urls.URL_BANCO_ADMIN });
+  await cliente.connect();
+  try {
+    await cliente.query("BEGIN");
+    // As senhas vão no texto do comando: nada desta transação pode ir para o log do Postgres.
+    await cliente.query("SET LOCAL log_statement = 'none'");
+    await cliente.query("SET LOCAL log_min_duration_statement = -1");
+    await cliente.query("SET LOCAL log_min_error_statement = 'panic'");
+    await cliente.query("SELECT pg_advisory_xact_lock(hashtext('edital.preparar'))");
+
+    const { rows } = await cliente.query<{ banco: string }>("SELECT current_database() AS banco");
+    const nome = rows[0]?.banco ?? "";
+    for (const { variavel, banco } of [dono, app, worker]) {
+      if (banco !== nome) throw new Error(`${variavel} aponta para um banco diferente de URL_BANCO_ADMIN`);
+    }
+
+    for (const credencial of [dono, app, worker]) await criarPapel(cliente, credencial);
+
+    const banco = escapeIdentifier(nome);
+    await cliente.query(`REVOKE ALL ON DATABASE ${banco} FROM PUBLIC`);
+    await cliente.query("REVOKE ALL ON SCHEMA public FROM PUBLIC");
+    await cliente.query(`GRANT CONNECT ON DATABASE ${banco} TO edital_dono, edital_app, edital_worker`);
+    // As migrations criam os schemas, que assim nascem como propriedade do dono.
+    await cliente.query(`GRANT CREATE ON DATABASE ${banco} TO edital_dono`);
+    // O Postgres libera a execução de toda função nova para PUBLIC. Aqui cada uma é concedida à mão.
+    await cliente.query("ALTER DEFAULT PRIVILEGES FOR ROLE edital_dono REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC");
+    await cliente.query("COMMIT");
+  } finally {
+    // Fechar a conexão desfaz a transação que não chegou ao COMMIT.
+    await cliente.end();
+  }
+  console.log("Papéis e privilégios do banco prontos.");
+}
+
+await executarComando("banco:preparar", preparar);

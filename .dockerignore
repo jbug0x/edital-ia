@@ -1,0 +1,23 @@
+# Só entra no build o que está liberado aqui. Arquivo novo na raiz fica de fora por padrão.
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!apps
+!packages
+!e2e/package.json
+
+# Nunca entram, mesmo dentro das pastas liberadas.
+**/.git
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/testes
+**/*.test.ts
+**/*.test.tsx
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+**/*.pem
+**/*.key

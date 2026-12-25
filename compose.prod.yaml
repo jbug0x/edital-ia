@@ -1,0 +1,160 @@
+# Produção: VPS com 4 vCPU e 8 GB, atrás do Cloudflare Tunnel.
+# Sem "ports:" em nenhum serviço: a única entrada é o cloudflared.
+# Os limites somam 3,75 vCPU e cerca de 5,3 GB. O resto fica para o sistema.
+# Este arquivo é preparação. O deploy vem em uma etapa futura.
+name: edital-prod
+
+x-seguro: &seguro
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  cloudflared:
+    <<: *seguro
+    image: cloudflare/cloudflared:2026.12.2
+    # O destino http://app:3000 é configurado no painel do Cloudflare.
+    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:2000", "run"]
+    user: "65532:65532"
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?defina TUNNEL_TOKEN}
+    networks: [entrada]
+    depends_on:
+      app: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:2000", "ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    mem_limit: 256m
+    cpus: 0.25
+    pids_limit: 100
+
+  app:
+    <<: *seguro
+    build: { context: ., dockerfile: infra/docker/Dockerfile, target: app }
+    user: "1000:1000"
+    environment:
+      URL_BANCO_APP: ${URL_BANCO_APP:?defina URL_BANCO_APP}
+    networks: [entrada, banco]
+    depends_on:
+      migracao: { condition: service_completed_successfully }
+    tmpfs: ["/tmp:size=64m,mode=1777", "/srv/apps/app/.next/cache:size=64m,uid=1000,gid=1000"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/saude"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    mem_limit: 1g
+    cpus: 1
+    pids_limit: 200
+
+  worker:
+    <<: *seguro
+    build: { context: ., dockerfile: infra/docker/Dockerfile, target: worker }
+    user: "1000:1000"
+    environment:
+      URL_BANCO_WORKER: ${URL_BANCO_WORKER:?defina URL_BANCO_WORKER}
+      URL_LEITOR: http://leitor:4000
+    networks: [banco, leitura, saida]
+    depends_on:
+      migracao: { condition: service_completed_successfully }
+      leitor: { condition: service_healthy }
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4001/saude"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    mem_limit: 1g
+    cpus: 0.5
+    pids_limit: 200
+
+  # Abre PDF de desconhecido: sem internet, sem banco e sem nenhum segredo.
+  leitor:
+    <<: *seguro
+    build: { context: ., dockerfile: infra/docker/Dockerfile, target: leitor }
+    user: "1000:1000"
+    environment:
+      PORTA: "4000"
+    networks: [leitura]
+    tmpfs: ["/tmp:size=256m,mode=1777"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4000/saude"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    mem_limit: 1536m
+    cpus: 1
+    pids_limit: 200
+
+  # Roda uma vez e termina. Só ela recebe os acessos de administrador e de dono.
+  migracao:
+    <<: *seguro
+    build: { context: ., dockerfile: infra/docker/Dockerfile, target: migracao }
+    user: "1000:1000"
+    restart: "no"
+    environment:
+      URL_BANCO_ADMIN: ${URL_BANCO_ADMIN:?defina URL_BANCO_ADMIN}
+      URL_BANCO_DONO: ${URL_BANCO_DONO:?defina URL_BANCO_DONO}
+      # As senhas dos papéis de app e worker saem destas duas.
+      URL_BANCO_APP: ${URL_BANCO_APP:?defina URL_BANCO_APP}
+      URL_BANCO_WORKER: ${URL_BANCO_WORKER:?defina URL_BANCO_WORKER}
+    networks: [banco]
+    depends_on:
+      postgres: { condition: service_healthy }
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 100
+
+  postgres:
+    <<: *seguro
+    image: postgres:18.7-alpine
+    user: "70:70"
+    environment:
+      POSTGRES_DB: edital
+      # A mesma senha que está em URL_BANCO_ADMIN.
+      POSTGRES_PASSWORD: ${SENHA_POSTGRES:?defina SENHA_POSTGRES}
+    networks: [banco]
+    volumes:
+      # Desde o Postgres 18 o volume fica um nível acima de "data".
+      - postgres:/var/lib/postgresql
+    tmpfs: ["/tmp:size=64m,mode=1777", "/var/run/postgresql:uid=70,gid=70,mode=0775"]
+    shm_size: 256m
+    stop_grace_period: 1m
+    healthcheck:
+      # Por TCP: durante a criação do banco o Postgres só atende pelo socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "edital"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    mem_limit: 1536m
+    cpus: 1
+    pids_limit: 200
+
+networks:
+  # Com internet: túnel e saída do app.
+  entrada:
+  # Com internet: saída do worker.
+  saida:
+  # Sem internet. "isolated" também impede o acesso ao próprio servidor.
+  banco: &rede-fechada
+    internal: true
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  leitura: *rede-fechada
+
+volumes:
+  postgres:

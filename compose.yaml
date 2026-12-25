@@ -1,0 +1,97 @@
+# Desenvolvimento local. Ver docs/desenvolvimento.md.
+#   docker compose up -d --wait            só o Postgres
+#   docker compose --profile completo up   tudo em container
+# As senhas daqui são fictícias e só servem no seu computador.
+name: edital
+
+x-servico: &servico
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  profiles: [completo]
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: edital
+      POSTGRES_PASSWORD: local-admin
+    ports:
+      - "127.0.0.1:${PORTA_POSTGRES:-5432}:5432"
+    volumes:
+      # Desde o Postgres 18 o volume fica um nível acima de "data".
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      # Por TCP: durante a criação do banco o Postgres só atende pelo socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "edital"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+
+  migracao:
+    <<: *servico
+    build: { context: ., dockerfile: infra/docker/Dockerfile, target: migracao }
+    environment:
+      URL_BANCO_ADMIN: postgres://postgres:local-admin@postgres:5432/edital
+      URL_BANCO_DONO: postgres://edital_dono:local-dono@postgres:5432/edital
+      URL_BANCO_APP: postgres://edital_app:local-app@postgres:5432/edital
+      URL_BANCO_WORKER: postgres://edital_worker:local-worker@postgres:5432/edital
+    depends_on:
+      postgres: { condition: service_healthy }
+    tmpfs: [/tmp]
+    mem_limit: 256m
+
+  app:
+    <<: *servico
+    build: { context: ., dockerfile: infra/docker/Dockerfile, target: app }
+    environment:
+      URL_BANCO_APP: postgres://edital_app:local-app@postgres:5432/edital
+    ports:
+      - "127.0.0.1:${PORTA_APP:-3000}:3000"
+    depends_on:
+      migracao: { condition: service_completed_successfully }
+    tmpfs: [/tmp, "/srv/apps/app/.next/cache:uid=1000,gid=1000"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/saude"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    mem_limit: 512m
+
+  worker:
+    <<: *servico
+    build: { context: ., dockerfile: infra/docker/Dockerfile, target: worker }
+    environment:
+      URL_BANCO_WORKER: postgres://edital_worker:local-worker@postgres:5432/edital
+      URL_LEITOR: http://leitor:4000
+    depends_on:
+      migracao: { condition: service_completed_successfully }
+      leitor: { condition: service_healthy }
+    tmpfs: [/tmp]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4001/saude"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    mem_limit: 256m
+
+  leitor:
+    <<: *servico
+    build: { context: ., dockerfile: infra/docker/Dockerfile, target: leitor }
+    environment:
+      PORTA: "4000"
+    tmpfs: [/tmp]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4000/saude"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    mem_limit: 256m
+
+volumes:
+  postgres:

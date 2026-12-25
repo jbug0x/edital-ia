@@ -1,0 +1,30 @@
+{
+  "id": "cetesb-medio-2026-ret7",
+  "conferido_pelo_dono": false,
+  "leitura": "texto",
+  "observacoes": [
+    "Retificação de cetesb-medio-2026: muda a data da prova de 21/02/2027 para 07/03/2027. O que ela não repete fica nao_encontrado, e vale o edital original.",
+    "A retificação não lista cargos nem conteúdo."
+  ],
+  "orgao": {
+    "valor": "CETESB - Companhia Ambiental do Estado de São Paulo",
+    "pagina": 1,
+    "trecho": "CETESB - COMPANHIA AMBIENTAL DO ESTADO DE SÃO PAULO"
+  },
+  "banca": {
+    "valor": "Fundação Carlos Chagas",
+    "pagina": 1,
+    "trecho": "pelo site da Fundação Carlos Chagas"
+  },
+  "data_prova": {
+    "valor": "2027-03-07",
+    "pagina": 1,
+    "trecho": "As provas objetivas estão previstas para o dia 07/03/2027"
+  },
+  "total_de_cargos_no_edital": "nao_encontrado",
+  "cargos": [],
+  "cargo_detalhado": {
+    "nome": "nao_encontrado",
+    "disciplinas": []
+  }
+}

@@ -1,0 +1,627 @@
+{
+  "id": "salvador-educacao-2026",
+  "conferido_pelo_dono": false,
+  "leitura": "texto",
+  "observacoes": [
+    "Edital original. A 2ª retificação (salvador-educacao-2026-ret2) troca a lei do Plano Nacional de Educação no item 14 de Conhecimentos Pedagógicos e no item 1 de Legislação Específica.",
+    "Um tópico por item numerado de primeiro nível; os subitens ficam dentro dele.",
+    "Quando o tópico continua na página seguinte, o trecho traz só a parte da primeira página; o valor traz o texto inteiro.",
+    "Cargos: o edital tem 2 (Professor Municipal e Coordenador Pedagógico), com 12 áreas de atuação no quadro de 20h na sede e vagas separadas por carga horária e local. Os cinco listados são o Coordenador e quatro áreas do quadro de 20h na sede.",
+    "A escolaridade do quadro de vagas remete ao Anexo II. O trecho é o título do quadro, que diz nível superior.",
+    "Mínimos (página 22): 8 questões no módulo I, 8 no módulo II 15 no módulo III e 35 no total. Só o módulo III tem uma disciplina única; nos outros o mínimo é do conjunto, por isso nao_encontrado por disciplina. Cada questão vale 1 ponto.",
+    "O edital não usa peso.",
+    "Conhecimentos Específicos reúne quatro blocos no edital: Língua Portuguesa, Matemática, Ciências da Natureza e História/Geografia, nessa ordem. A numeração recomeça em cada um."
+  ],
+  "orgao": {
+    "valor": "Prefeitura Municipal do Salvador",
+    "pagina": 1,
+    "trecho": "PREFEITURA MUNICIPAL DO SALVADOR"
+  },
+  "banca": {
+    "valor": "Fundação Getúlio Vargas",
+    "pagina": 1,
+    "trecho": "O certame será executado sob a responsabilidade da Fundação Getúlio Vargas"
+  },
+  "data_prova": {
+    "valor": "2026-09-27",
+    "pagina": 20,
+    "trecho": "no dia 27 de setembro de 2026"
+  },
+  "total_de_cargos_no_edital": "nao_encontrado",
+  "cargos": [
+    {
+      "nome": {
+        "valor": "Coordenador Pedagógico",
+        "pagina": 3,
+        "trecho": "Coordenador Pedagógico"
+      },
+      "escolaridade": {
+        "valor": "Nível Superior",
+        "pagina": 3,
+        "trecho": "CARGO DE NÍVEL SUPERIOR - COORDENADOR PEDAGÓGICO I - 40h"
+      },
+      "vagas": {
+        "valor": 60,
+        "pagina": 3,
+        "trecho": "60 + CR"
+      }
+    },
+    {
+      "nome": {
+        "valor": "Professor Educação Infantil ao 5º ano",
+        "pagina": 3,
+        "trecho": "Professor Educação Infantil ao\n5ºano"
+      },
+      "escolaridade": {
+        "valor": "Nível Superior",
+        "pagina": 3,
+        "trecho": "CARGO DE NÍVEL SUPERIOR - PROFESSOR MUNICIPAL I - 20h – SALVADOR - SEDE"
+      },
+      "vagas": {
+        "valor": 31,
+        "pagina": 3,
+        "trecho": "31 + CR"
+      }
+    },
+    {
+      "nome": {
+        "valor": "Professor - Matemática",
+        "pagina": 3,
+        "trecho": "Professor - Matemática"
+      },
+      "escolaridade": {
+        "valor": "Nível Superior",
+        "pagina": 3,
+        "trecho": "CARGO DE NÍVEL SUPERIOR - PROFESSOR MUNICIPAL I - 20h – SALVADOR - SEDE"
+      },
+      "vagas": {
+        "valor": 2,
+        "pagina": 3,
+        "trecho": "Professor - Matemática 1 1 - 02 + CR"
+      }
+    },
+    {
+      "nome": {
+        "valor": "Professor – História",
+        "pagina": 3,
+        "trecho": "Professor – História"
+      },
+      "escolaridade": {
+        "valor": "Nível Superior",
+        "pagina": 3,
+        "trecho": "CARGO DE NÍVEL SUPERIOR - PROFESSOR MUNICIPAL I - 20h – SALVADOR - SEDE"
+      },
+      "vagas": {
+        "valor": 1,
+        "pagina": 3,
+        "trecho": "Professor – História 1 - - 01 + CR"
+      }
+    },
+    {
+      "nome": {
+        "valor": "Professor – Geografia",
+        "pagina": 3,
+        "trecho": "Professor – Geografia"
+      },
+      "escolaridade": {
+        "valor": "Nível Superior",
+        "pagina": 3,
+        "trecho": "CARGO DE NÍVEL SUPERIOR - PROFESSOR MUNICIPAL I - 20h – SALVADOR - SEDE"
+      },
+      "vagas": {
+        "valor": 2,
+        "pagina": 3,
+        "trecho": "Professor – Geografia 1 1 - 02 + CR"
+      }
+    }
+  ],
+  "cargo_detalhado": {
+    "nome": {
+      "valor": "Professor Educação Infantil ao 5º ano",
+      "pagina": 50,
+      "trecho": "NÍVEL SUPERIOR - ÁREA DE ATUAÇÃO PROFESSOR EDUCAÇÃO INFANTIL AO 5ºANO"
+    },
+    "disciplinas": [
+      {
+        "nome": {
+          "valor": "Língua Portuguesa",
+          "pagina": 21,
+          "trecho": "Língua Portuguesa"
+        },
+        "questoes": {
+          "valor": 10,
+          "pagina": 21,
+          "trecho": "Língua Portuguesa 10"
+        },
+        "peso": "nao_encontrado",
+        "pontos_minimos": "nao_encontrado",
+        "topicos": [
+          {
+            "valor": "Elementos de construção do texto e seu sentido: gênero do texto (literário e não literário, narrativo, descritivo e argumentativo); interpretação e organização interna",
+            "pagina": 50,
+            "trecho": "Elementos de construção do texto e seu sentido: gênero do texto (literário e não literário, narrativo, descritivo e argumentativo); interpretação e organização interna"
+          },
+          {
+            "valor": "Semântica: sentido e emprego dos vocábulos; campos semânticos; emprego de tempos e modos dos verbos em português",
+            "pagina": 50,
+            "trecho": "Semântica: sentido e emprego dos vocábulos; campos semânticos; emprego de tempos e modos dos verbos em português"
+          },
+          {
+            "valor": "Morfologia: reconhecimento, emprego e sentido das classes gramaticais; processos de formação de palavras; mecanismos de flexão dos nomes e verbos",
+            "pagina": 50,
+            "trecho": "Morfologia: reconhecimento, emprego e sentido das classes gramaticais; processos de formação de palavras; mecanismos de flexão dos nomes e verbos"
+          },
+          {
+            "valor": "Sintaxe: frase, oração e período; termos da oração; processos de coordenação e subordinação; concordância nominal e verbal; transitividade e regência de nomes e verbos; padrões gerais de colocação pronominal no português; mecanismos de coesão textual",
+            "pagina": 50,
+            "trecho": "Sintaxe: frase, oração e período; termos da oração; processos de coordenação e subordinação; concordância nominal e verbal; transitividade e regência de nomes e verbos; padrões gerais de colocação pronominal no português; mecanismos de coesão textual"
+          },
+          {
+            "valor": "Ortografia. Acentuação gráfica",
+            "pagina": 50,
+            "trecho": "Ortografia. Acentuação gráfica"
+          },
+          {
+            "valor": "Emprego do sinal indicativo de crase. Pontuação",
+            "pagina": 50,
+            "trecho": "Emprego do sinal indicativo de crase. Pontuação"
+          },
+          {
+            "valor": "Estilística: figuras de linguagem. Reescritura de frases: substituição, deslocamento, paralelismo; variação linguística: norma culta",
+            "pagina": 50,
+            "trecho": "Estilística: figuras de linguagem. Reescritura de frases: substituição, deslocamento, paralelismo; variação linguística: norma culta"
+          }
+        ]
+      },
+      {
+        "nome": {
+          "valor": "Raciocínio Lógico",
+          "pagina": 21,
+          "trecho": "Raciocínio Lógico"
+        },
+        "questoes": {
+          "valor": 5,
+          "pagina": 21,
+          "trecho": "Raciocínio Lógico 05"
+        },
+        "peso": "nao_encontrado",
+        "pontos_minimos": "nao_encontrado",
+        "topicos": [
+          {
+            "valor": "Estruturas lógicas. Lógica de argumentação. Proposições simples e compostas. Conectivos lógicos. Equivalências e negações de proposições",
+            "pagina": 50,
+            "trecho": "Estruturas lógicas. Lógica de argumentação. Proposições simples e compostas. Conectivos lógicos. Equivalências e negações de proposições"
+          },
+          {
+            "valor": "Diagramas lógicos e operações com conjuntos",
+            "pagina": 50,
+            "trecho": "Diagramas lógicos e operações com conjuntos"
+          },
+          {
+            "valor": "Sequências lógicas e reconhecimento de padrões",
+            "pagina": 50,
+            "trecho": "Sequências lógicas e reconhecimento de padrões"
+          },
+          {
+            "valor": "Raciocínio lógico-verbal, numérico e analítico",
+            "pagina": 50,
+            "trecho": "Raciocínio lógico-verbal, numérico e analítico"
+          },
+          {
+            "valor": "Problemas envolvendo relações entre pessoas, objetos, lugares e eventos fictícios, com dedução de novas informações a partir das condições apresentadas",
+            "pagina": 50,
+            "trecho": "Problemas envolvendo relações entre pessoas, objetos, lugares e eventos fictícios, com dedução de novas informações a partir das condições apresentadas"
+          },
+          {
+            "valor": "Orientação espacial e temporal",
+            "pagina": 50,
+            "trecho": "Orientação espacial e temporal"
+          },
+          {
+            "valor": "Princípios básicos de contagem",
+            "pagina": 50,
+            "trecho": "Princípios básicos de contagem"
+          },
+          {
+            "valor": "Raciocínio matemático aplicado à resolução de situações-problema envolvendo porcentagem, razão, proporção e problemas aritméticos e geométricos",
+            "pagina": 50,
+            "trecho": "Raciocínio matemático aplicado à resolução de situações-problema envolvendo porcentagem, razão, proporção e problemas aritméticos e geométricos"
+          },
+          {
+            "valor": "Compreensão, análise e interpretação de situações que exijam a identificação de relações lógicas, a organização de informações e a formulação de conclusões válidas aplicadas ao cotidiano escolar",
+            "pagina": 50,
+            "trecho": "Compreensão, análise e interpretação de situações que exijam a identificação de relações lógicas, a organização de informações e a formulação de conclusões válidas aplicadas ao cotidiano escolar"
+          }
+        ]
+      },
+      {
+        "nome": {
+          "valor": "Atualidades",
+          "pagina": 21,
+          "trecho": "Atualidades"
+        },
+        "questoes": {
+          "valor": 5,
+          "pagina": 21,
+          "trecho": "Atualidades 05"
+        },
+        "peso": "nao_encontrado",
+        "pontos_minimos": "nao_encontrado",
+        "topicos": [
+          {
+            "valor": "O Brasil, a Bahia, Salvador e o mundo: transformações sociais, políticas, econômicas, culturais, científicas e tecnológicas e seus impactos na vida cotidiana e na educação. Democracia, cidadania, direitos humanos, participação social e direitos das crianças e adolescentes. Diversidade cultural, relações étnico-raciais, combate ao racismo, preconceito, discriminação e demais formas de violência. Educação para a equidade, inclusão social e cultura de paz",
+            "pagina": 50,
+            "trecho": "O Brasil, a Bahia, Salvador e o mundo: transformações sociais, políticas, econômicas, culturais, científicas e tecnológicas e seus impactos na vida cotidiana e na educação. Democracia, cidadania, direitos humanos, participação social e direitos das crianças e adolescentes. Diversidade cultural, relações étnico-raciais, combate ao racismo, preconceito, discriminação e demais formas de violência. Educação para a equidade, inclusão social e cultura de paz"
+          },
+          {
+            "valor": "Desenvolvimento sustentável, mudanças climáticas e educação ambiental: Agenda 2030 e Objetivos de Desenvolvimento Sustentável (ODS). Cultura digital e sociedade da informação: tecnologias digitais, inteligência artificial, ética no uso das tecnologias e impactos das transformações digitais na educação e nas relações sociais",
+            "pagina": 50,
+            "trecho": "Desenvolvimento sustentável, mudanças climáticas e educação ambiental: Agenda 2030 e Objetivos de Desenvolvimento Sustentável (ODS). Cultura digital e sociedade da informação: tecnologias digitais, inteligência artificial, ética no uso das tecnologias e impactos das transformações digitais na educação e nas relações sociais"
+          },
+          {
+            "valor": "Cultura brasileira, baiana e soteropolitana: manifestações culturais, patrimônio histórico e cultural, artes, música, literatura, cinema, teatro e tradições populares. Panorama político, econômico, social, educacional, cultural e ambiental do Estado da Bahia e do Município de Salvador. Questões urbanas, ambientais, educacionais e sociais relacionadas ao contexto local e regional",
+            "pagina": 50,
+            "trecho": "Cultura brasileira, baiana e soteropolitana: manifestações culturais, patrimônio histórico e cultural, artes, música, literatura, cinema, teatro e tradições populares. Panorama político, econômico, social, educacional, cultural e ambiental do Estado da Bahia e do Município de Salvador. Questões urbanas, ambientais, educacionais e sociais relacionadas ao contexto local e regional"
+          }
+        ]
+      },
+      {
+        "nome": {
+          "valor": "Conhecimentos Pedagógicos",
+          "pagina": 21,
+          "trecho": "Conhecimentos Pedagógicos"
+        },
+        "questoes": {
+          "valor": 12,
+          "pagina": 21,
+          "trecho": "Conhecimentos Pedagógicos 12"
+        },
+        "peso": "nao_encontrado",
+        "pontos_minimos": "nao_encontrado",
+        "topicos": [
+          {
+            "valor": "Concepções contemporâneas de infância, criança e educação. Pedagogia da infância. Educação integral e desenvolvimento humano. Relação escola-família-comunidade",
+            "pagina": 50,
+            "trecho": "Concepções contemporâneas de infância, criança e educação. Pedagogia da infância. Educação integral e desenvolvimento humano. Relação escola-família-comunidade"
+          },
+          {
+            "valor": "Diretrizes Curriculares Nacionais para a Educação Infantil (DCNEI). Direitos de aprendizagem e desenvolvimento. Campos de experiências na Educação Infantil. Interações e brincadeira como eixos estruturantes. Ludicidade e culturas infantis. Organização dos tempos, espaços e materiais pedagógicos",
+            "pagina": 50,
+            "trecho": "Diretrizes Curriculares Nacionais para a Educação Infantil (DCNEI). Direitos de aprendizagem e desenvolvimento. Campos de experiências na Educação Infantil. Interações e brincadeira como eixos estruturantes. Ludicidade e culturas infantis. Organização dos tempos, espaços e materiais pedagógicos"
+          },
+          {
+            "valor": "Desenvolvimento infantil: aspectos motores, cognitivos, linguísticos, afetivos, sociais e socioemocionais. Processos de aprendizagem e desenvolvimento na infância",
+            "pagina": 50,
+            "trecho": "Desenvolvimento infantil: aspectos motores, cognitivos, linguísticos, afetivos, sociais e socioemocionais. Processos de aprendizagem e desenvolvimento na infância"
+          },
+          {
+            "valor": "Alfabetização e letramento na perspectiva sociointeracionista. Consciência fonológica. Psicogênese da língua escrita (Emilia Ferreiro e Ana Teberosky). Oralidade, leitura, escrita e produção textual. Gêneros textuais. Práticas sociais de leitura e escrita. Formação de leitores. Literatura infantil. Multiletramentos, letramento digital e cultura digital",
+            "pagina": 50,
+            "trecho": "Alfabetização e letramento na perspectiva sociointeracionista. Consciência fonológica. Psicogênese da língua escrita (Emilia Ferreiro e Ana Teberosky). Oralidade, leitura, escrita e produção textual. Gêneros textuais. Práticas sociais de leitura e escrita. Formação de leitores. Literatura infantil. Multiletramentos, letramento digital e cultura digital"
+          },
+          {
+            "valor": "Educação matemática nos Anos Iniciais: desenvolvimento do pensamento lógico-matemático. Numeracia. Resolução de problemas e situações-problema. Educação estatística. Pensamento computacional nos Anos Iniciais e fundamentos da BNCC da Computação",
+            "pagina": 50,
+            "trecho": "Educação matemática"
+          },
+          {
+            "valor": "Currículo, didática e avaliação: planejamento e organização do trabalho pedagógico. Currículo e interdisciplinaridade. Aprendizagem significativa. Metodologias ativas. Práticas investigativas. Projeto Político-Pedagógico. Avaliação diagnóstica, formativa e processual. Recomposição das aprendizagens e estratégias de intervenção pedagógica. Gestão da sala de aula, convivência escolar e mediação pedagógica",
+            "pagina": 51,
+            "trecho": "Currículo, didática e avaliação: planejamento e organização do trabalho pedagógico. Currículo e interdisciplinaridade. Aprendizagem significativa. Metodologias ativas. Práticas investigativas. Projeto Político-Pedagógico. Avaliação diagnóstica, formativa e processual. Recomposição das aprendizagens e estratégias de intervenção pedagógica. Gestão da sala de aula, convivência escolar e mediação pedagógica"
+          },
+          {
+            "valor": "Inclusão e diversidade: educação inclusiva na perspectiva da educação especial. Atendimento Educacional Especializado (AEE). Acessibilidade e Desenho Universal para a Aprendizagem (DUA). Transtornos do neurodesenvolvimento e estratégias pedagógicas de acompanhamento das aprendizagens",
+            "pagina": 51,
+            "trecho": "Inclusão e diversidade: educação inclusiva na perspectiva da educação especial. Atendimento Educacional Especializado (AEE). Acessibilidade e Desenho Universal para a Aprendizagem (DUA). Transtornos do neurodesenvolvimento e estratégias pedagógicas de acompanhamento das aprendizagens"
+          },
+          {
+            "valor": "Tecnologias e cultura digital: tecnologias digitais na educação. Ambientes virtuais de aprendizagem. Práticas pedagógicas mediadas por tecnologias. Cultura digital, inovação pedagógica e uso crítico, ético e responsável das tecnologias",
+            "pagina": 51,
+            "trecho": "Tecnologias e cultura digital: tecnologias digitais na educação. Ambientes virtuais de aprendizagem. Práticas pedagógicas mediadas por tecnologias. Cultura digital, inovação pedagógica e uso crítico, ético e responsável das tecnologias"
+          },
+          {
+            "valor": "Direitos humanos, relações étnico-raciais e sustentabilidade: educação em direitos humanos, democracia e cidadania. Educação antirracista. História e cultura afro-brasileira, africana e indígena. Lei nº 10.639/2003 e Lei nº 11.645/2008. Diversidade sociocultural, identidade e contextos educacionais de Salvador e da Bahia. Sustentabilidade, educação ambiental e cultura de paz",
+            "pagina": 51,
+            "trecho": "Direitos humanos, relações étnico-raciais e sustentabilidade: educação em direitos humanos, democracia e cidadania. Educação antirracista. História e cultura afro-brasileira, africana e indígena. Lei nº 10.639/2003 e Lei nº 11.645/2008. Diversidade sociocultural, identidade e contextos educacionais de Salvador e da Bahia. Sustentabilidade, educação ambiental e cultura de paz"
+          },
+          {
+            "valor": "Fundamentos históricos, filosóficos, sociológicos e psicológicos da educação. Educação, sociedade, cultura e trabalho. História da educação brasileira. Função social da escola pública",
+            "pagina": 51,
+            "trecho": "Fundamentos históricos, filosóficos, sociológicos e psicológicos da educação. Educação, sociedade, cultura e trabalho. História da educação brasileira. Função social da escola pública"
+          },
+          {
+            "valor": "Concepções e tendências pedagógicas contemporâneas: pedagogia tradicional, escolanovista, construtivista, sociointeracionista, histórico-crítica e libertadora",
+            "pagina": 51,
+            "trecho": "Concepções e tendências pedagógicas contemporâneas: pedagogia tradicional, escolanovista, construtivista, sociointeracionista, histórico-crítica e libertadora"
+          },
+          {
+            "valor": "Contribuições de autores e teóricos da educação, tais como Paulo Freire, Jean Piaget, Lev Vygotsky, Emilia Ferreiro, Henri Wallon, Dermeval Saviani, José Carlos Libâneo, Cipriano Luckesi, Maurice Tardif e Philippe Perrenoud, para a aprendizagem, o currículo, a avaliação e a formação docente",
+            "pagina": 51,
+            "trecho": "Contribuições de autores e teóricos da educação, tais como Paulo Freire, Jean Piaget, Lev Vygotsky, Emilia Ferreiro, Henri Wallon, Dermeval Saviani, José Carlos Libâneo, Cipriano Luckesi, Maurice Tardif e Philippe Perrenoud, para a aprendizagem, o currículo, a avaliação e a formação docente"
+          },
+          {
+            "valor": "Gestão democrática da educação. Projeto Político-Pedagógico. Planejamento educacional. Currículo e organização do trabalho pedagógico",
+            "pagina": 51,
+            "trecho": "Gestão democrática da educação. Projeto Político-Pedagógico. Planejamento educacional. Currículo e organização do trabalho pedagógico"
+          },
+          {
+            "valor": "Políticas públicas educacionais: Constituição Federal de 1988 (direito à educação); Lei de Diretrizes e Bases da Educação Nacional – LDB nº 9.394/1996 e suas alterações; Plano Nacional de Educação – PNE (Lei nº 13.005/2014); regime de colaboração entre os entes federativos",
+            "pagina": 51,
+            "trecho": "Políticas públicas educacionais: Constituição Federal de 1988 (direito à educação); Lei de Diretrizes e Bases da Educação Nacional – LDB nº 9.394/1996 e suas alterações; Plano Nacional de Educação – PNE (Lei nº 13.005/2014); regime de colaboração entre os entes federativos"
+          },
+          {
+            "valor": "Financiamento da educação básica: FUNDEB. Formação inicial e continuada de professores",
+            "pagina": 51,
+            "trecho": "Financiamento da educação básica: FUNDEB. Formação inicial e continuada de professores"
+          },
+          {
+            "valor": "Avaliação institucional e avaliação em larga escala: SAEB, IDEB, avaliações diagnósticas, monitoramento e indicadores educacionais",
+            "pagina": 51,
+            "trecho": "Avaliação institucional e avaliação em larga escala: SAEB, IDEB, avaliações diagnósticas, monitoramento e indicadores educacionais"
+          }
+        ]
+      },
+      {
+        "nome": {
+          "valor": "Legislação Específica",
+          "pagina": 21,
+          "trecho": "Legislação Específica"
+        },
+        "questoes": {
+          "valor": 8,
+          "pagina": 21,
+          "trecho": "Legislação Específica 08"
+        },
+        "peso": "nao_encontrado",
+        "pontos_minimos": "nao_encontrado",
+        "topicos": [
+          {
+            "valor": "Constituição Federal de 1988: direito à educação, princípios, garantias e competências da União, dos Estados, do Distrito Federal e dos Municípios. Organização da educação nacional: sistemas de ensino; níveis, etapas e modalidades da Educação Básica. Lei de Diretrizes e Bases da Educação Nacional – LDB nº 9.394/1996 e suas alterações. Fundo de Manutenção e Desenvolvimento da Educação Básica e de Valorização dos Profissionais da Educação (FUNDEB): fundamentos, objetivos e financiamento da educação básica. Plano Nacional de Educação – PNE (Lei nº 13.005/2014): diretrizes, metas e estratégias relacionadas à Educação Infantil, alfabetização, qualidade da educação, inclusão, formação docente, educação integral e gestão educacional. Gestão democrática da educação, avaliação educacional, currículo e formação dos profissionais da educação. Referenciais Curriculares da Secretaria Municipal da Educação de Salvador para a Educação Infantil e os Anos Iniciais do Ensino Fundamental",
+            "pagina": 51,
+            "trecho": "Constituição Federal de 1988: direito à educação, princípios, garantias e competências da União, dos Estados, do Distrito Federal e dos Municípios. Organização da educação nacional: sistemas de ensino; níveis, etapas e modalidades da Educação Básica. Lei de Diretrizes e Bases da Educação Nacional – LDB nº 9.394/1996 e suas alterações. Fundo de Manutenção e Desenvolvimento da Educação Básica e de Valorização dos Profissionais da Educação (FUNDEB): fundamentos, objetivos e financiamento da educação básica. Plano Nacional de Educação – PNE (Lei nº 13.005/2014): diretrizes, metas e estratégias relacionadas à Educação Infantil, alfabetização, qualidade da educação, inclusão, formação docente, educação integral e gestão educacional. Gestão democrática da educação, avaliação educacional, currículo e formação dos profissionais da educação. Referenciais Curriculares da Secretaria Municipal da Educação de Salvador para a Educação Infantil e os Anos Iniciais do Ensino Fundamental"
+          },
+          {
+            "valor": "Diretrizes Curriculares Nacionais para a Educação Básica; Diretrizes Curriculares Nacionais para a Educação Infantil; Diretrizes Curriculares Nacionais para o Ensino Fundamental de 9 anos. Base Nacional Comum Curricular (BNCC): fundamentos pedagógicos; competências gerais da Educação Básica; direitos de aprendizagem e desenvolvimento; alfabetização e letramento; campos de experiências da Educação Infantil; competências específicas dos Anos Iniciais do Ensino Fundamental; organização curricular e avaliação das aprendizagens. Educação integral, currículo, interdisciplinaridade, práticas pedagógicas integradoras, diversidade e inclusão. Computação na Educação Básica: fundamentos da BNCC da Computação; pensamento computacional; cultura digital; mundo digital; tecnologias digitais aplicadas aos processos de ensino e aprendizagem. Política Nacional de Educação Digital (Lei nº 14.533/2023): inclusão digital; cidadania digital; educação midiática; uso crítico, ético e responsável das tecnologias digitais; desenvolvimento de competências digitais na Educação Básica",
+            "pagina": 51,
+            "trecho": "Diretrizes Curriculares Nacionais para a Educação Básica; Diretrizes Curriculares Nacionais para a Educação Infantil; Diretrizes Curriculares Nacionais para o Ensino Fundamental de 9 anos. Base Nacional Comum Curricular (BNCC): fundamentos pedagógicos; competências gerais da Educação Básica; direitos de aprendizagem e desenvolvimento; alfabetização e letramento; campos de experiências da Educação Infantil; competências específicas dos Anos Iniciais do Ensino Fundamental; organização curricular e avaliação das aprendizagens. Educação integral, currículo, interdisciplinaridade, práticas pedagógicas integradoras, diversidade e inclusão. Computação na Educação Básica: fundamentos da BNCC da Computação; pensamento computacional; cultura digital; mundo digital; tecnologias digitais aplicadas aos processos de ensino e aprendizagem. Política Nacional de Educação Digital (Lei nº 14.533/2023): inclusão digital; cidadania digital; educação midiática; uso"
+          },
+          {
+            "valor": "Estatuto da Criança e do Adolescente (Lei nº 8.069/1990): direitos fundamentais da criança e do adolescente; direito à educação; proteção integral; medidas de proteção; responsabilidades da escola; prevenção e enfrentamento das violências contra crianças e adolescentes; articulação com a rede de proteção. Marco Legal da Primeira Infância (Lei nº 13.257/2016): princípios, diretrizes e garantias voltados ao desenvolvimento integral da criança na primeira infância. Educação em Direitos Humanos: Plano Nacional de Educação em Direitos Humanos; democracia; cidadania; cultura de paz; diversidade; direitos humanos na educação básica. Educação das relações étnico-raciais, educação antirracista e enfrentamento ao racismo e às discriminações. Lei nº 10.639/2003, Lei nº 11.645/2008 e Diretrizes Curriculares Nacionais para a Educação das Relações Étnico-Raciais. Educação Especial na perspectiva da educação inclusiva. Política Nacional de Educação Especial. Atendimento Educacional Especializado (AEE). Lei Brasileira de Inclusão da Pessoa com Deficiência – LBI (Lei nº 13.146/2015). Acessibilidade, desenho universal para aprendizagem (DUA), inclusão escolar e respeito à diversidade",
+            "pagina": 52,
+            "trecho": "Estatuto da Criança e do Adolescente (Lei nº 8.069/1990): direitos fundamentais da criança e do adolescente; direito à educação; proteção integral; medidas de proteção; responsabilidades da escola; prevenção e enfrentamento das violências contra crianças e adolescentes; articulação com a rede de proteção. Marco Legal da Primeira Infância (Lei nº 13.257/2016): princípios, diretrizes e garantias voltados ao desenvolvimento integral da criança na primeira infância. Educação em Direitos Humanos: Plano Nacional de Educação em Direitos Humanos; democracia; cidadania; cultura de paz; diversidade; direitos humanos na educação básica. Educação das relações étnico-raciais, educação antirracista e enfrentamento ao racismo e às discriminações. Lei nº 10.639/2003, Lei nº 11.645/2008 e Diretrizes Curriculares Nacionais para a Educação das Relações Étnico-Raciais. Educação Especial na perspectiva da educação inclusiva. Política Nacional de Educação Especial. Atendimento Educacional Especializado (AEE). Lei Brasileira de Inclusão da Pessoa com Deficiência – LBI (Lei nº 13.146/2015). Acessibilidade, desenho universal para aprendizagem (DUA), inclusão escolar e respeito à diversidade"
+          }
+        ]
+      },
+      {
+        "nome": {
+          "valor": "Conhecimentos Específicos",
+          "pagina": 21,
+          "trecho": "Conhecimentos Específicos"
+        },
+        "questoes": {
+          "valor": 30,
+          "pagina": 21,
+          "trecho": "06. Conhecimentos Específicos 30"
+        },
+        "peso": "nao_encontrado",
+        "pontos_minimos": {
+          "valor": 15,
+          "pagina": 22,
+          "trecho": "acertar, no mínimo, 15 (quinze) do módulo III, de conhecimentos específicos"
+        },
+        "topicos": [
+          {
+            "valor": "Leitura, compreensão e interpretação de textos: Análise, compreensão e interpretação de textos verbais, não verbais, visuais e multissemióticos. Tema, ideia central, finalidade comunicativa e síntese textual. Informações explícitas e implícitas: pressupostos, subentendidos e inferências. Relações lógico-discursivas, construção de sentidos e efeitos de sentido no texto",
+            "pagina": 52,
+            "trecho": "Leitura, compreensão e interpretação de textos: Análise, compreensão e interpretação de textos verbais, não verbais, visuais e multissemióticos. Tema, ideia central, finalidade comunicativa e síntese textual. Informações explícitas e implícitas: pressupostos, subentendidos e inferências. Relações lógico-discursivas, construção de sentidos e efeitos de sentido no texto"
+          },
+          {
+            "valor": "Argumentação e organização discursiva: Tese, argumentos e contra-argumentos. Estratégias argumentativas. Operadores argumentativos e sua função no texto. Coerência argumentativa e progressão temática",
+            "pagina": 52,
+            "trecho": "Argumentação e organização discursiva: Tese, argumentos e contra-argumentos. Estratégias argumentativas. Operadores argumentativos e sua função no texto. Coerência argumentativa e progressão temática"
+          },
+          {
+            "valor": "Gêneros e tipologias textuais: Gêneros textuais e discursivos - características, funções sociais, suportes e contextos de circulação. Tipologias textuais: narração, descrição, dissertação, exposição, argumentação e injunção. Intertextualidade, paráfrase e paródia",
+            "pagina": 52,
+            "trecho": "Gêneros e tipologias textuais: Gêneros textuais e discursivos - características, funções sociais, suportes e contextos de circulação. Tipologias textuais: narração, descrição, dissertação, exposição, argumentação e injunção. Intertextualidade, paráfrase e paródia"
+          },
+          {
+            "valor": "Semântica e relações de sentido: Sinonímia, antonímia, hiperonímia, hiponímia, polissemia e paronímia. Ambiguidade e homonímia. Denotação e conotação. Figuras de linguagem: metáfora, metonímia, ironia e outras",
+            "pagina": 52,
+            "trecho": "Semântica e relações de sentido: Sinonímia, antonímia, hiperonímia, hiponímia, polissemia e paronímia. Ambiguidade e homonímia. Denotação e conotação. Figuras de linguagem: metáfora, metonímia, ironia e outras"
+          },
+          {
+            "valor": "Coesão e coerência textual: Elementos de referenciação, substituição e sequenciação textual. Mecanismos de coesão lexical e gramatical. Progressão e articulação textual",
+            "pagina": 52,
+            "trecho": "Coesão e coerência textual: Elementos de referenciação, substituição e sequenciação textual. Mecanismos de coesão lexical e gramatical. Progressão e articulação textual"
+          },
+          {
+            "valor": "Relações lógico-discursivas: Causalidade, temporalidade, conclusão, comparação, finalidade, oposição, condição, explicação e adição. Conectores e articuladores textuais",
+            "pagina": 52,
+            "trecho": "Relações lógico-discursivas: Causalidade, temporalidade, conclusão, comparação, finalidade, oposição, condição, explicação e adição. Conectores e articuladores textuais"
+          },
+          {
+            "valor": "Variação linguística e norma-padrão: Níveis e variedades linguísticas. Norma-padrão e usos sociais da língua. Adequação linguística a diferentes contextos comunicativos",
+            "pagina": 52,
+            "trecho": "Variação linguística e norma-padrão: Níveis e variedades linguísticas. Norma-padrão e usos sociais da língua. Adequação linguística a diferentes contextos comunicativos"
+          },
+          {
+            "valor": "Oralidade e práticas discursivas Oralidade, escuta e interação comunicativa. Produção oral em diferentes gêneros. Oralidade literária",
+            "pagina": 52,
+            "trecho": "Oralidade e práticas discursivas Oralidade, escuta e interação comunicativa. Produção oral em diferentes gêneros. Oralidade literária"
+          },
+          {
+            "valor": "Análise linguística e gramática aplicada ao texto: Classes gramaticais e seus efeitos de sentido no texto. Flexões nominais e verbais. Concordância nominal e verbal. Regência nominal e verbal. Crase. Colocação pronominal. Sintaxe da oração e do período. Ortografia oficial, acentuação gráfica e pontuação conforme o Acordo Ortográfico da Língua Portuguesa",
+            "pagina": 52,
+            "trecho": "Análise linguística e gramática aplicada ao texto: Classes gramaticais e seus efeitos de sentido no texto. Flexões nominais e verbais. Concordância nominal e verbal. Regência nominal e verbal. Crase. Colocação pronominal. Sintaxe da oração e do período. Ortografia oficial, acentuação gráfica e pontuação conforme o Acordo Ortográfico da Língua Portuguesa"
+          },
+          {
+            "valor": "Produção textual Produção de textos em diferentes gêneros. Planejamento, textualização, revisão e reescrita. Adequação discursiva e coerência textual",
+            "pagina": 52,
+            "trecho": "Produção textual Produção de textos em diferentes gêneros. Planejamento, textualização, revisão e reescrita. Adequação discursiva e coerência textual"
+          },
+          {
+            "valor": "Alfabetização, letramento e multiletramentos: Práticas de leitura e produção textual na perspectiva da alfabetização e do letramento. Multiletramentos, letramento digital e educação midiática. Leitura e produção de textos híbridos (verbais, visuais e multimodais). Cultura digital e práticas contemporâneas de linguagem",
+            "pagina": 52,
+            "trecho": "Alfabetização, letramento e multiletramentos: Práticas de leitura e produção textual na perspectiva da alfabetização e do letramento. Multiletramentos, letramento digital e educação midiática. Leitura e produção de textos híbridos (verbais, visuais e multimodais). Cultura digital e práticas contemporâneas de linguagem"
+          },
+          {
+            "valor": "Literatura infantil brasileira: Formação do leitor literário. Mediação de leitura. Oralidade literária e experiências estéticas na infância",
+            "pagina": 52,
+            "trecho": "Literatura infantil brasileira: Formação do leitor literário. Mediação de leitura. Oralidade literária e experiências estéticas na infância"
+          },
+          {
+            "valor": "Números naturais: significados, usos sociais e sistema de numeração decimal. Números inteiros: significados, representação e comparação. Números racionais: significados, representações fracionária e decimal, equivalência, comparação, ordenação e localização na reta numérica. Porcentagem e noções de proporcionalidade direta e inversa",
+            "pagina": 52,
+            "trecho": "Números naturais: significados, usos sociais e sistema de numeração decimal. Números inteiros: significados, representação e comparação. Números racionais: significados, representações fracionária e decimal, equivalência, comparação, ordenação e localização na reta numérica. Porcentagem e noções de proporcionalidade direta e inversa"
+          },
+          {
+            "valor": "Operações com números naturais, inteiros e racionais: significados, propriedades e procedimentos de cálculo envolvendo adição, subtração, multiplicação e divisão. Cálculo mental, estimativa, uso de estratégias de verificação e resolução de problemas. Múltiplos e divisores. Divisibilidade e números primos",
+            "pagina": 52,
+            "trecho": "Operações com números naturais, inteiros e racionais:"
+          },
+          {
+            "valor": "Álgebra e pensamento algébrico: identificação de regularidades e padrões, sequências numéricas e figurativas, relações numéricas, introdução à linguagem algébrica e resolução de situações-problema. Expressões algébricas simples e equações do primeiro grau. Proporcionalidade como base do pensamento algébrico",
+            "pagina": 53,
+            "trecho": "Álgebra e pensamento algébrico: identificação de regularidades e padrões, sequências numéricas e figurativas, relações numéricas, introdução à linguagem algébrica e resolução de situações-problema. Expressões algébricas simples e equações do primeiro grau. Proporcionalidade como base do pensamento algébrico"
+          },
+          {
+            "valor": "Geometria: espaço, forma e localização. Descrição, interpretação e representação de deslocamentos de pessoas e objetos no espaço. Figuras geométricas planas e espaciais: características, propriedades, composição, decomposição, ampliação, redução e representações. Noções de simetria. Perímetro, área e volume e suas aplicações em situações cotidianas",
+            "pagina": 53,
+            "trecho": "Geometria: espaço, forma e localização. Descrição, interpretação e representação de deslocamentos de pessoas e objetos no espaço. Figuras geométricas planas e espaciais: características, propriedades, composição, decomposição, ampliação, redução e representações. Noções de simetria. Perímetro, área e volume e suas aplicações em situações cotidianas"
+          },
+          {
+            "valor": "Grandezas e medidas: procedimentos, instrumentos e sistemas de medida. Medidas de comprimento, massa, capacidade, tempo, temperatura e sistema monetário brasileiro. Conversões entre unidades de medida. Escalas e proporcionalidade aplicadas a mapas, plantas e representações gráficas",
+            "pagina": 53,
+            "trecho": "Grandezas e medidas: procedimentos, instrumentos e sistemas de medida. Medidas de comprimento, massa, capacidade, tempo, temperatura e sistema monetário brasileiro. Conversões entre unidades de medida. Escalas e proporcionalidade aplicadas a mapas, plantas e representações gráficas"
+          },
+          {
+            "valor": "Probabilidade e estatística (tratamento da informação): leitura, interpretação, construção e análise de tabelas, gráficos e diferentes formas de representação de dados. Média aritmética e noções de tendência central. Noções de probabilidade em experimentos aleatórios simples. Educação estatística e leitura crítica de informações",
+            "pagina": 53,
+            "trecho": "Probabilidade e estatística (tratamento da informação): leitura, interpretação, construção e análise de tabelas, gráficos e diferentes formas de representação de dados. Média aritmética e noções de tendência central. Noções de probabilidade em experimentos aleatórios simples. Educação estatística e leitura crítica de informações"
+          },
+          {
+            "valor": "Educação financeira e consumo consciente: noções básicas de planejamento financeiro, orçamento, juros simples, descontos, organização de gastos e tomada de decisão em situações de consumo",
+            "pagina": 53,
+            "trecho": "Educação financeira e consumo consciente: noções básicas de planejamento financeiro, orçamento, juros simples, descontos, organização de gastos e tomada de decisão em situações de consumo"
+          },
+          {
+            "valor": "Letramento matemático, raciocínio lógico, resolução de problemas, investigação matemática, argumentação e comunicação matemática",
+            "pagina": 53,
+            "trecho": "Letramento matemático, raciocínio lógico, resolução de problemas, investigação matemática, argumentação e comunicação matemática"
+          },
+          {
+            "valor": "Recursos didáticos para o ensino de Matemática: jogos, materiais manipuláveis, tecnologias digitais, história da Matemática e metodologias ativas de ensino-aprendizagem",
+            "pagina": 53,
+            "trecho": "Recursos didáticos para o ensino de Matemática: jogos, materiais manipuláveis, tecnologias digitais, história da Matemática e metodologias ativas de ensino-aprendizagem"
+          },
+          {
+            "valor": "Pensamento computacional aplicado à resolução de problemas matemáticos: decomposição de problemas, reconhecimento de padrões, abstração e construção de algoritmos",
+            "pagina": 53,
+            "trecho": "Pensamento computacional aplicado à resolução de problemas matemáticos: decomposição de problemas, reconhecimento de padrões, abstração e construção de algoritmos"
+          },
+          {
+            "valor": "Vida, ambiente e sustentabilidade. Ambiente e seres vivos: características gerais, classificação e agrupamentos dos seres vivos, e relações ecológicas. Ecossistemas terrestres e aquáticos. Cadeias e teias alimentares. Fluxo de energia e equilíbrio ecológico. Biodiversidade, preservação ambiental e sustentabilidade",
+            "pagina": 53,
+            "trecho": "Vida, ambiente e sustentabilidade. Ambiente e seres vivos: características gerais, classificação e agrupamentos dos seres vivos, e relações ecológicas. Ecossistemas terrestres e aquáticos. Cadeias e teias alimentares. Fluxo de energia e equilíbrio ecológico. Biodiversidade, preservação ambiental e sustentabilidade"
+          },
+          {
+            "valor": "Ar atmosférico: composição, propriedades, importância da atmosfera e impactos ambientais",
+            "pagina": 53,
+            "trecho": "Ar atmosférico: composição, propriedades, importância da atmosfera e impactos ambientais"
+          },
+          {
+            "valor": "Água: composição, propriedades, estados físicos, ciclo da água, preservação, consumo consciente e crise hídrica",
+            "pagina": 53,
+            "trecho": "Água: composição, propriedades, estados físicos, ciclo da água, preservação, consumo consciente e crise hídrica"
+          },
+          {
+            "valor": "Solo: composição, formação, conservação, erosão, poluição e uso sustentável",
+            "pagina": 53,
+            "trecho": "Solo: composição, formação, conservação, erosão, poluição e uso sustentável"
+          },
+          {
+            "valor": "Seres vivos: características gerais, adaptações e ciclos de vida. Animais e vegetais: reprodução, respiração, alimentação e relações com o ambiente. Fotossíntese, transpiração e importância ecológica das plantas",
+            "pagina": 53,
+            "trecho": "Seres vivos: características gerais, adaptações e ciclos de vida. Animais e vegetais: reprodução, respiração, alimentação e relações com o ambiente. Fotossíntese, transpiração e importância ecológica das plantas"
+          },
+          {
+            "valor": "Ser humano e saúde: conhecimentos básicos sobre o corpo humano e funcionamento integrado dos sistemas do organismo. Alimentação saudável, higiene, vacinação, prevenção de doenças e promoção da saúde. Saúde física e mental, autocuidado, educação emocional, prevenção às violências e qualidade de vida. Aspectos biológicos, afetivos, sociais e culturais da sexualidade, com ênfase no autocuidado, respeito às diferenças e compreensão da sexualidade humana",
+            "pagina": 53,
+            "trecho": "Ser humano e saúde: conhecimentos básicos sobre o corpo humano e funcionamento integrado dos sistemas do organismo. Alimentação saudável, higiene, vacinação, prevenção de doenças e promoção da saúde. Saúde física e mental, autocuidado, educação emocional, prevenção às violências e qualidade de vida. Aspectos biológicos, afetivos, sociais e culturais da sexualidade, com ênfase no autocuidado, respeito às diferenças e compreensão da sexualidade humana"
+          },
+          {
+            "valor": "Matéria e energia: propriedades e transformações da matéria. Formas, fontes e transformações de energia. Recursos naturais, impactos ambientais e uso sustentável da energia",
+            "pagina": 53,
+            "trecho": "Matéria e energia: propriedades e transformações da matéria. Formas, fontes e transformações de energia. Recursos naturais, impactos ambientais e uso sustentável da energia"
+          },
+          {
+            "valor": "Resíduos e consumo sustentável: produção e descarte de resíduos, reciclagem, reaproveitamento, economia circular, logística reversa, consumo consciente e responsabilidade socioambiental",
+            "pagina": 53,
+            "trecho": "Resíduos e consumo sustentável: produção e descarte de resíduos, reciclagem, reaproveitamento, economia circular, logística reversa, consumo consciente e responsabilidade socioambiental"
+          },
+          {
+            "valor": "Ciência, tecnologia e sociedade: produção científica, investigação científica, observação, levantamento de hipóteses, análise de evidências e argumentação científica. Educação científica e alfabetização científica. Tecnologias e seus impactos ambientais e sociais. Relações entre ciência, tecnologia, ambiente e sociedade",
+            "pagina": 53,
+            "trecho": "Ciência, tecnologia e sociedade: produção científica, investigação científica, observação, levantamento de hipóteses, análise de evidências e argumentação científica. Educação científica e alfabetização científica. Tecnologias e seus impactos ambientais e sociais. Relações entre ciência, tecnologia, ambiente e sociedade"
+          },
+          {
+            "valor": "Mudanças climáticas, educação ambiental e cidadania ecológica. Ética ambiental e sustentabilidade",
+            "pagina": 53,
+            "trecho": "Mudanças climáticas, educação ambiental e cidadania ecológica. Ética ambiental e sustentabilidade"
+          },
+          {
+            "valor": "Terra e Universo: movimentos da Terra e da Lua, dia e noite, fases da Lua e observação do céu",
+            "pagina": 53,
+            "trecho": "Terra e Universo: movimentos da Terra e da Lua, dia e noite, fases da Lua e observação do céu"
+          },
+          {
+            "valor": "Fundamentos da História e construção do conhecimento histórico: Fontes históricas, memória, patrimônio histórico-cultural e produção do conhecimento histórico. Noções de tempo histórico: duração, simultaneidade, anterioridade, posterioridade, permanências e transformações sociais",
+            "pagina": 53,
+            "trecho": "Fundamentos da História e construção do conhecimento histórico: Fontes históricas, memória, patrimônio histórico-cultural e produção do conhecimento histórico. Noções de tempo histórico: duração, simultaneidade, anterioridade, posterioridade, permanências e transformações sociais"
+          },
+          {
+            "valor": "Formação da sociedade brasileira e diversidade cultural: Formação da sociedade brasileira: povos indígenas, africanos, europeus e imigrantes. História e cultura afro-brasileira, africana e indígena. Educação das relações étnico-raciais. Diversidade cultural e construção da identidade brasileira. Leis nº 10.639/2003 e nº 11.645/2008",
+            "pagina": 53,
+            "trecho": "Formação da sociedade brasileira e diversidade cultural: Formação da sociedade brasileira: povos"
+          },
+          {
+            "valor": "História do Brasil e da Bahia: Acontecimentos políticos, econômicos, sociais e culturais da História do Brasil nos períodos colonial, imperial e republicano. História da Bahia e de Salvador: formação histórica, territorialidade, patrimônio cultural, culturas afro-baianas e manifestações culturais populares",
+            "pagina": 54,
+            "trecho": "História do Brasil e da Bahia: Acontecimentos políticos, econômicos, sociais e culturais da História do Brasil nos períodos colonial, imperial e republicano. História da Bahia e de Salvador: formação histórica, territorialidade, patrimônio cultural, culturas afro-baianas e manifestações culturais populares"
+          },
+          {
+            "valor": "Povos e comunidades tradicionais e direitos humanos: Direitos humanos, democracia e participação social. Povos indígenas, comunidades quilombolas, ribeirinhas, povos do campo e demais comunidades tradicionais: modos de vida, territorialidades e relações com o espaço",
+            "pagina": 54,
+            "trecho": "Povos e comunidades tradicionais e direitos humanos: Direitos humanos, democracia e participação social. Povos indígenas, comunidades quilombolas, ribeirinhas, povos do campo e demais comunidades tradicionais: modos de vida, territorialidades e relações com o espaço"
+          },
+          {
+            "valor": "Alfabetização cartográfica e representação do espaço geográfico: Construção dos conceitos de espaço geográfico, território, paisagem, lugar e região. Alfabetização cartográfica nos anos iniciais: leitura, interpretação e produção de mapas, plantas e croquis. Escalas, legendas, coordenadas geográficas e orientação espacial",
+            "pagina": 54,
+            "trecho": "Alfabetização cartográfica e representação do espaço geográfico: Construção dos conceitos de espaço geográfico, território, paisagem, lugar e região. Alfabetização cartográfica nos anos iniciais: leitura, interpretação e produção de mapas, plantas e croquis. Escalas, legendas, coordenadas geográficas e orientação espacial"
+          },
+          {
+            "valor": "Geografia da sociedade e da natureza: Relações sociedade-natureza. Transformações naturais e ações humanas sobre o espaço geográfico. Educação ambiental, sustentabilidade, mudanças climáticas, preservação ambiental e cidadania socioambiental",
+            "pagina": 54,
+            "trecho": "Geografia da sociedade e da natureza: Relações sociedade-natureza. Transformações naturais e ações humanas sobre o espaço geográfico. Educação ambiental, sustentabilidade, mudanças climáticas, preservação ambiental e cidadania socioambiental"
+          },
+          {
+            "valor": "Geografia contemporânea e organização do espaço: Espaço brasileiro: população, diversidade regional, urbanização, industrialização, relações campo-cidade, recursos naturais e desigualdades socioespaciais. Geografia contemporânea: mobilidade urbana, segregação socioespacial, dinâmicas urbanas atuais e questões socioespaciais emergentes",
+            "pagina": 54,
+            "trecho": "Geografia contemporânea e organização do espaço: Espaço brasileiro: população, diversidade regional, urbanização, industrialização, relações campo-cidade, recursos naturais e desigualdades socioespaciais. Geografia contemporânea: mobilidade urbana, segregação socioespacial, dinâmicas urbanas atuais e questões socioespaciais emergentes"
+          },
+          {
+            "valor": "Espaço mundial e globalização: Espaço mundial: globalização, divisão internacional do trabalho, fluxos migratórios, diversidade cultural e relações econômicas e socioambientais",
+            "pagina": 54,
+            "trecho": "Espaço mundial e globalização: Espaço mundial: globalização, divisão internacional do trabalho, fluxos migratórios, diversidade cultural e relações econômicas e socioambientais"
+          },
+          {
+            "valor": "Práticas de ensino de História e Geografia: Metodologias de ensino de História e Geografia nos anos iniciais do Ensino Fundamental. Interdisciplinaridade, investigação, leitura crítica da realidade, territorialidade e formação para a cidadania",
+            "pagina": 54,
+            "trecho": "Práticas de ensino de História e Geografia: Metodologias de ensino de História e Geografia nos anos iniciais do Ensino Fundamental. Interdisciplinaridade, investigação, leitura crítica da realidade, territorialidade e formação para a cidadania"
+          }
+        ]
+      }
+    ]
+  }
+}

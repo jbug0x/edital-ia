@@ -1,0 +1,377 @@
+{
+  "id": "augusto-correa-2009",
+  "conferido_pelo_dono": false,
+  "leitura": "imagem",
+  "observacoes": [
+    "Todos os trechos foram lidos na imagem da página; o script não consegue conferi-los.",
+    "As páginas físicas 1 e 2 são a mesma página do edital. A ficha cita a 2, que está sem marca-texto. Resposta que cite a 1 também está certa.",
+    "Um tópico por item numerado de primeiro nível; os subitens ficam dentro dele.",
+    "O mínimo é 45% do total de pontos da prova objetiva (página 6), e não por disciplina.",
+    "Conhecimentos Específicos reúne três blocos: Estudos Sociais, Ciências e Educação Infantil, nessa ordem.",
+    "O edital não escreve o número de cargos; a tabela mostra 3 linhas.",
+    "O texto mantém erros do original, como 'pensamento e de linguagem' e 'primos.,'."
+  ],
+  "orgao": {
+    "valor": "Prefeitura Municipal de Augusto Corrêa",
+    "pagina": 2,
+    "trecho": "PREFEITURA MUNICIPAL DE AUGUSTO CORRÊA"
+  },
+  "banca": {
+    "valor": "CONED - Consultoria e Assessoria Educacional S/S Ltda",
+    "pagina": 2,
+    "trecho": "sendo realizado pela CONED- Consultoria e Assessoria Educacional S/S Ltda"
+  },
+  "data_prova": {
+    "valor": "2010-01-24",
+    "pagina": 4,
+    "trecho": "A aplicação da prova objetiva está prevista para ser realizada no dia 24 (vinte e quatro) de janeiro de 2010"
+  },
+  "total_de_cargos_no_edital": "nao_encontrado",
+  "cargos": [
+    {
+      "nome": {
+        "valor": "Professor I (1ª a 4ª séries e Ed. Infantil)",
+        "pagina": 2,
+        "trecho": "Professor I (1ª a 4ª séries e Ed. Infantil)"
+      },
+      "escolaridade": {
+        "valor": "Nível médio na modalidade normal (magistério) ou nível superior",
+        "pagina": 2,
+        "trecho": "obtida em nível médio na modalidade normal (curso magistério), ou em nível superior"
+      },
+      "vagas": {
+        "valor": 80,
+        "pagina": 2,
+        "trecho": "80"
+      }
+    },
+    {
+      "nome": {
+        "valor": "Agente de Vigilância Sanitária",
+        "pagina": 2,
+        "trecho": "Agente de Vigilância Sanitária"
+      },
+      "escolaridade": {
+        "valor": "Nível Médio",
+        "pagina": 2,
+        "trecho": "Nível Médio"
+      },
+      "vagas": {
+        "valor": 5,
+        "pagina": 2,
+        "trecho": "05"
+      }
+    },
+    {
+      "nome": {
+        "valor": "Microscopista",
+        "pagina": 2,
+        "trecho": "Microscopista"
+      },
+      "escolaridade": {
+        "valor": "Nível Médio",
+        "pagina": 2,
+        "trecho": "Nível Médio"
+      },
+      "vagas": {
+        "valor": 6,
+        "pagina": 2,
+        "trecho": "06"
+      }
+    }
+  ],
+  "cargo_detalhado": {
+    "nome": {
+      "valor": "Professor I (1ª a 4ª e educação infantil)",
+      "pagina": 3,
+      "trecho": "Professor I ( 1ª a 4ª e educação infantil)"
+    },
+    "disciplinas": [
+      {
+        "nome": {
+          "valor": "Língua Portuguesa",
+          "pagina": 3,
+          "trecho": "Língua Portuguesa"
+        },
+        "questoes": {
+          "valor": 10,
+          "pagina": 3,
+          "trecho": "Língua Portuguesa 10 03"
+        },
+        "peso": {
+          "valor": 3,
+          "pagina": 3,
+          "trecho": "Língua Portuguesa 10 03"
+        },
+        "pontos_minimos": "nao_encontrado",
+        "topicos": [
+          {
+            "valor": "Compreensão e Interpretação de textos",
+            "pagina": 8,
+            "trecho": "Compreensão e Interpretação de textos."
+          },
+          {
+            "valor": "Morfologia: classes de palavras variáveis e invariáveis: conceito, classificação e emprego",
+            "pagina": 8,
+            "trecho": "Morfologia: classes de palavras variáveis e invariáveis: conceito, classificação e emprego."
+          },
+          {
+            "valor": "Sintaxe: frase, oração, período simples e composto; termos da oração; concordância nominal e verbal; regência nominal e verbal; colocação dos pronomes átonos",
+            "pagina": 8,
+            "trecho": "Sintaxe: frase, oração, período simples e composto; termos da oração; concordância nominal e verbal; regência nominal e verbal; colocação dos pronomes átonos."
+          },
+          {
+            "valor": "Semântica: sinonímia, antonímia, homonímia, paronímia; conotação e denotação; figuras de sintaxe, de pensamento e de linguagem",
+            "pagina": 8,
+            "trecho": "Semântica: sinonímia, antonímia, homonímia, paronímia; conotação e denotação; figuras de sintaxe, de pensamento e de linguagem."
+          }
+        ]
+      },
+      {
+        "nome": {
+          "valor": "Matemática",
+          "pagina": 3,
+          "trecho": "Matemática"
+        },
+        "questoes": {
+          "valor": 10,
+          "pagina": 3,
+          "trecho": "Matemática 10 03"
+        },
+        "peso": {
+          "valor": 3,
+          "pagina": 3,
+          "trecho": "Matemática 10 03"
+        },
+        "pontos_minimos": "nao_encontrado",
+        "topicos": [
+          {
+            "valor": "Conjunto: conceito e representação, relação de pertinência, relação de inclusão, igualdade de conjuntos; operações com conjuntos",
+            "pagina": 8,
+            "trecho": "Conjunto: conceito e representação, relação de pertinência, relação de inclusão, igualdade de conjuntos; operações com conjuntos."
+          },
+          {
+            "valor": "Sistemas de Numeração: base de um sistema de numeração, sistema decimal, leitura, escrita, valor absoluto e valor relativo, o sistema romano de numeração",
+            "pagina": 8,
+            "trecho": "Sistemas de Numeração: base de um sistema de numeração, sistema decimal, leitura, escrita, valor absoluto e valor relativo, o sistema romano de numeração."
+          },
+          {
+            "valor": "Números Naturais: reta numerada, operações com os números naturais, expressões aritméticas. Resolução de problemas",
+            "pagina": 8,
+            "trecho": "Números Naturais: reta numerada, operações com os números naturais, expressões aritméticas. Resolução de problemas."
+          },
+          {
+            "valor": "Divisibilidade: múltiplos e divisores, divisores de um número, critérios de divisibilidade, decomposição em fatores primos., Máximo divisor comum e Mínimo múltiplo comum",
+            "pagina": 8,
+            "trecho": "Divisibilidade: múltiplos e divisores, divisores de um número, critérios de divisibilidade, decomposição em fatores primos., Máximo divisor comum e Mínimo múltiplo comum."
+          },
+          {
+            "valor": "Números Racionais: Forma fracionária: representação, classificação, equivalência e simplificação; operações fundamentais; resolução de problemas",
+            "pagina": 8,
+            "trecho": "Números Racionais: Forma fracionária: representação, classificação, equivalência e simplificação; operações fundamentais; resolução de problemas."
+          },
+          {
+            "valor": "Números Racionais - Forma decimal: representação, leitura e compreensão; operações fundamentais",
+            "pagina": 8,
+            "trecho": "Números Racionais - Forma decimal: representação, leitura e compreensão; operações fundamentais."
+          },
+          {
+            "valor": "Introdução à Geometria: ponto, reta, plano; área e perímetro das figuras planas",
+            "pagina": 8,
+            "trecho": "Introdução à Geometria: ponto, reta, plano; área e perímetro das figuras planas."
+          },
+          {
+            "valor": "Sistema Métrico Decimal: unidades de medidas de tempo, comprimento, superfície, capacidade, volume e massa",
+            "pagina": 8,
+            "trecho": "Sistema Métrico Decimal: unidades de medidas de tempo, comprimento, superfície, capacidade, volume e massa."
+          },
+          {
+            "valor": "Razões e proporções; regra de três simples",
+            "pagina": 8,
+            "trecho": "Razões e proporções; regra de três simples."
+          }
+        ]
+      },
+      {
+        "nome": {
+          "valor": "Didática e Legislação",
+          "pagina": 3,
+          "trecho": "Didática e Legislação"
+        },
+        "questoes": {
+          "valor": 5,
+          "pagina": 3,
+          "trecho": "Didática e Legislação 05 02"
+        },
+        "peso": {
+          "valor": 2,
+          "pagina": 3,
+          "trecho": "Didática e Legislação 05 02"
+        },
+        "pontos_minimos": "nao_encontrado",
+        "topicos": [
+          {
+            "valor": "As tendências pedagógicas na educação",
+            "pagina": 8,
+            "trecho": "As tendências pedagógicas na educação."
+          },
+          {
+            "valor": "As contribuições de Piaget e Vygotsky",
+            "pagina": 8,
+            "trecho": "As contribuições de Piaget e Vygotsky."
+          },
+          {
+            "valor": "Planejamento de ensino e projeto pedagógico da escola",
+            "pagina": 8,
+            "trecho": "Planejamento de ensino e projeto pedagógico da escola."
+          },
+          {
+            "valor": "Avaliação do ensino/aprendizagem",
+            "pagina": 8,
+            "trecho": "Avaliação do ensino/aprendizagem."
+          },
+          {
+            "valor": "Educação inclusiva e fracasso escolar",
+            "pagina": 8,
+            "trecho": "Educação inclusiva e fracasso escolar."
+          },
+          {
+            "valor": "Parâmetros curriculares nacionais de 1ª a 4ª séries-Temas Transversais",
+            "pagina": 8,
+            "trecho": "Parâmetros curriculares nacionais de 1ª a 4ª séries-Temas Transversais."
+          },
+          {
+            "valor": "Estatuto da Criança e do Adolescente (Art. 53 a 73 e 129 a 144); A Lei nº 9.394 / 96, de Diretrizes e Bases da Educação Nacional - Arts. 01 a 34, 37 a 38, 58 a 67",
+            "pagina": 8,
+            "trecho": "Estatuto da Criança e do Adolescente (Art. 53 a 73 e 129 a 144); A Lei nº 9.394 / 96, de Diretrizes e Bases da Educação Nacional - Arts. 01 a 34, 37 a 38, 58 a 67."
+          }
+        ]
+      },
+      {
+        "nome": {
+          "valor": "Conhecimentos Específicos",
+          "pagina": 3,
+          "trecho": "Conhecimentos Específicos"
+        },
+        "questoes": {
+          "valor": 10,
+          "pagina": 3,
+          "trecho": "Conhecimentos Específicos 10 03"
+        },
+        "peso": {
+          "valor": 3,
+          "pagina": 3,
+          "trecho": "Conhecimentos Específicos 10 03"
+        },
+        "pontos_minimos": "nao_encontrado",
+        "topicos": [
+          {
+            "valor": "As Regiões Brasileiras - Aspectos físico, econômico e humano: Região Norte; Região Nordeste; Região Sudeste; Região Sul; Região Centro-Oeste",
+            "pagina": 8,
+            "trecho": "As Regiões Brasileiras - Aspectos físico, econômico e humano: Região Norte; Região Nordeste; Região Sudeste; Região Sul; Região Centro-Oeste."
+          },
+          {
+            "valor": "História do Brasil. O descobrimento do Brasil: os primeiros habitantes. Brasil Colônia: as primeiras expedições; as capitanias hereditárias; os governos gerais; as entradas e bandeiras; a Inconfidência Mineira. Brasil Império: proclamação da Independência; primeiro reinado; período regencial; segundo reinado; abolição da escravatura. Brasil República. Os Governos Militares. A Nova República",
+            "pagina": 8,
+            "trecho": "História do Brasil. O descobrimento do Brasil: os primeiros habitantes. Brasil Colônia: as primeiras expedições; as capitanias hereditárias; os governos gerais; as entradas e bandeiras; a Inconfidência Mineira. Brasil Império: proclamação da Independência; primeiro reinado; período regencial; segundo reinado; abolição da escravatura. Brasil República. Os Governos Militares. A Nova República."
+          },
+          {
+            "valor": "O Ar Atmosférico: composição; camadas da atmosfera; pressão atmosférica; direção e velocidade dos ventos ; importância do ar e dos ventos",
+            "pagina": 8,
+            "trecho": "O Ar Atmosférico: composição; camadas da atmosfera; pressão atmosférica; direção e velocidade dos ventos ; importância do ar e dos ventos ."
+          },
+          {
+            "valor": "Água: composição; ciclo da água; estados físicos e mudanças de estado; qualidade da água",
+            "pagina": 8,
+            "trecho": "Água: composição; ciclo da água; estados físicos e mudanças de estado; qualidade da água"
+          },
+          {
+            "valor": "O Solo: as camadas da terra; o solo e o subsolo; o solo e o plantio; irrigação e drenagem; composição das rochas",
+            "pagina": 8,
+            "trecho": "O Solo: as camadas da terra; o solo e o subsolo; o solo e o plantio; irrigação e drenagem; composição das rochas."
+          },
+          {
+            "valor": "Os Animais: classificação; principais características e exemplos dos grandes grupos de invertebrados e de vertebrados",
+            "pagina": 8,
+            "trecho": "Os Animais: classificação; principais características e exemplos dos grandes grupos de invertebrados e de vertebrados"
+          },
+          {
+            "valor": "Os Vegetais: classificação; principais características e exemplos dos grandes grupos de vegetais",
+            "pagina": 8,
+            "trecho": "Os Vegetais: classificação; principais características e exemplos dos grandes grupos de vegetais."
+          },
+          {
+            "valor": "O Corpo Humano: a) células: estruturas e funções; b) tecidos: classificação e principais características; c) órgãos e sistemas: locomoção, digestão, respiração, circulação, excreção, reprodução, coordenação nervosa , órgãos dos sentidos",
+            "pagina": 8,
+            "trecho": "O Corpo Humano: a) células: estruturas e funções; b) tecidos: classificação e principais características; c) órgãos e sistemas: locomoção, digestão, respiração, circulação, excreção, reprodução, coordenação nervosa , órgãos dos sentidos."
+          },
+          {
+            "valor": "Meio Ambiente: cadeia alimentar, desequilíbrio ecológico",
+            "pagina": 8,
+            "trecho": "Meio Ambiente: cadeia alimentar, desequilíbrio ecológico."
+          },
+          {
+            "valor": "Objetivos gerais da educação infantil",
+            "pagina": 8,
+            "trecho": "Objetivos gerais da educação infantil"
+          },
+          {
+            "valor": "O atendimento em creches e pré-escolas: características gerais",
+            "pagina": 8,
+            "trecho": "O atendimento em creches e pré-escolas: características gerais"
+          },
+          {
+            "valor": "A concepção de criança enquanto sujeito social e histórico",
+            "pagina": 8,
+            "trecho": "A concepção de criança enquanto sujeito social e histórico"
+          },
+          {
+            "valor": "Brincar- o significado da brincadeira na formação da criança",
+            "pagina": 8,
+            "trecho": "Brincar- o significado da brincadeira na formação da criança"
+          },
+          {
+            "valor": "Interação social- diversidade e individualidade",
+            "pagina": 8,
+            "trecho": "Interação social- diversidade e individualidade"
+          },
+          {
+            "valor": "A aprendizagem significativa e os conhecimentos prévios – a resolução de problemas",
+            "pagina": 8,
+            "trecho": "A aprendizagem significativa e os conhecimentos prévios – a resolução de problemas"
+          },
+          {
+            "valor": "O profissional da Educação Infantil- características fundamentais",
+            "pagina": 8,
+            "trecho": "O profissional da Educação Infantil- características fundamentais"
+          },
+          {
+            "valor": "A organização do currículo – orientações didáticas, objetivos e conteúdos",
+            "pagina": 8,
+            "trecho": "A organização do currículo – orientações didáticas, objetivos e conteúdos."
+          },
+          {
+            "valor": "A formação pessoal e social – concepção e aprendizagem",
+            "pagina": 8,
+            "trecho": "A formação pessoal e social – concepção e aprendizagem"
+          },
+          {
+            "valor": "A criança de 04 a 06 anos – orientações didáticas quanto aos conteúdos: nome, imagem, independência e autonomia, respeito à diversidade, identidade de gênero, interação, jogos e brincadeiras, cuidados especiais",
+            "pagina": 8,
+            "trecho": "A criança de 04 a 06 anos – orientações didáticas quanto aos conteúdos: nome, imagem, independência e autonomia, respeito à diversidade, identidade de gênero, interação, jogos e brincadeiras, cuidados especiais"
+          },
+          {
+            "valor": "O erro construtivo",
+            "pagina": 8,
+            "trecho": "O erro construtivo"
+          },
+          {
+            "valor": "Avaliação formativa: observação e registro",
+            "pagina": 8,
+            "trecho": "Avaliação formativa: observação e registro."
+          }
+        ]
+      }
+    ]
+  }
+}

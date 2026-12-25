@@ -1,0 +1,552 @@
+{
+  "id": "cetesb-medio-2026",
+  "conferido_pelo_dono": false,
+  "leitura": "texto",
+  "observacoes": [
+    "O edital não numera os assuntos: um tópico por frase terminada em ponto.",
+    "Quando o tópico continua na página seguinte, o trecho traz só a parte da primeira página; o valor traz o texto inteiro.",
+    "As vagas aparecem por polo (página 23); o total de cada emprego não está escrito, por isso nao_encontrado.",
+    "O edital não diz quantos empregos há. A tabela da página 2 mostra 4 linhas.",
+    "Na tabela da página 12 o peso 1 ocupa uma célula só, comum às quatro disciplinas de Conhecimentos Básicos.",
+    "Os subtítulos dos Conhecimentos Específicos (Administração Geral, Gestão de Pessoas etc.) ficaram no tópico em que aparecem."
+  ],
+  "orgao": {
+    "valor": "CETESB - Companhia Ambiental do Estado de São Paulo",
+    "pagina": 1,
+    "trecho": "CETESB - COMPANHIA AMBIENTAL DO ESTADO DE SÃO PAULO"
+  },
+  "banca": {
+    "valor": "Fundação Carlos Chagas",
+    "pagina": 1,
+    "trecho": "sob a responsabilidade da Fundação Carlos Chagas"
+  },
+  "data_prova": {
+    "valor": "2027-02-21",
+    "pagina": 13,
+    "trecho": "As provas objetivas estão previstas para o dia 21/02/2027"
+  },
+  "total_de_cargos_no_edital": "nao_encontrado",
+  "cargos": [
+    {
+      "nome": {
+        "valor": "Técnico Administrativo",
+        "pagina": 2,
+        "trecho": "Técnico Administrativo"
+      },
+      "escolaridade": {
+        "valor": "Ensino Médio",
+        "pagina": 2,
+        "trecho": "Certificado de conclusão do Ensino Médio"
+      },
+      "vagas": "nao_encontrado"
+    },
+    {
+      "nome": {
+        "valor": "Técnico Ambiental – Técnico em Eletrônica",
+        "pagina": 2,
+        "trecho": "Técnico Ambiental –\nTécnico em Eletrônica"
+      },
+      "escolaridade": {
+        "valor": "Técnico de nível médio em Eletrônica",
+        "pagina": 2,
+        "trecho": "técnico de nível médio em Eletrônica"
+      },
+      "vagas": "nao_encontrado"
+    },
+    {
+      "nome": {
+        "valor": "Técnico Ambiental – Técnico em Química",
+        "pagina": 2,
+        "trecho": "Técnico Ambiental –\nTécnico em Química"
+      },
+      "escolaridade": {
+        "valor": "Técnico de nível médio em Química",
+        "pagina": 2,
+        "trecho": "técnico de nível médio em Química"
+      },
+      "vagas": "nao_encontrado"
+    },
+    {
+      "nome": {
+        "valor": "Técnico Ambiental – Técnico em Meio Ambiente",
+        "pagina": 2,
+        "trecho": "Técnico Ambiental –\nTécnico em Meio Ambiente"
+      },
+      "escolaridade": {
+        "valor": "Educação Profissional Técnica de Nível Médio em Meio Ambiente",
+        "pagina": 2,
+        "trecho": "Educação Profissional Técnica de Nível Médio em Meio Ambiente"
+      },
+      "vagas": "nao_encontrado"
+    }
+  ],
+  "cargo_detalhado": {
+    "nome": {
+      "valor": "Técnico Administrativo",
+      "pagina": 12,
+      "trecho": "Técnico Administrativo"
+    },
+    "disciplinas": [
+      {
+        "nome": {
+          "valor": "Língua Portuguesa",
+          "pagina": 12,
+          "trecho": "Língua Portuguesa"
+        },
+        "questoes": {
+          "valor": 10,
+          "pagina": 12,
+          "trecho": "Língua Portuguesa 10"
+        },
+        "peso": {
+          "valor": 1,
+          "pagina": 12,
+          "trecho": "Matemática e Raciocínio Lógico 10 1"
+        },
+        "pontos_minimos": "nao_encontrado",
+        "topicos": [
+          {
+            "valor": "Ortografia e acentuação",
+            "pagina": 28,
+            "trecho": "Ortografia e acentuação"
+          },
+          {
+            "valor": "Emprego do sinal indicativo de crase",
+            "pagina": 28,
+            "trecho": "Emprego do sinal indicativo de crase"
+          },
+          {
+            "valor": "Compreensão e interpretação de textos de gêneros variados",
+            "pagina": 28,
+            "trecho": "Compreensão e interpretação de textos de gêneros variados"
+          },
+          {
+            "valor": "Relação do texto com seu contexto histórico",
+            "pagina": 28,
+            "trecho": "Relação do texto com seu contexto histórico"
+          },
+          {
+            "valor": "Denotação e conotação",
+            "pagina": 28,
+            "trecho": "Denotação e conotação"
+          },
+          {
+            "valor": "Discurso direto, discurso indireto e discurso indireto livre",
+            "pagina": 28,
+            "trecho": "Discurso direto, discurso indireto e discurso indireto livre"
+          },
+          {
+            "valor": "Intertextualidade",
+            "pagina": 28,
+            "trecho": "Intertextualidade"
+          },
+          {
+            "valor": "Figuras de linguagem",
+            "pagina": 28,
+            "trecho": "Figuras de linguagem"
+          },
+          {
+            "valor": "Morfossintaxe",
+            "pagina": 28,
+            "trecho": "Morfossintaxe"
+          },
+          {
+            "valor": "Elementos estruturais e processos de formação de palavras",
+            "pagina": 28,
+            "trecho": "Elementos estruturais e processos de formação de palavras"
+          },
+          {
+            "valor": "Sinonímia e antonímia",
+            "pagina": 28,
+            "trecho": "Sinonímia e antonímia"
+          },
+          {
+            "valor": "Pontuação",
+            "pagina": 28,
+            "trecho": "Pontuação"
+          },
+          {
+            "valor": "Pronomes",
+            "pagina": 28,
+            "trecho": "Pronomes"
+          },
+          {
+            "valor": "Concordância nominal e concordância verbal",
+            "pagina": 28,
+            "trecho": "Concordância nominal e concordância verbal"
+          },
+          {
+            "valor": "Flexão nominal e flexão verbal",
+            "pagina": 28,
+            "trecho": "Flexão nominal e flexão verbal"
+          },
+          {
+            "valor": "Vozes do verbo",
+            "pagina": 28,
+            "trecho": "Vozes do verbo"
+          },
+          {
+            "valor": "Correlação de tempos e modos verbais",
+            "pagina": 28,
+            "trecho": "Correlação de tempos e modos verbais"
+          },
+          {
+            "valor": "Regência nominal e regência verbal",
+            "pagina": 28,
+            "trecho": "Regência nominal e regência verbal"
+          },
+          {
+            "valor": "Coordenação e subordinação",
+            "pagina": 28,
+            "trecho": "Coordenação e subordinação"
+          },
+          {
+            "valor": "Conectivos",
+            "pagina": 28,
+            "trecho": "Conectivos"
+          },
+          {
+            "valor": "Redação (confronto e reconhecimento de frases corretas e incorretas; organização e reorganização de orações e períodos; equivalência e transformação de estruturas)",
+            "pagina": 28,
+            "trecho": "Redação (confronto e reconhecimento de frases corretas e incorretas; organização e reorganização de orações e períodos; equivalência e transformação de estruturas)"
+          }
+        ]
+      },
+      {
+        "nome": {
+          "valor": "Matemática e Raciocínio Lógico",
+          "pagina": 12,
+          "trecho": "Matemática e Raciocínio Lógico"
+        },
+        "questoes": {
+          "valor": 10,
+          "pagina": 12,
+          "trecho": "Matemática e Raciocínio Lógico 10"
+        },
+        "peso": {
+          "valor": 1,
+          "pagina": 12,
+          "trecho": "Matemática e Raciocínio Lógico 10 1"
+        },
+        "pontos_minimos": "nao_encontrado",
+        "topicos": [
+          {
+            "valor": "Resolver situações-problema envolvendo adição, subtração, multiplicação, divisão, potenciação ou radiciação com números racionais, nas suas representações fracionária ou decimal",
+            "pagina": 28,
+            "trecho": "Resolver situações-problema envolvendo adição, subtração, multiplicação, divisão, potenciação ou radiciação com números racionais, nas suas representações fracionária ou decimal"
+          },
+          {
+            "valor": "Resolver situações-problema envolvendo mínimo múltiplo comum, máximo divisor comum",
+            "pagina": 28,
+            "trecho": "Resolver situações-problema envolvendo mínimo múltiplo comum, máximo divisor comum"
+          },
+          {
+            "valor": "Porcentagem e juros",
+            "pagina": 28,
+            "trecho": "Porcentagem e juros"
+          },
+          {
+            "valor": "Razão e proporção; Regra de três simples ou composta",
+            "pagina": 28,
+            "trecho": "Razão e proporção; Regra de três simples ou composta"
+          },
+          {
+            "valor": "Equações de primeiro e segundo grau",
+            "pagina": 28,
+            "trecho": "Equações de primeiro e segundo grau"
+          },
+          {
+            "valor": "Sistema de equações do primeiro grau com duas incógnitas",
+            "pagina": 28,
+            "trecho": "Sistema de equações do primeiro grau com duas incógnitas"
+          },
+          {
+            "valor": "Grandezas e medidas – Resolver problemas envolvendo medidas das grandezas comprimento, área, massa, tempo, temperatura e capacidade",
+            "pagina": 28,
+            "trecho": "Grandezas e medidas – Resolver problemas envolvendo medidas das grandezas comprimento, área, massa, tempo, temperatura e capacidade"
+          },
+          {
+            "valor": "Tratamento da informação – extrair informações de tabelas e gráficos",
+            "pagina": 28,
+            "trecho": "Tratamento da informação – extrair informações de tabelas e gráficos"
+          },
+          {
+            "valor": "Raciocínio Lógico: Estruturas lógicas",
+            "pagina": 28,
+            "trecho": "Raciocínio Lógico: Estruturas lógicas"
+          },
+          {
+            "valor": "Lógicas de argumentação",
+            "pagina": 28,
+            "trecho": "Lógicas de argumentação"
+          },
+          {
+            "valor": "Diagramas lógicos",
+            "pagina": 28,
+            "trecho": "Diagramas lógicos"
+          },
+          {
+            "valor": "Sequências",
+            "pagina": 28,
+            "trecho": "Sequências"
+          },
+          {
+            "valor": "Princípio da regressão ou reversão",
+            "pagina": 28,
+            "trecho": "Princípio da regressão ou reversão"
+          }
+        ]
+      },
+      {
+        "nome": {
+          "valor": "Informática",
+          "pagina": 12,
+          "trecho": "Informática"
+        },
+        "questoes": {
+          "valor": 5,
+          "pagina": 12,
+          "trecho": "Informática 5"
+        },
+        "peso": {
+          "valor": 1,
+          "pagina": 12,
+          "trecho": "Matemática e Raciocínio Lógico 10 1"
+        },
+        "pontos_minimos": "nao_encontrado",
+        "topicos": [
+          {
+            "valor": "Conceitos básicos de informática, hardware, software, sistemas operacionais (Microsoft Windows 11) e gerenciamento de arquivos e pastas",
+            "pagina": 28,
+            "trecho": "Conceitos básicos de informática, hardware, software, sistemas operacionais (Microsoft Windows 11) e gerenciamento de arquivos e pastas"
+          },
+          {
+            "valor": "Utilização de editores de texto (Microsoft Word 2024), planilhas eletrônicas (Microsoft Excel 2024) e apresentações (Microsoft PowerPoint 2024), incluindo criação, edição, formatação, fórmulas e funções básicas, tabelas e gráficos",
+            "pagina": 28,
+            "trecho": "Utilização de editores de texto (Microsoft Word 2024), planilhas eletrônicas (Microsoft Excel 2024) e apresentações (Microsoft PowerPoint 2024), incluindo criação, edição, formatação, fórmulas e funções básicas, tabelas e gráficos"
+          },
+          {
+            "valor": "Uso da internet (Google Chrome, Microsoft Edge e Mozilla Firefox), correio eletrônico (Microsoft Outlook 2024), armazenamento em nuvem (Microsoft OneDrive/Microsoft 365 e Google Drive/Google Workspace) e ferramentas de comunicação e compartilhamento de arquivos (Microsoft Teams/Microsoft 365 e Google Meet/Google Workspace)",
+            "pagina": 28,
+            "trecho": "Uso da internet (Google Chrome, Microsoft Edge e Mozilla Firefox), correio eletrônico (Microsoft Outlook 2024), armazenamento em nuvem (Microsoft OneDrive/Microsoft 365 e Google Drive/Google Workspace) e ferramentas de comunicação e compartilhamento de arquivos (Microsoft Teams/Microsoft 365 e Google Meet/Google Workspace)"
+          },
+          {
+            "valor": "Noções de segurança da informação, proteção de dados, senhas, autenticação, phishing, vírus, malware, engenharia social, backup, LGPD e boas práticas de segurança no ambiente de trabalho",
+            "pagina": 28,
+            "trecho": "Noções de segurança da informação, proteção de dados, senhas, autenticação, phishing, vírus, malware, engenharia social, backup, LGPD e boas práticas de segurança no ambiente de trabalho"
+          },
+          {
+            "valor": "Noções de Inteligência Artificial: conceitos básicos, aplicações no ambiente de trabalho (ChatGPT, Microsoft Copilot e Google Gemini), uso responsável, privacidade, proteção de dados, verificação de informações e limitações das ferramentas de IA",
+            "pagina": 28,
+            "trecho": "Noções de Inteligência Artificial: conceitos básicos, aplicações no ambiente de trabalho (ChatGPT, Microsoft Copilot e Google Gemini), uso responsável, privacidade, proteção de dados, verificação de informações e limitações das ferramentas de IA"
+          }
+        ]
+      },
+      {
+        "nome": {
+          "valor": "Noções de Administração Pública",
+          "pagina": 12,
+          "trecho": "Noções de Administração Pública"
+        },
+        "questoes": {
+          "valor": 5,
+          "pagina": 12,
+          "trecho": "Noções de Administração Pública 5"
+        },
+        "peso": {
+          "valor": 1,
+          "pagina": 12,
+          "trecho": "Matemática e Raciocínio Lógico 10 1"
+        },
+        "pontos_minimos": "nao_encontrado",
+        "topicos": [
+          {
+            "valor": "Características básicas das organizações formais modernas: tipos de estrutura organizacional, natureza, finalidades e critérios de departamentalização",
+            "pagina": 28,
+            "trecho": "Características básicas das organizações formais modernas: tipos de estrutura organizacional, natureza, finalidades e critérios de departamentalização"
+          },
+          {
+            "valor": "Evolução das Teorias das Organizações",
+            "pagina": 28,
+            "trecho": "Evolução das Teorias das Organizações"
+          },
+          {
+            "valor": "Convergências e diferenças entre a gestão pública e a gestão privada",
+            "pagina": 28,
+            "trecho": "Convergências e diferenças entre a gestão pública e a gestão privada"
+          },
+          {
+            "valor": "Princípios básicos da Administração Pública",
+            "pagina": 28,
+            "trecho": "Princípios básicos da Administração Pública"
+          },
+          {
+            "valor": "Gestão de resultados na produção de serviços públicos",
+            "pagina": 28,
+            "trecho": "Gestão de resultados na produção de serviços públicos"
+          },
+          {
+            "valor": "Comunicação na gestão pública e gestão de redes organizacionais",
+            "pagina": 28,
+            "trecho": "Comunicação na gestão pública e gestão de redes organizacionais"
+          },
+          {
+            "valor": "Gestão e avaliação de desempenho",
+            "pagina": 28,
+            "trecho": "Gestão e avaliação de desempenho"
+          },
+          {
+            "valor": "Modelos de Avaliação de Desempenho",
+            "pagina": 28,
+            "trecho": "Modelos de Avaliação de Desempenho"
+          },
+          {
+            "valor": "Processo organizacional: planejamento, direção, coordenação, comunicação, controle e avaliação",
+            "pagina": 28,
+            "trecho": "Processo organizacional: planejamento, direção, coordenação, comunicação, controle e avaliação"
+          },
+          {
+            "valor": "Gestão estratégica: planejamento estratégico, tático e operacional",
+            "pagina": 28,
+            "trecho": "Gestão estratégica: planejamento estratégico, tático e operacional"
+          },
+          {
+            "valor": "Gestão de pessoas do quadro próprio e terceirizadas",
+            "pagina": 28,
+            "trecho": "Gestão de pessoas do quadro próprio e terceirizadas"
+          },
+          {
+            "valor": "Gestão por Processos",
+            "pagina": 28,
+            "trecho": "Gestão por Processos"
+          },
+          {
+            "valor": "Gestão por Projetos",
+            "pagina": 28,
+            "trecho": "Gestão por Projetos"
+          },
+          {
+            "valor": "Gestão de contratos",
+            "pagina": 28,
+            "trecho": "Gestão de contratos"
+          },
+          {
+            "valor": "Gestão da Qualidade: excelência nos serviços públicos",
+            "pagina": 28,
+            "trecho": "Gestão da Qualidade: excelência nos serviços públicos"
+          },
+          {
+            "valor": "Motivação",
+            "pagina": 28,
+            "trecho": "Motivação"
+          },
+          {
+            "valor": "Liderança",
+            "pagina": 28,
+            "trecho": "Liderança"
+          },
+          {
+            "valor": "Tipos de decisão e processo decisório",
+            "pagina": 28,
+            "trecho": "Tipos de decisão e processo decisório"
+          }
+        ]
+      },
+      {
+        "nome": {
+          "valor": "Conhecimentos Específicos",
+          "pagina": 12,
+          "trecho": "Conhecimentos Específicos"
+        },
+        "questoes": {
+          "valor": 30,
+          "pagina": 12,
+          "trecho": "Conhecimentos Específicos 30"
+        },
+        "peso": {
+          "valor": 2,
+          "pagina": 12,
+          "trecho": "Conhecimentos Específicos 30 2"
+        },
+        "pontos_minimos": "nao_encontrado",
+        "topicos": [
+          {
+            "valor": "Noções de Direito Administrativo: organização administrativa; Centralização, descentralização, concentração e desconcentração; Administração direta e indireta; Autarquias, fundações, empresas públicas e sociedades de economia mista",
+            "pagina": 28,
+            "trecho": "Noções de Direito Administrativo: organização administrativa; Centralização, descentralização, concentração e desconcentração; Administração direta e indireta; Autarquias, fundações, empresas públicas e sociedades de economia mista"
+          },
+          {
+            "valor": "Ato administrativo: conceito, requisitos, atributos, classificação e espécies",
+            "pagina": 28,
+            "trecho": "Ato administrativo: conceito, requisitos, atributos, classificação e espécies"
+          },
+          {
+            "valor": "Agentes públicos: cargo, emprego e função pública; acumulação de cargos, empregos e funções; regime jurídico-administrativo; Conceitos e princípios expressos e implícitos da administração pública",
+            "pagina": 28,
+            "trecho": "Agentes públicos: cargo, emprego e função pública; acumulação de cargos, empregos e funções; regime jurídico-administrativo; Conceitos e princípios expressos e implícitos da administração pública"
+          },
+          {
+            "valor": "Poderes administrativos",
+            "pagina": 28,
+            "trecho": "Poderes administrativos"
+          },
+          {
+            "valor": "Administração Geral: Teoria Geral da Administração: principais abordagens e suas contribuições; Tipos de organizações; funções administrativas",
+            "pagina": 28,
+            "trecho": "Administração Geral: Teoria Geral da Administração: principais abordagens e suas contribuições; Tipos de organizações; funções administrativas"
+          },
+          {
+            "valor": "Gestão Estratégica: Fundamentos de planejamento estratégico, abordagens básicas para formulação da estratégia, 5 P’s da estratégia, escolas de planejamento estratégico",
+            "pagina": 28,
+            "trecho": "Gestão Estratégica: Fundamentos de planejamento estratégico, abordagens básicas para formulação da estratégia, 5 P’s da estratégia, escolas de planejamento estratégico"
+          },
+          {
+            "valor": "Gestão de Pessoas: Conceitos fundamentais na Gestão de Pessoas, Fases da Gestão de Pessoas, Qualidade de Vida no Trabalho, Sistemas de Gestão de Pessoas, Recrutamento e seleção, Treinamento e Capacitação: objetivos e processos, Gestão de cargos e salários",
+            "pagina": 28,
+            "trecho": "Gestão de Pessoas: Conceitos fundamentais na Gestão de Pessoas, Fases da Gestão de Pessoas, Qualidade de Vida no Trabalho, Sistemas de Gestão de Pessoas, Recrutamento e seleção, Treinamento e Capacitação: objetivos e processos, Gestão de cargos e salários"
+          },
+          {
+            "valor": "Política salarial e de benefícios",
+            "pagina": 28,
+            "trecho": "Política salarial e de benefícios"
+          },
+          {
+            "valor": "Comportamento Organizacional: conceitos e definições",
+            "pagina": 28,
+            "trecho": "Comportamento Organizacional: conceitos e definições"
+          },
+          {
+            "valor": "Desenvolvimento e modelos de Comportamento Organizacional, Diversidade, Atitudes e satisfação, Emoções e sentimentos, Personalidade e Valores, Percepção e tomada de decisão; Cultura Organizacional, principais definições e conceitos, Elementos da cultura organizacional; Clima Organizacional",
+            "pagina": 28,
+            "trecho": "Desenvolvimento e modelos de Comportamento Organizacional, Diversidade, Atitudes e satisfação, Emoções e sentimentos, Personalidade e"
+          },
+          {
+            "valor": "Administração de Materiais e Logística: Principais conceitos e definições, dimensionamento e controle de estoques, políticas de estoque, tipos e métodos de análise, custos de estoque, níveis de estoque, tempo de pedido, estoque mínimo, Classificações de estoque, curva ABC, definições de prioridade, Sistemas de Informação Controle de estoques; Operações de Almoxarifado, Localização de SKU, Classificação, codificação, inventário, acondicionamento e manuseio de SKU",
+            "pagina": 29,
+            "trecho": "Administração de Materiais e Logística: Principais conceitos e definições, dimensionamento e controle de estoques, políticas de estoque, tipos e métodos de análise, custos de estoque, níveis de estoque, tempo de pedido, estoque mínimo, Classificações de estoque, curva ABC, definições de prioridade, Sistemas de Informação Controle de estoques; Operações de Almoxarifado, Localização de SKU, Classificação, codificação, inventário, acondicionamento e manuseio de SKU"
+          },
+          {
+            "valor": "Administração de compras, funções e objetivos, processo de aquisição de materiais, Seleção de Fornecedores, Condições de Compra e Negociação",
+            "pagina": 29,
+            "trecho": "Administração de compras, funções e objetivos, processo de aquisição de materiais, Seleção de Fornecedores, Condições de Compra e Negociação"
+          },
+          {
+            "valor": "Noções básicas de gestão de transportes",
+            "pagina": 29,
+            "trecho": "Noções básicas de gestão de transportes"
+          },
+          {
+            "valor": "Gestão e Fiscalização de Contratos - Legislação: Artigos 28 a 90 da Lei nº 13.303/2016 e alterações (Estatuto jurídico da empresa pública, da sociedade de economia mista e de suas subsidiárias)",
+            "pagina": 29,
+            "trecho": "Gestão e Fiscalização de Contratos - Legislação: Artigos 28 a 90 da Lei nº 13.303/2016 e alterações (Estatuto jurídico da empresa pública, da sociedade de economia mista e de suas subsidiárias)"
+          },
+          {
+            "valor": "Ética no serviço público",
+            "pagina": 29,
+            "trecho": "Ética no serviço público"
+          }
+        ]
+      }
+    ]
+  }
+}

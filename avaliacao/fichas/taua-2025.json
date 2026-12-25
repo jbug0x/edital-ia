@@ -1,0 +1,275 @@
+{
+  "id": "taua-2025",
+  "conferido_pelo_dono": false,
+  "leitura": "texto",
+  "observacoes": [
+    "Sem data de prova: o item 102 (página 11) remete ao site e ao Cronograma de Eventos, que é outro arquivo.",
+    "Um tópico por item numerado de primeiro nível; os subitens ficam dentro dele.",
+    "O edital dá valor por questão (0,2 ponto), e não peso. Por isso peso ficou nao_encontrado.",
+    "O mínimo é nota diferente de zero em cada disciplina e 5 pontos no conjunto (página 37); não há mínimo em número por disciplina.",
+    "O edital não diz quantos cargos há. As opções vão do código 1 ao 21, e várias se repetem por local de lotação.",
+    "O cargo detalhado tem vagas separadas por escola; os cinco cargos listados têm uma linha só na tabela.",
+    "Nas vagas, o trecho é a linha da tabela a partir da carga horária: ampla, negro, PcD e total."
+  ],
+  "orgao": {
+    "valor": "Prefeitura Municipal de Tauá",
+    "pagina": 1,
+    "trecho": "PREFEITURA MUNICIPAL DE TAUÁ/CE"
+  },
+  "banca": {
+    "valor": "CEV/UECE",
+    "pagina": 1,
+    "trecho": "Comissão Executiva do Vestibular da Universidade Estadual do Ceará - CEV/UECE"
+  },
+  "data_prova": "nao_encontrado",
+  "total_de_cargos_no_edital": "nao_encontrado",
+  "cargos": [
+    {
+      "nome": {
+        "valor": "Agente de Trânsito",
+        "pagina": 36,
+        "trecho": "Agente de Trânsito"
+      },
+      "escolaridade": {
+        "valor": "Ensino Médio Completo",
+        "pagina": 36,
+        "trecho": "Ensino Médio Completo com Carteira de Habilitação Categorias “A” e “B”"
+      },
+      "vagas": {
+        "valor": 10,
+        "pagina": 36,
+        "trecho": "Médio 40h 7 2 1 10"
+      }
+    },
+    {
+      "nome": {
+        "valor": "Cadastrador de Tributos Municipais",
+        "pagina": 36,
+        "trecho": "Cadastrador de Tributos Municipais"
+      },
+      "escolaridade": {
+        "valor": "Ensino Médio Completo",
+        "pagina": 36,
+        "trecho": "Ensino Médio Completo e Curso de Informática com Carga Horária de 60h"
+      },
+      "vagas": {
+        "valor": 1,
+        "pagina": 36,
+        "trecho": "Médio 40h 1 0 0 1"
+      }
+    },
+    {
+      "nome": {
+        "valor": "Fiscais de Obras e Posturas",
+        "pagina": 36,
+        "trecho": "Fiscais de Obras e Posturas"
+      },
+      "escolaridade": {
+        "valor": "Ensino Médio Completo",
+        "pagina": 36,
+        "trecho": "Ensino Médio Completo e Curso de Edificações ou Construção Civil"
+      },
+      "vagas": {
+        "valor": 3,
+        "pagina": 36,
+        "trecho": "Médio 40h 2 1 0 3"
+      }
+    },
+    {
+      "nome": {
+        "valor": "Guarda Municipal",
+        "pagina": 36,
+        "trecho": "Guarda Municipal"
+      },
+      "escolaridade": {
+        "valor": "Ensino Médio Completo",
+        "pagina": 36,
+        "trecho": "Ensino Médio Completo com Carteira de Habilitação Categorias “A” e “B”"
+      },
+      "vagas": {
+        "valor": 10,
+        "pagina": 36,
+        "trecho": "Médio 40h 7 2 1 10"
+      }
+    },
+    {
+      "nome": {
+        "valor": "Nutricionista",
+        "pagina": 35,
+        "trecho": "Nutricionista"
+      },
+      "escolaridade": {
+        "valor": "Ensino Superior Completo em Nutrição",
+        "pagina": 35,
+        "trecho": "Ensino Superior Completo em Nutrição, com Registro Profissional"
+      },
+      "vagas": {
+        "valor": 1,
+        "pagina": 35,
+        "trecho": "Superior 40h 1 0 0 1"
+      }
+    }
+  ],
+  "cargo_detalhado": {
+    "nome": {
+      "valor": "Professor de Educação Básica II - Anos Iniciais do Ensino Fundamental",
+      "pagina": 38,
+      "trecho": "Professor de Educação Básica II - Anos Iniciais do Ensino Fundamental"
+    },
+    "disciplinas": [
+      {
+        "nome": {
+          "valor": "Didática e Legislação Básica",
+          "pagina": 37,
+          "trecho": "Didática e Legislação Básica"
+        },
+        "questoes": {
+          "valor": 10,
+          "pagina": 37,
+          "trecho": "Didática e Legislação Básica 10"
+        },
+        "peso": "nao_encontrado",
+        "pontos_minimos": "nao_encontrado",
+        "topicos": [
+          {
+            "valor": "As tendências pedagógicas brasileiras: liberais e progressistas",
+            "pagina": 38,
+            "trecho": "As tendências pedagógicas brasileiras: liberais e progressistas"
+          },
+          {
+            "valor": "Planejamento e Gestão da sala de aula",
+            "pagina": 38,
+            "trecho": "Planejamento e Gestão da sala de aula"
+          },
+          {
+            "valor": "Lei de Diretrizes e Bases da Educação Nacional (1996) e suas atualizações",
+            "pagina": 38,
+            "trecho": "Lei de Diretrizes e Bases da Educação Nacional (1996) e suas atualizações"
+          },
+          {
+            "valor": "Plano Nacional de Educação (PNE) (2014-2024) e o Sistema Nacional de Educação",
+            "pagina": 38,
+            "trecho": "Plano Nacional de Educação (PNE) (2014-2024) e o Sistema Nacional de Educação"
+          },
+          {
+            "valor": "Base Nacional Comum Curricular (BNCC): estrutura e organização",
+            "pagina": 38,
+            "trecho": "Base Nacional Comum Curricular (BNCC): estrutura e organização"
+          },
+          {
+            "valor": "Gestão Democrática da Escola Pública",
+            "pagina": 38,
+            "trecho": "Gestão Democrática da Escola Pública"
+          },
+          {
+            "valor": "Educação Especial na perspectiva da Educação Inclusiva",
+            "pagina": 38,
+            "trecho": "Educação Especial na perspectiva da Educação Inclusiva"
+          },
+          {
+            "valor": "Avaliação Educacional e da Aprendizagem",
+            "pagina": 38,
+            "trecho": "Avaliação Educacional e da Aprendizagem"
+          },
+          {
+            "valor": "Formação e Profissionalização Docente",
+            "pagina": 38,
+            "trecho": "Formação e Profissionalização Docente"
+          },
+          {
+            "valor": "Financiamento da Educação Básica a partir da Lei 14.113 (Novo Fundeb)",
+            "pagina": 38,
+            "trecho": "Financiamento da Educação Básica a partir da Lei 14.113 (Novo Fundeb)"
+          }
+        ]
+      },
+      {
+        "nome": {
+          "valor": "História de Tauá",
+          "pagina": 37,
+          "trecho": "História de Tauá"
+        },
+        "questoes": {
+          "valor": 10,
+          "pagina": 37,
+          "trecho": "História de Tauá 10"
+        },
+        "peso": "nao_encontrado",
+        "pontos_minimos": "nao_encontrado",
+        "topicos": [
+          {
+            "valor": "Conhecimentos sobre a história do Município de Tauá (origem do município; história política; divisão político-administrativa; economia; desenvolvimento urbano; educação; saúde; ação social; cultura; e patrimônio)",
+            "pagina": 38,
+            "trecho": "Conhecimentos sobre a história do Município de Tauá (origem do município; história política; divisão político-administrativa; economia; desenvolvimento urbano; educação; saúde; ação social; cultura; e patrimônio)"
+          }
+        ]
+      },
+      {
+        "nome": {
+          "valor": "Conhecimentos Específicos",
+          "pagina": 37,
+          "trecho": "Conhecimentos Específicos"
+        },
+        "questoes": {
+          "valor": 30,
+          "pagina": 37,
+          "trecho": "Conhecimentos Específicos 30"
+        },
+        "peso": "nao_encontrado",
+        "pontos_minimos": "nao_encontrado",
+        "topicos": [
+          {
+            "valor": "Concepções e Práticas de Alfabetização e Letramento",
+            "pagina": 38,
+            "trecho": "Concepções e Práticas de Alfabetização e Letramento"
+          },
+          {
+            "valor": "O ensino para o desenvolvimento de competências socioemocionais",
+            "pagina": 38,
+            "trecho": "O ensino para o desenvolvimento de competências socioemocionais"
+          },
+          {
+            "valor": "O ensino de Ciências para os anos iniciais do ensino fundamental",
+            "pagina": 38,
+            "trecho": "O ensino de Ciências para os anos iniciais do ensino fundamental"
+          },
+          {
+            "valor": "O ensino de Geografia e História para os anos iniciais do ensino fundamental",
+            "pagina": 38,
+            "trecho": "O ensino de Geografia e História para os anos iniciais do ensino fundamental"
+          },
+          {
+            "valor": "O ensino de Língua Portuguesa para os anos iniciais do ensino fundamental",
+            "pagina": 38,
+            "trecho": "O ensino de Língua Portuguesa para os anos iniciais do ensino fundamental"
+          },
+          {
+            "valor": "O ensino de Matemática para os anos iniciais do ensino fundamental",
+            "pagina": 38,
+            "trecho": "O ensino de Matemática para os anos iniciais do ensino fundamental"
+          },
+          {
+            "valor": "Diversidade, Inclusão e Cidadania: pensando os temas contemporâneos",
+            "pagina": 38,
+            "trecho": "Diversidade, Inclusão e Cidadania: pensando os temas contemporâneos"
+          },
+          {
+            "valor": "Inter e Transdisciplinaridade: pensando a formação integral",
+            "pagina": 38,
+            "trecho": "Inter e Transdisciplinaridade: pensando a formação integral"
+          },
+          {
+            "valor": "Metodologias Ativas de aprendizagem",
+            "pagina": 38,
+            "trecho": "Metodologias Ativas de aprendizagem"
+          },
+          {
+            "valor": "Educação para a Sustentabilidade Ambiental",
+            "pagina": 38,
+            "trecho": "Educação para a Sustentabilidade Ambiental"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,1 @@
+{"name":"@edital/worker","version":"0.0.0","private":true,"type":"module","scripts":{"tipos":"tsc --noEmit","dev":"tsx watch src/index.ts","start":"tsx src/index.ts"},"dependencies":{"@edital/banco":"^0.0.0","@edital/config":"^0.0.0","pg-boss":"^12.43.0","zod":"^4.6.7"}}

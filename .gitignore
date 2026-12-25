@@ -17,3 +17,9 @@ coverage/
 # Sistema
 .DS_Store
 Thumbs.db
+
+# Testes
+playwright-report/
+test-results/
+*.tsbuildinfo
+next-env.d.ts

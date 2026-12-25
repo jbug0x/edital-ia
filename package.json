@@ -1,0 +1,34 @@
+{
+  "name": "edital-app",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "e2e"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @edital/app",
+    "build": "npm run build -w @edital/app",
+    "lint": "eslint . --max-warnings 0",
+    "tipos": "npm run tipos --workspaces --if-present",
+    "teste": "vitest run --project unidade",
+    "teste:banco": "vitest run --project banco",
+    "teste:e2e": "npm run teste -w @edital/e2e",
+    "banco:preparar": "npm run preparar -w @edital/banco",
+    "banco:migrar": "npm run migrar -w @edital/banco"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
+  }
+}

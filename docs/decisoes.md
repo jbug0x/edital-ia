@@ -81,12 +81,17 @@ Entre dois PDFs, o leitor encerra os outros processos do container e esvazia a p
 **D25. O leitor usa Debian; os outros serviços, Alpine.**
 A equipe do Debian leva as correções de segurança do poppler para a versão que já está instalada. A imagem passou de 533 para 700 MB. O texto digital dos 22 editais ficou idêntico, e o OCR ficou cerca de duas vezes mais rápido, com um modelo de português menor. O limite de 40 páginas (D18) fica até medir na VPS. As imagens finais não levam npm.
 
+**D26. Sem peso no edital, as matérias contam igual.** *(dono)*
+O plano avisa que o peso não foi informado. Se o edital traz peso, ele vale. Depois da primeira versão, pesquisar pesos típicos por banca ou tipo de concurso, sempre marcados como estimativa e com fonte.
+
+**D27. Design primeiro, IA por último.** *(dono)*
+A ordem passa a ser: direção visual e sistema de design, telas, testes manuais e só então a IA, porque até testá-la custa dinheiro. Até lá, as telas usam os dados das fichas de `avaliacao/`. O front-end só começa depois que o dono escolher a direção visual, feita com a skill Impeccable.
+
 ## Em aberto
 | Questão | Resolver até |
 |---|---|
-| Tetos de gasto com IA | Etapa 2 |
-| Aprovação do protótipo e das telas Hoje e Conferir | Etapa 4 |
-| Edital sem peso: contar como 1, com aviso? Sugestão: sim | Etapa 3 |
+| Tetos de gasto com IA | Ao ligar a IA |
+| Direção visual, paleta e fonte | Antes do front-end |
 | Envio que falha gasta o edital grátis? Sugestão: não, com limite de tentativas | Etapa 4 |
 | E-mail quando a leitura terminar e antes de o Pix vencer | Etapa 4 |
 | Concorrentes já refazem o plano no atraso: rever a promessa principal | Etapa 4 |

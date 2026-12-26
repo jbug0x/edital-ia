@@ -43,8 +43,16 @@ const LIMPEZA = "CLOSE ALL; RESET ALL; SELECT pg_advisory_unlock_all()";
 /** Marca quem está dentro de comUsuario, inclusive depois de vários await. */
 const emAndamento = new AsyncLocalStorage<{ aberto: boolean }>();
 
+/** A conta foi excluída, ou nunca existiu. Vale para o site e para um item atrasado na fila. */
+export class ContaInexistente extends Error {
+  override name = "ContaInexistente";
+  constructor() {
+    super("A conta não existe");
+  }
+}
+
 /**
- * Único caminho para dados de usuário. O contexto vale só para esta transação, e a conexão volta
+ * Único caminho para dados de usuário. Falha se a conta não existir. O contexto vale só para esta transação, e a conexão volta
  * limpa ao pool. Quando `fn` termina, `tx` deixa de funcionar. Se sobrar consulta sem `await`,
  * tudo é desfeito e a chamada falha. Não pode ser chamada dentro de outra: as duas disputariam
  * o mesmo pool. Passe `tx` adiante.
@@ -84,6 +92,9 @@ export async function comUsuario<T>(
     await conexao.query("select set_config('app.usuario_id', $1, true)", [id]);
     let resultado: T;
     try {
+      // A RLS deixa ver só o id da própria conta.
+      const { rowCount } = await conexao.query("select 1 from edital.contas where id = $1", [id]);
+      if (rowCount !== 1) throw new ContaInexistente();
       resultado = await emAndamento.run(marca, () => fn(tx));
       if (guarda.fechar() > 0) throw new Error("comUsuario terminou com consulta em andamento: falta await");
     } catch (erro) {

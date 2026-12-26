@@ -123,3 +123,12 @@ export async function tabelasDesprotegidas(conexao: Consulta): Promise<string[]>
     order by 1`);
   return rows.map((linha) => linha.tabela);
 }
+
+/** Cria contas de teste com estes ids. comUsuario recusa quem não tem conta. */
+export async function criarContas(admin: pg.Pool, ids: string[]): Promise<void> {
+  await admin.query("insert into edital.contas (id, email, senha_hash) select id, id || '@exemplo.test', 'sem-senha' from unnest($1::uuid[]) id", [ids]);
+}
+
+export async function apagarContas(admin: pg.Pool, ids: string[]): Promise<void> {
+  await admin.query("delete from edital.contas where id = any($1::uuid[])", [ids]);
+}

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { comUsuario, criarBanco, editais, verificarBanco, type Transacao } from "../src/index.ts";
-import { abrirPool, codigoDe, SEM_PERMISSAO, url } from "./ajudas.ts";
+import { abrirPool, apagarContas, codigoDe, criarContas, SEM_PERMISSAO, url } from "./ajudas.ts";
 
 const admin = abrirPool("URL_BANCO_ADMIN");
 const banco = criarBanco(url("URL_BANCO_APP"));
@@ -10,6 +10,7 @@ const usuarios = Array.from({ length: 8 }, () => randomUUID());
 const [ana, bia] = usuarios as [string, string];
 
 beforeAll(async () => {
+  await criarContas(admin, usuarios);
   for (const usuario of usuarios) {
     await admin.query("insert into edital.editais (id, usuario_id) values ($1, $2)", [randomUUID(), usuario]);
   }
@@ -17,6 +18,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await admin.query("delete from edital.editais where usuario_id = any($1::uuid[])", [usuarios]);
+  await apagarContas(admin, usuarios);
   await Promise.all([admin.end(), banco.encerrar()]);
 });
 

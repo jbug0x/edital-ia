@@ -38,6 +38,8 @@ services:
       URL_BANCO_ADMIN: postgres://postgres:local-admin@postgres:5432/edital
       URL_BANCO_DONO: postgres://edital_dono:local-dono@postgres:5432/edital
       URL_BANCO_APP: postgres://edital_app:local-app@postgres:5432/edital
+      URL_DO_SITE: http://localhost:${PORTA_APP:-3000}
+      ENVIO_DE_EMAIL: arquivo
       URL_BANCO_WORKER: postgres://edital_worker:local-worker@postgres:5432/edital
     depends_on:
       postgres: { condition: service_healthy }
@@ -53,7 +55,7 @@ services:
       - "127.0.0.1:${PORTA_APP:-3000}:3000"
     depends_on:
       migracao: { condition: service_completed_successfully }
-    tmpfs: [/tmp, "/srv/apps/app/.next/cache:uid=1000,gid=1000"]
+    tmpfs: [/tmp, "/srv/apps/app/.next/cache:uid=1000,gid=1000", "/srv/apps/app/emails-locais:uid=1000,gid=1000"]
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/saude"]
       interval: 10s

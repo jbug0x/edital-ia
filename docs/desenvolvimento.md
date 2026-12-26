@@ -31,6 +31,8 @@ docker compose stop             # para o Postgres e guarda os dados
 
 As telas do fluxo usam dados fictícios enquanto o banco e a IA não estão ligados. Elas só abrem com `DADOS_DE_EXEMPLO=1` no `.env`, e só no `npm.cmd run dev`. Se o seu `.env` já existia, acrescente essa linha e reinicie o site.
 
+O cadastro não envia e-mail de verdade: a mensagem fica em `apps/app/emails-locais`. Abra o site por `http://localhost:3000`, e não por `127.0.0.1`. As contas pedem `URL_DO_SITE` e `ENVIO_DE_EMAIL` no `.env`, com os valores do `.env.example`.
+
 O worker e o leitor só são necessários para mexer na fila. O leitor usa programas que não existem no Windows (poppler e tesseract), por isso roda em container. O worker roda em uma janela, com o leitor já no ar:
 
 ```powershell

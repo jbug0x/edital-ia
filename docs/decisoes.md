@@ -105,9 +105,18 @@ Todos ficam em `packages/cronograma/src/parametros.ts`.
 **D30. Telas com dados de exemplo até existir banco e IA.** *(equipe)*
 As telas leem de uma interface única (`apps/app/src/dados`). `DADOS_DE_EXEMPLO=1` liga um edital fictício, só no `npm run dev`. Em produção, as rotas do fluxo respondem 404.
 
+**D31. Login com código próprio pequeno, sem biblioteca.** *(equipe)*
+O Better Auth guarda o token da sessão sem hash e limita tentativas só por IP. O Auth.js deixa senha, limite e redefinição por nossa conta. O código próprio cabe na RLS e usa o Argon2id do Node, por isso o projeto exige Node 24.7 ou mais novo.
+- **Confirmação:** pede a senha do cadastro. Assim, um estranho não ativa uma conta com o e-mail de outra pessoa.
+- **Senha:** de 15 a 128 caracteres, mínimo do NIST e da OWASP para login sem segundo fator. Sem exigir símbolo ou número.
+- **Senhas erradas em 15 min:** 10 por conta e IP, 50 por IP e 100 por conta. Aparelho em que a pessoa já entrou tem limite próprio.
+- **Sessão:** 30 dias, ou 7 sem uso. Link de cadastro vale 24 h, e o de nova senha, 30 min.
+- **CSP (D11):** nonce nas telas de conta e da área logada, quando elas existirem. `'unsafe-inline'` fica só nas páginas públicas.
+
 ## Em aberto
 | Questão | Resolver até |
 |---|---|
+| Serviço de envio de e-mail, com preço | Antes do lançamento |
 | Tetos de gasto com IA | Ao ligar a IA |
 | Envio que falha gasta o edital grátis? Sugestão: não, com limite de tentativas | Etapa 4 |
 | E-mail quando a leitura terminar e antes de o Pix vencer | Etapa 4 |

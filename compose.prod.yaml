@@ -42,6 +42,9 @@ services:
     user: "1000:1000"
     environment:
       URL_BANCO_APP: ${URL_BANCO_APP:?defina URL_BANCO_APP}
+      URL_DO_SITE: ${URL_DO_SITE:?defina URL_DO_SITE, com https}
+      # O app só é alcançável pelo túnel, então este cabeçalho vem do Cloudflare.
+      CONFIAR_CF_CONNECTING_IP: "1"
     networks: [entrada, banco]
     depends_on:
       migracao: { condition: service_completed_successfully }

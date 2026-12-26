@@ -1,0 +1,84 @@
+import "server-only";
+import { resumirErro } from "@edital/banco";
+import { NextResponse, type NextRequest } from "next/server";
+import type { z } from "zod";
+import { lerConfiguracao, type ConfiguracaoDeConta } from "./configuracao";
+import { CODIGOS, ErroDaConta, type ErroDeCampo } from "./erros";
+
+/** Sobra para e-mail, token e senha no tamanho máximo. */
+const CORPO_MAXIMO = 4_096;
+
+async function lerCorpo(pedido: Request): Promise<unknown> {
+  // Um formulário de outro site não consegue enviar este tipo sem que o navegador pergunte antes.
+  if (pedido.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
+    throw new ErroDaConta("formato_recusado");
+  }
+  const partes: Uint8Array[] = [];
+  let total = 0;
+  // Conta o que chega de fato: Content-Length pode faltar ou mentir.
+  for await (const parte of (pedido.body ?? []) as AsyncIterable<Uint8Array>) {
+    total += parte.byteLength;
+    if (total > CORPO_MAXIMO) throw new ErroDaConta("corpo_grande");
+    partes.push(parte);
+  }
+  try {
+    return JSON.parse(Buffer.concat(partes).toString("utf8"));
+  } catch {
+    throw new ErroDaConta("dados_invalidos");
+  }
+}
+
+function validar<Formato extends z.ZodType>(formato: Formato, corpo: unknown): z.output<Formato> {
+  const lido = formato.safeParse(corpo);
+  if (lido.success) return lido.data;
+  const campos: Record<string, ErroDeCampo> = {};
+  // A mensagem é um dos nossos códigos. As do próprio Zod, como campo a mais, não têm caminho.
+  for (const { path, message } of lido.error.issues) {
+    const campo = path[0];
+    if (typeof campo === "string") campos[campo] ??= message as ErroDeCampo;
+  }
+  throw new ErroDaConta("dados_invalidos", { campos });
+}
+
+/** Toda ação que muda dados exige Origin igual ao endereço configurado. O cabeçalho Host nunca é usado. */
+export function conferirOrigem(pedido: Request, configuracao: ConfiguracaoDeConta): void {
+  if (pedido.headers.get("origin") !== configuracao.origem) throw new ErroDaConta("origem_recusada");
+}
+
+function responderErro(erro: unknown): NextResponse {
+  let conhecido: ErroDaConta;
+  if (erro instanceof ErroDaConta) conhecido = erro;
+  else {
+    console.error(`Falha em rota da conta (${resumirErro(erro)})`);
+    conhecido = new ErroDaConta("erro_interno");
+  }
+  const { codigo, extra } = conhecido;
+  return NextResponse.json(
+    { erro: codigo, ...(extra.campos && { campos: extra.campos }) },
+    { status: CODIGOS[codigo], ...(extra.esperarS && { headers: { "Retry-After": String(extra.esperarS) } }) },
+  );
+}
+
+export type Contexto<Dados> = { pedido: NextRequest; dados: Dados; configuracao: ConfiguracaoDeConta };
+
+/** Monta o POST de uma rota: confere a origem, limita e valida o corpo, e traduz os erros. */
+export function acao<Formato extends z.ZodType>(
+  formato: Formato | null,
+  fn: (contexto: Contexto<z.output<Formato>>) => Promise<NextResponse>,
+) {
+  return async (pedido: NextRequest): Promise<NextResponse> => {
+    let resposta: NextResponse;
+    try {
+      const configuracao = lerConfiguracao();
+      conferirOrigem(pedido, configuracao);
+      const dados = (formato ? validar(formato, await lerCorpo(pedido)) : undefined) as z.output<Formato>;
+      resposta = await fn({ pedido, dados, configuracao });
+    } catch (erro) {
+      resposta = responderErro(erro);
+    }
+    resposta.headers.set("Cache-Control", "no-store");
+    return resposta;
+  };
+}
+
+export const vazia = (status: 202 | 204) => new NextResponse(null, { status });

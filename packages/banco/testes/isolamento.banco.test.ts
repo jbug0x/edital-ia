@@ -194,13 +194,14 @@ describe("toda tabela com usuario_id tem RLS ligada e forçada", () => {
     expect(await tabelasDesprotegidas(admin)).toEqual([]);
   });
 
-  it("toda política compara o dono com o contexto, na leitura e na escrita", async () => {
+  // As políticas só do edital_dono são das tabelas de conta, a que app e worker não têm acesso (contas.banco.test.ts).
+  it("toda política de app e worker compara o dono com o contexto, na leitura e na escrita", async () => {
     const { rows } = await admin.query<{ tabela: string; politica: string; usando: string | null; conferindo: string | null; cmd: string }>(`
       select p.tablename as tabela, p.policyname as politica, p.cmd, p.qual as usando, p.with_check as conferindo
       from pg_policies p
       join information_schema.columns c
         on c.table_schema = p.schemaname and c.table_name = p.tablename and c.column_name = 'usuario_id'
-      where p.schemaname = 'edital' and p.permissive = 'PERMISSIVE'`);
+      where p.schemaname = 'edital' and p.permissive = 'PERMISSIVE' and p.roles <> '{edital_dono}'`);
     expect(rows.length).toBeGreaterThan(0);
     for (const { cmd, usando, conferindo, ...quem } of rows) {
       if (cmd !== "INSERT") expect(usando, JSON.stringify(quem)).toMatch(/usuario_id = .*'app\.usuario_id'/);

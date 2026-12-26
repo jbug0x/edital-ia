@@ -145,6 +145,7 @@ jobs:
           URL_BANCO_ADMIN: ficticio
           URL_BANCO_DONO: ficticio
           URL_BANCO_APP: ficticio
+          URL_DO_SITE: https://exemplo.test
           URL_BANCO_WORKER: ficticio
         run: docker compose -f compose.prod.yaml config --quiet
       - run: docker compose --profile completo build

@@ -15,6 +15,23 @@ Lista do que será exigido. Cada item só conta como feito depois de testado, na
 - O worker define o usuário do item antes de ler ou gravar dados dele.
 - Testes de acesso cruzado para cada tabela com dados de usuário.
 
+## Contas: o que é guardado
+Fica no Postgres, no schema `edital`. O worker apaga de hora em hora o que venceu.
+
+| Dado | Por quanto tempo |
+|---|---|
+| E-mail, hash Argon2id da senha e data de criação da conta | Até a exclusão da conta |
+| Sessão: hash do token, último uso e validade | 30 dias, ou 7 dias sem uso |
+| Aparelho em que a pessoa já entrou: hash de um número aleatório | 180 dias, ou até a senha mudar |
+| Cadastro sem confirmação: e-mail e hash da senha escolhida | 24 horas |
+| Pedido de nova senha: e-mail e hash do token | 30 minutos |
+| Contador de tentativas: hash do IP, do e-mail ou dos dois | Até 1 hora |
+
+- O IP e o navegador da pessoa não são guardados. O hash do IP pode ser revertido por quem testar todos os endereços, por isso dura pouco.
+- Excluir a linha em `contas` apaga sessões, aparelhos e links. `editais` ainda não é apagado junto.
+- Token, senha e e-mail não vão para log. O link do e-mail leva o token depois do `#`, que o navegador não envia.
+- No desenvolvimento, as mensagens ficam em `apps/app/emails-locais`, com links válidos. Apague quando quiser.
+
 ## Pagamento
 - Webhook autenticado e idempotente.
 - Nunca armazenar dados de cartão.

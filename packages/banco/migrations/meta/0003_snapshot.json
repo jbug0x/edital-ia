@@ -1,0 +1,457 @@
+{
+  "id": "d9587cb1-84d2-48cd-bd5d-bd796cb6ffec",
+  "prevId": "2c16f197-ab05-4a97-9924-ae79598cbec2",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "edital.aparelhos": {
+      "name": "aparelhos",
+      "schema": "edital",
+      "columns": {
+        "token_hash": {
+          "name": "token_hash",
+          "type": "bytea",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expira_em": {
+          "name": "expira_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "aparelhos_da_conta": {
+          "name": "aparelhos_da_conta",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "aparelhos_usuario_id_contas_id_fk": {
+          "name": "aparelhos_usuario_id_contas_id_fk",
+          "tableFrom": "aparelhos",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "tableTo": "contas",
+          "schemaTo": "edital",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "aparelhos_pelas_funcoes": {
+          "name": "aparelhos_pelas_funcoes",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "edital_dono"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "edital.contas": {
+      "name": "contas",
+      "schema": "edital",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "senha_hash": {
+          "name": "senha_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "criada_em": {
+          "name": "criada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "contas_email_unique": {
+          "name": "contas_email_unique",
+          "columns": [
+            "email"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "contas_da_pessoa": {
+          "name": "contas_da_pessoa",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "edital_app",
+            "edital_worker"
+          ],
+          "using": "id = NULLIF(current_setting('app.usuario_id', true), '')::uuid"
+        },
+        "contas_pelas_funcoes": {
+          "name": "contas_pelas_funcoes",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "edital_dono"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        }
+      },
+      "checkConstraints": {
+        "contas_email_normalizado": {
+          "name": "contas_email_normalizado",
+          "value": "email = lower(email) AND length(email) <= 254"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "edital.editais": {
+      "name": "editais",
+      "schema": "edital",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "situacao": {
+          "name": "situacao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'recebido'"
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "editais_do_usuario": {
+          "name": "editais_do_usuario",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "edital_app",
+            "edital_worker"
+          ],
+          "using": "usuario_id = NULLIF(current_setting('app.usuario_id', true), '')::uuid",
+          "withCheck": "usuario_id = NULLIF(current_setting('app.usuario_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "editais_situacao_valida": {
+          "name": "editais_situacao_valida",
+          "value": "situacao IN ('recebido', 'processando', 'pronto', 'falhou')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "edital.links_de_conta": {
+      "name": "links_de_conta",
+      "schema": "edital",
+      "columns": {
+        "token_hash": {
+          "name": "token_hash",
+          "type": "bytea",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "finalidade": {
+          "name": "finalidade",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "senha_hash": {
+          "name": "senha_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expira_em": {
+          "name": "expira_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "links_de_conta_do_email": {
+          "name": "links_de_conta_do_email",
+          "columns": [
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "links_de_conta_da_conta": {
+          "name": "links_de_conta_da_conta",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "links_de_conta_usuario_id_contas_id_fk": {
+          "name": "links_de_conta_usuario_id_contas_id_fk",
+          "tableFrom": "links_de_conta",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "tableTo": "contas",
+          "schemaTo": "edital",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "links_de_conta_pelas_funcoes": {
+          "name": "links_de_conta_pelas_funcoes",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "edital_dono"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        }
+      },
+      "checkConstraints": {
+        "links_de_conta_finalidade_valida": {
+          "name": "links_de_conta_finalidade_valida",
+          "value": "(finalidade = 'cadastro') = (senha_hash IS NOT NULL) AND finalidade IN ('cadastro', 'redefinicao')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "edital.sessoes": {
+      "name": "sessoes",
+      "schema": "edital",
+      "columns": {
+        "token_hash": {
+          "name": "token_hash",
+          "type": "bytea",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "usada_em": {
+          "name": "usada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expira_em": {
+          "name": "expira_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "sessoes_da_conta": {
+          "name": "sessoes_da_conta",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "sessoes_usuario_id_contas_id_fk": {
+          "name": "sessoes_usuario_id_contas_id_fk",
+          "tableFrom": "sessoes",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "tableTo": "contas",
+          "schemaTo": "edital",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "sessoes_pelas_funcoes": {
+          "name": "sessoes_pelas_funcoes",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "edital_dono"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "edital.tentativas": {
+      "name": "tentativas",
+      "schema": "edital",
+      "columns": {
+        "chave": {
+          "name": "chave",
+          "type": "bytea",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "quantidade": {
+          "name": "quantidade",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expira_em": {
+          "name": "expira_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "tentativas_pelas_funcoes": {
+          "name": "tentativas_pelas_funcoes",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "edital_dono"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {
+    "edital": "edital"
+  },
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

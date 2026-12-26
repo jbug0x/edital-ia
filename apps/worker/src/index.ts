@@ -1,8 +1,10 @@
 import { once } from "node:events";
 import { criarBanco, executarComando, resumirErro, verificarBanco } from "@edital/banco";
+import { limparContas } from "@edital/banco/contas";
 import { criarFila, FILA_VERIFICACAO } from "@edital/banco/fila";
 import { lerAmbienteDoWorker } from "./ambiente.ts";
 import { aguardarLeitor } from "./leitor.ts";
+import { limparDeHoraEmHora } from "./limpeza.ts";
 import { criarServidorDeSaude, ENDERECO_DE_SAUDE } from "./saude.ts";
 
 const parar = new AbortController();
@@ -28,6 +30,7 @@ async function executar() {
     saude.listen(PORTA_SAUDE, ENDERECO_DE_SAUDE);
     await once(saude, "listening");
     console.log("Worker pronto");
+    limparDeHoraEmHora(() => limparContas(db), parar.signal);
     if (!parar.signal.aborted) await once(parar.signal, "abort");
   } catch (erro) {
     // Pedido de parada durante a subida não é falha.

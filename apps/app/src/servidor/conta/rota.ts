@@ -16,11 +16,17 @@ async function lerCorpo(pedido: Request): Promise<unknown> {
   const partes: Uint8Array[] = [];
   let total = 0;
   // Conta o que chega de fato: Content-Length pode faltar ou mentir.
-  for await (const parte of (pedido.body ?? []) as AsyncIterable<Uint8Array>) {
-    total += parte.byteLength;
-    if (total > CORPO_MAXIMO) throw new ErroDaConta("corpo_grande");
-    partes.push(parte);
+  try {
+    for await (const parte of (pedido.body ?? []) as AsyncIterable<Uint8Array>) {
+      total += parte.byteLength;
+      if (total > CORPO_MAXIMO) break;
+      partes.push(parte);
+    }
+  } catch {
+    // Só quem pede interrompe o envio. Não é falha nossa e não vai para o log.
+    throw new ErroDaConta("dados_invalidos");
   }
+  if (total > CORPO_MAXIMO) throw new ErroDaConta("corpo_grande");
   try {
     return JSON.parse(Buffer.concat(partes).toString("utf8"));
   } catch {

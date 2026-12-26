@@ -5,7 +5,7 @@ import {
   novaEntrada, novoToken, pedirCadastro, pedirRedefinicao, redefinirSenha, senhaDaSessao, tentar, trocarSenha,
 } from "../src/contas.ts";
 import { comUsuario, ContaInexistente, criarBanco, editais } from "../src/index.ts";
-import { abrirPool, codigoDe, comContexto, SEM_PERMISSAO, url } from "./ajudas.ts";
+import { abrirPool, codigoDe, comContexto, desfazendo, SEM_PERMISSAO, url } from "./ajudas.ts";
 
 const admin = abrirPool("URL_BANCO_ADMIN");
 const app = abrirPool("URL_BANCO_APP");
@@ -165,6 +165,17 @@ describe("sessão", () => {
     expect(await contaDaSessao(db, segunda?.sessao)).toBeDefined();
   });
 
+  it("cada conta fica com as 10 mais novas, mesmo com 30 entradas ao mesmo tempo", async () => {
+    await Promise.all(Array.from({ length: 30 }, () => entrar(ana)));
+    const ultima = await entrar(ana);
+    for (const tabela of ["sessoes", "aparelhos"]) {
+      expect(await contar(`select 1 from edital.${tabela} where usuario_id = $1`, [ana.id]), tabela).toBe(10);
+    }
+    expect(await contaDaSessao(db, ana.sessao)).toBeUndefined();
+    expect(await contaDaSessao(db, ultima?.sessao)).toBeDefined();
+    expect(await contaDaSessao(db, bia.sessao)).toBeDefined();
+  });
+
   it("entrar troca a sessão anterior por uma nova", async () => {
     const nova = novaEntrada();
     expect(await abrirSessao(db, { id: ana.id, senhaHash: "hash-1" }, nova, ana)).toBe(true);
@@ -183,6 +194,22 @@ describe("conta excluída", () => {
     expect(rodou).toBe(false);
     expect(await contaDaSessao(db, ana.sessao)).toBeUndefined();
     expect(await comUsuario(db, bia.id, (tx) => tx.select().from(editais))).toEqual([]);
+  });
+
+  it("leva junto os editais dela, com a RLS forçada, e nenhum de outra conta", async () => {
+    for (const { id } of [ana, bia]) await comUsuario(db, id, (tx) => tx.insert(editais).values([{ usuarioId: id }, { usuarioId: id }]));
+    // Como o dono das tabelas, que também obedece à RLS, e não como superusuário.
+    await desfazendo(admin, async (c) => {
+      await c.query("set local role edital_dono");
+      await c.query("delete from edital.contas where id = $1", [ana.id]);
+      await c.query("reset role");
+      const { rows } = await c.query("select usuario_id from edital.editais where usuario_id = any($1::uuid[])", [[ana.id, bia.id]]);
+      expect(rows).toEqual([{ usuario_id: bia.id }, { usuario_id: bia.id }]);
+    });
+    const { rows } = await admin.query("select relforcerowsecurity as forcada from pg_class where oid = 'edital.editais'::regclass");
+    expect(rows).toEqual([{ forcada: true }]);
+    // Sem conta, nem o superusuário grava edital: foreign_key_violation.
+    expect(await codigoDe(admin.query("insert into edital.editais (usuario_id) values ($1)", [randomUUID()]))).toBe("23503");
   });
 
   it("um link de redefinição antigo não a recria", async () => {
@@ -327,6 +354,54 @@ describe("limite de tentativas", () => {
     await devolverTentativa(db, limite);
     expect(await tentar(db, limite, 900)).toBe(0);
     expect(await tentar(db, limite, 900)).toBeGreaterThan(0);
+  });
+
+  it("recusa não gasta os limites anteriores nem deixa contador vazio", async () => {
+    const [ip, par] = [{ nome: randomUUID(), maximo: 5 }, { nome: randomUUID(), maximo: 1 }];
+    expect(await tentar(db, [ip, par], 900)).toBe(0);
+    for (let i = 0; i < 10; i++) expect(await tentar(db, [ip, par], 900)).toBeGreaterThan(0);
+    for (let i = 0; i < 4; i++) expect(await tentar(db, [ip], 900)).toBe(0);
+    expect(await tentar(db, [ip], 900)).toBeGreaterThan(0);
+
+    const novo = randomUUID();
+    const existe = () => contar("select 1 from edital.tentativas where chave = sha256($1::text::bytea)", [novo]);
+    await tentar(db, [{ nome: novo, maximo: 5 }, par], 900);
+    expect(await existe()).toBe(0);
+    await tentar(db, [{ nome: novo, maximo: 5 }], 900);
+    expect(await existe()).toBe(1);
+    await devolverTentativa(db, [{ nome: novo, maximo: 5 }]);
+    expect(await existe()).toBe(0);
+  });
+
+  it("300 pedidos que contam, param e devolvem ao mesmo tempo terminam sem travar e sem sobra", async () => {
+    const limites = [{ nome: randomUUID(), maximo: 50 }, { nome: randomUUID(), maximo: 3 }];
+    await Promise.all(
+      Array.from({ length: 300 }, async (_, i) => {
+        const banco = i % 2 ? db : outro.db;
+        if ((await tentar(banco, limites, 900)) === 0) await devolverTentativa(banco, limites);
+      }),
+    );
+    for (const { nome } of limites) expect(await contar("select 1 from edital.tentativas where chave = sha256($1::text::bytea)", [nome])).toBe(0);
+  });
+
+  it.each([
+    ["janela acima de 1 hora", "array[sha256('x')]", "array[1]", "3601"],
+    ["janela zero", "array[sha256('x')]", "array[1]", "0"],
+    ["janela negativa", "array[sha256('x')]", "array[1]", "-1"],
+    ["janela nula", "array[sha256('x')]", "array[1]", "null"],
+    ["limite zero", "array[sha256('x')]", "array[0]", "900"],
+    ["limite negativo", "array[sha256('x')]", "array[-1]", "900"],
+    ["limite nulo", "array[sha256('x')]", "array[null]::int[]", "900"],
+    ["segundo limite nulo", "array[sha256('x'), sha256('y')]", "array[1, null]", "900"],
+    ["limite de menos", "array[sha256('x'), sha256('y')]", "array[1]", "900"],
+    ["lista de limites nula", "array[sha256('x')]", "null", "900"],
+    ["sem chave", "array[]::bytea[]", "array[]::int[]", "900"],
+    ["chaves nulas", "null", "null", "900"],
+    ["chave que não é hash", "array['x'::bytea]", "array[1]", "900"],
+    ["chaves demais", "array_fill(sha256('x'), array[11])", "array_fill(1, array[11])", "900"],
+  ])("a função recusa %s", async (_caso, chaves, limites, janela) => {
+    expect(await codigoDe(app.query(`select edital.tentar(${chaves}, ${limites}, ${janela})`))).toBe("22023");
+    expect(await contar("select 1 from edital.tentativas where chave in (sha256('x'), sha256('y'), 'x')", [])).toBe(0);
   });
 
   it("a janela que venceu recomeça", async () => {

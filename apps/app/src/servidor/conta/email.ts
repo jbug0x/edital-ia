@@ -37,7 +37,7 @@ export const mensagens = {
   confirmar: (para: string, origem: string, token: string): Mensagem => ({
     para,
     assunto: `Confirme seu e-mail no ${NOME_DO_APP}`,
-    texto: `Para terminar o cadastro, abra o link e digite a senha que você escolheu. Ele vale por 24 horas.\n\n${link(origem, PAGINA_DE_CONFIRMACAO, token)}\n\nSe não foi você, ignore esta mensagem: nenhuma conta será criada.`,
+    texto: `Para terminar o cadastro, abra o link e digite a senha que você escolheu. Ele vale por 24 horas.\n\n${link(origem, PAGINA_DE_CONFIRMACAO, token)}\n\nSe a senha não for aceita, use “Esqueci a senha” em ${origem} para criar outra.\n\nSe não foi você, ignore esta mensagem: nenhuma conta será criada.`,
   }),
   jaTemConta: (para: string, origem: string): Mensagem => ({
     para,

@@ -2,8 +2,8 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Banco } from "./banco.ts";
 
 /*
- * Acesso às tabelas de conta, só pelas funções da migration 0003. Aqui o token vira hash: nem a
- * consulta nem o log do Postgres veem o token. Prazos de sessão e de link ficam na migration.
+ * Acesso às tabelas de conta, só pelas funções das migrations 0003 e 0004. Aqui o token vira hash: nem a
+ * consulta nem o log do Postgres veem o token. Prazos de sessão e de link ficam nelas.
  */
 
 export type Finalidade = "cadastro" | "redefinicao";
@@ -29,7 +29,10 @@ async function valor<T>(db: Banco, funcao: string, parametros: unknown[]): Promi
 /** Um contador. O nome, que pode ter e-mail ou IP, é guardado só em hash. */
 export type Limite = { nome: string; maximo: number };
 
-/** Conta a tentativa em cada limite, na ordem dada. Devolve 0 se pode seguir, ou os segundos de espera. */
+/**
+ * Conta a tentativa em todos os limites, ou em nenhum se algum já encheu. Devolve 0 se pode seguir, ou os
+ * segundos de espera. A janela vai até 1 hora. Limites em comum vêm sempre na mesma ordem.
+ */
 export async function tentar(db: Banco, limites: Limite[], janelaS: number): Promise<number> {
   const espera = await valor<number>(db, "tentar", [limites.map((l) => hash(l.nome)), limites.map((l) => l.maximo), janelaS]);
   if (espera === undefined) throw new Error("O limite de tentativas não respondeu");

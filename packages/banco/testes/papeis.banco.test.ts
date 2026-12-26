@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { LIMITES } from "../src/limites.ts";
-import { abrirPool, codigoDe, PAPEIS, PAPEIS_DE_SERVICO, SEM_PERMISSAO, url } from "./ajudas.ts";
+import { abrirPool, apagarContas, codigoDe, criarContas, PAPEIS, PAPEIS_DE_SERVICO, SEM_PERMISSAO, url } from "./ajudas.ts";
 
 const admin = abrirPool("URL_BANCO_ADMIN");
 const app = abrirPool("URL_BANCO_APP");
@@ -188,10 +188,11 @@ describe("dono e PUBLIC", () => {
     const usuario = randomUUID();
     const dono = abrirPool("URL_BANCO_DONO");
     try {
+      await criarContas(admin, [usuario]);
       await admin.query("insert into edital.editais (id, usuario_id) values ($1, $1)", [usuario]);
       expect((await dono.query("select 1 from edital.editais")).rowCount).toBe(0);
     } finally {
-      await admin.query("delete from edital.editais where usuario_id = $1", [usuario]);
+      await apagarContas(admin, [usuario]);
       await dono.end();
     }
   });

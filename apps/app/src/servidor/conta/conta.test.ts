@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { avisarSobreContas, enderecoDe, examinarConfiguracao, type ConfiguracaoDeConta } from "./configuracao";
+import { avisarSobreContas, examinarConfiguracao, type ConfiguracaoDeConta } from "./configuracao";
 import { mensagens, obterEnvio } from "./email";
+import { enderecoDe, porEndereco, type Endereco } from "./endereco";
 import { acao, vazia } from "./rota";
 import { conferirSenha, gerarHash, Vagas } from "./senha";
 import { cadastro, entrada, redefinicao } from "./validacao";
@@ -12,6 +13,7 @@ vi.mock("server-only", () => ({}));
 const PRODUCAO = { URL_DO_SITE: "https://site.exemplo.test", CONFIAR_CF_CONNECTING_IP: "1" };
 const LOCAL = { URL_DO_SITE: "http://localhost:3000", ENVIO_DE_EMAIL: "arquivo" };
 const SENHA = "correta cavalo bateria";
+const AQUI: Endereco = { ip: "203.0.113.7" };
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -64,66 +66,57 @@ describe("endereço de quem pede", () => {
     });
 
   it.each([
-    ["203.0.113.7", "203.0.113.7"],
-    ["2001:db8:1:2:3:4:5:6", "2001:db8:1:2::/64"],
-    ["2001:0DB8:0001:0002::9", "2001:db8:1:2::/64"],
-    ["2001:db8::1", "2001:db8:0:0::/64"],
-    ["::1", "0:0:0:0::/64"],
-    ["::ffff:203.0.113.7", "203.0.113.7"],
-  ])("%s conta como %s", (ip, esperado) => expect(de(ip)).toBe(esperado));
+    ["203.0.113.7", "203.0.113.7", undefined],
+    ["2001:db8:1:2:3:4:5:6", "2001:db8:1:2::/64", "2001:db8:1::/48"],
+    ["2001:0DB8:0001:0002::9", "2001:db8:1:2::/64", "2001:db8:1::/48"],
+    ["2001:db8::1", "2001:db8:0:0::/64", "2001:db8:0::/48"],
+    ["::1", "0:0:0:0::/64", "0:0:0::/48"],
+    ["::ffff:203.0.113.7", "203.0.113.7", undefined],
+  ])("%s conta como %s", (endereco, ip, rede) => expect(de(endereco)).toEqual(rede ? { ip, rede } : { ip }));
+
+  it("em IPv6, o /48 tem contador próprio, com o triplo, e vem antes", () => {
+    expect(porEndereco("x", de("2001:db8:1:2::9"), 10)).toEqual([
+      { nome: "x:rede:2001:db8:1::/48", maximo: 30 },
+      { nome: "x:ip:2001:db8:1:2::/64", maximo: 10 },
+    ]);
+    expect(porEndereco("x", AQUI, 10)).toEqual([{ nome: "x:ip:203.0.113.7", maximo: 10 }]);
+  });
 
   it.each([undefined, "", "abc", "203.0.113.7, 1.1.1.1", "fe80::1%eth0"])("recusa cabeçalho ausente ou inválido: %j", (ip) => {
     expect(() => de(ip)).toThrow("conta_indisponivel");
   });
 
   it("sem confiança configurada, ignora o cabeçalho que qualquer um pode mandar", () => {
-    expect(de("203.0.113.7", false)).toBe(de("198.51.100.1", false));
+    expect(de("203.0.113.7", false)).toEqual(de("198.51.100.1", false));
   });
 });
 
 describe("senha", () => {
   it("usa Argon2id com os parâmetros da OWASP e um sal por senha", async () => {
-    const [um, dois] = await Promise.all([gerarHash(SENHA), gerarHash(SENHA)]);
+    const [um, dois] = await Promise.all([gerarHash(AQUI, SENHA), gerarHash(AQUI, SENHA)]);
     expect(um).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$[\w+/]{22}\$[\w+/]{43}$/);
     expect(um).not.toBe(dois);
-    expect(await conferirSenha(SENHA, um)).toBe(true);
-    expect(await conferirSenha(`${SENHA} `, um)).toBe(false);
+    expect(await conferirSenha(AQUI, SENHA, um)).toBe(true);
+    expect(await conferirSenha(AQUI, `${SENHA} `, um)).toBe(false);
   });
 
   it("aceita a mesma letra acentuada digitada de outra forma", async () => {
-    const hash = await gerarHash("coração de estudante".normalize("NFD"));
-    expect(await conferirSenha("coração de estudante".normalize("NFC"), hash)).toBe(true);
+    const hash = await gerarHash(AQUI, "coração de estudante".normalize("NFD"));
+    expect(await conferirSenha(AQUI, "coração de estudante".normalize("NFC"), hash)).toBe(true);
   });
 
   it("sem conta, faz o mesmo cálculo e nunca aceita", async () => {
     const calculo = vi.spyOn(crypto, "argon2");
-    const hash = await gerarHash(SENHA);
+    const hash = await gerarHash(AQUI, SENHA);
     calculo.mockClear();
-    await conferirSenha(SENHA, hash);
-    expect(await conferirSenha(SENHA, undefined)).toBe(false);
+    await conferirSenha(AQUI, SENHA, hash);
+    expect(await conferirSenha(AQUI, SENHA, undefined)).toBe(false);
     const custos = calculo.mock.calls.map(([tipo, p]) => [tipo, p.memory, p.passes, p.parallelism, p.tagLength, Buffer.from(p.nonce as Buffer).length]);
     expect(custos).toHaveLength(2);
     expect(custos[0]).toEqual(custos[1]);
   });
 
-  it("nunca passa de dois cálculos ao mesmo tempo e recusa fila sem fim", async () => {
-    const vagas = new Vagas(2, 5);
-    let agora = 0;
-    let pico = 0;
-    const tarefa = () =>
-      vagas.usar(async () => {
-        pico = Math.max(pico, ++agora);
-        await new Promise((ok) => setTimeout(ok, 5));
-        agora--;
-        if (pico === 1) throw new Error("falha que também devolve a vaga");
-      });
-    const primeira = await Promise.allSettled(Array.from({ length: 20 }, tarefa));
-    expect(pico).toBe(2);
-    expect(primeira.filter((r) => r.status === "rejected" && r.reason.message === "ocupado")).toHaveLength(13);
-    expect((await Promise.allSettled(Array.from({ length: 7 }, tarefa))).every((r) => r.status === "fulfilled")).toBe(true);
-  });
-
-  it("usa o limite de verdade: 60 de uma vez deixam no máximo 2 calculando", async () => {
+  it("usa os limites de verdade: 4 por endereço, 12 por /48, 2 calculando", async () => {
     let agora = 0;
     let pico = 0;
     vi.spyOn(crypto, "argon2").mockImplementation((_tipo, _parametros, pronto) => {
@@ -133,9 +126,67 @@ describe("senha", () => {
         pronto(null, Buffer.alloc(32));
       }, 1);
     });
-    const respostas = await Promise.allSettled(Array.from({ length: 60 }, () => gerarHash(SENHA)));
+    const aceitos = async (de: (i: number) => Endereco) =>
+      (await Promise.allSettled(Array.from({ length: 60 }, (_, i) => gerarHash(de(i), SENHA)))).filter((r) => r.status === "fulfilled").length;
+    expect(await aceitos(() => AQUI)).toBe(4);
+    expect(await aceitos((i) => ({ ip: `2001:db8:1:${i}::/64`, rede: "2001:db8:1::/48" }))).toBe(12);
+    expect(await aceitos((i) => ({ ip: `203.0.113.${i}` }))).toBe(60);
+    // Tudo foi devolvido: o mesmo endereço volta a ter as 4.
+    expect(await aceitos(() => AQUI)).toBe(4);
     expect(pico).toBe(2);
-    expect(respostas.filter((r) => r.status === "rejected")).toHaveLength(18);
+  });
+});
+
+describe("vagas de cálculo", () => {
+  /** Cada chamada fica parada até `terminar`, para o teste escolher a ordem. */
+  function montar(...limites: ConstructorParameters<typeof Vagas>) {
+    const vagas = new Vagas(...limites);
+    const ordem: string[] = [];
+    const abertas: (() => void)[] = [];
+    return {
+      ordem,
+      pedir: (ip: string, nome = ip) =>
+        vagas
+          .usar({ ip }, () => {
+            ordem.push(nome);
+            return new Promise<void>((ok) => abertas.push(ok));
+          })
+          .then(() => "ok", (erro: Error) => erro.message),
+      terminar: async () => {
+        abertas.shift()?.();
+        await new Promise((ok) => setImmediate(ok));
+      },
+    };
+  }
+
+  it("quem chega depois não espera a fila de outro endereço", async () => {
+    const { ordem, pedir, terminar } = montar(1, 10, 4);
+    const todos = [pedir("a", "a1"), pedir("a", "a2"), pedir("a", "a3"), pedir("a", "a4"), pedir("b"), pedir("c")];
+    for (let i = 0; i < 6; i++) await terminar();
+    expect(ordem).toEqual(["a1", "a2", "b", "c", "a3", "a4"]);
+    expect(await Promise.all(todos)).toEqual(Array(6).fill("ok"));
+  });
+
+  it("com a fila cheia, quem tem mais pedidos cede o último, e quem tem um só não perde o lugar", async () => {
+    const { ordem, pedir, terminar } = montar(1, 3, 4);
+    const [a1, a2, a3, a4] = [pedir("a", "a1"), pedir("a", "a2"), pedir("a", "a3"), pedir("a", "a4")];
+    const [b, c] = [pedir("b"), pedir("c")];
+    expect(await Promise.all([a4, a3])).toEqual(["ocupado", "ocupado"]);
+    expect(await pedir("d")).toBe("ocupado");
+    // Quem cedeu também devolveu a cota do endereço.
+    for (let i = 0; i < 4; i++) await terminar();
+    expect(ordem).toEqual(["a1", "a2", "b", "c"]);
+    expect(await Promise.all([a1, a2, b, c])).toEqual(Array(4).fill("ok"));
+    const novos = Array.from({ length: 5 }, (_, i) => pedir("a", `n${i}`));
+    expect(await novos[4]).toBe("ocupado");
+    for (let i = 0; i < 4; i++) await terminar();
+    expect((await Promise.all(novos)).filter((r) => r === "ok")).toHaveLength(4);
+  });
+
+  it("um cálculo que falha devolve a vaga", async () => {
+    const vagas = new Vagas(1, 1, 1);
+    for (let i = 0; i < 3; i++) await expect(vagas.usar(AQUI, () => Promise.reject(new Error("falhou")))).rejects.toThrow("falhou");
+    expect(await vagas.usar(AQUI, async () => "ok")).toBe("ok");
   });
 });
 
@@ -228,6 +279,18 @@ describe("rota", () => {
     const resposta = await quebrada(new NextRequest("http://localhost:3000/api", { method: "POST", headers: certa }));
     expect([resposta.status, await resposta.json()]).toEqual([500, { erro: "erro_interno" }]);
     expect(JSON.stringify(log.mock.calls)).not.toContain("ana@");
+  });
+
+  it("envio interrompido por quem pede não vai para o log", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const interrompido = new ReadableStream<Uint8Array>({
+      start(controle) {
+        controle.enqueue(new TextEncoder().encode("{"));
+        controle.error(Object.assign(new Error("aborted"), { code: "ECONNRESET" }));
+      },
+    });
+    expect((await pedir(certa, interrompido)).status).toBe(400);
+    expect(log).not.toHaveBeenCalled();
   });
 
   it("sem configuração, responde 503", async () => {

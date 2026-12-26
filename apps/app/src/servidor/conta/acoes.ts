@@ -1,16 +1,16 @@
 import "server-only";
 import { resumirErro, type Banco } from "@edital/banco";
 import {
-  abrirSessao, confirmarCadastro, contaParaEntrar, fecharSessao, lerLink, novaEntrada, novoToken, pedirCadastro,
+  abrirSessao, confirmarCadastro, contaParaEntrar, devolverTentativa, fecharSessao, lerLink, novaEntrada, novoToken, pedirCadastro,
   pedirRedefinicao, redefinirSenha, senhaDaSessao, tentar, trocarSenha, type Entrada, type Limite,
 } from "@edital/banco/contas";
 import { after, type NextResponse } from "next/server";
 import { obterBanco } from "../banco";
-import { enderecoDe } from "./configuracao";
 import { apagarSessao, COOKIE_DA_SESSAO, COOKIE_DO_APARELHO, gravarAparelho, gravarSessao } from "./cookies";
 import { mensagens, obterEnvio, type Envio, type Mensagem } from "./email";
-import { ErroDaConta } from "./erros";
-import { comTentativa, exigirVaga, LIMITES } from "./limites";
+import { enderecoDe, porEndereco } from "./endereco";
+import { ErroDaConta, type CodigoDeErro } from "./erros";
+import { comCalculo, comContagem, comTentativa, exigirVaga, LIMITES } from "./limites";
 import { acao, vazia } from "./rota";
 import { conferirSenha, gerarHash } from "./senha";
 import * as formatos from "./validacao";
@@ -29,11 +29,20 @@ function depois(tarefa: () => Promise<void>): void {
   });
 }
 
-/** Acima do limite por e-mail, não envia e não avisa: serve para não encher a caixa de alguém. */
+/**
+ * Acima do limite por e-mail, não envia e não avisa: serve para não encher a caixa de alguém. Sem envio,
+ * devolve a contagem, senão um estranho gastaria o limite e a dona do e-mail ficaria sem mensagem nenhuma.
+ */
 async function enviarComLimite(db: Banco, limite: Limite, janelaS: number, enviar: Envio, montar: () => Promise<Mensagem | undefined>) {
   if ((await tentar(db, [limite], janelaS)) > 0) return;
-  const mensagem = await montar();
-  if (mensagem) await enviar(mensagem);
+  let enviada = false;
+  try {
+    const mensagem = await montar();
+    if (mensagem) await enviar(mensagem);
+    enviada = mensagem !== undefined;
+  } finally {
+    if (!enviada) await devolverTentativa(db, [limite]);
+  }
 }
 
 function comEntrada(resposta: NextResponse, entrada: Entrada): NextResponse {
@@ -46,8 +55,10 @@ export const cadastrar = acao(formatos.cadastro, async ({ pedido, dados: { email
   const enviar = obterEnvio(configuracao);
   const db = obterBanco();
   const { janelaS, ip, email: porEmail } = LIMITES.cadastrar;
-  await exigirVaga(db, [{ nome: `cadastrar:ip:${enderecoDe(pedido.headers, configuracao)}`, maximo: ip }], janelaS);
-  const senhaHash = await gerarHash(senha);
+  const endereco = enderecoDe(pedido.headers, configuracao);
+  const senhaHash = await comContagem(db, porEndereco("cadastrar", endereco, ip), janelaS, () =>
+    comCalculo(db, endereco, () => gerarHash(endereco, senha)),
+  );
   depois(() =>
     enviarComLimite(db, { nome: `cadastrar:email:${email}`, maximo: porEmail }, janelaS, enviar, async () => {
       const token = novoToken();
@@ -65,19 +76,22 @@ export const cadastrar = acao(formatos.cadastro, async ({ pedido, dados: { email
 export const confirmar = acao(formatos.confirmacao, async ({ pedido, dados: { token, senha }, configuracao }) => {
   const db = obterBanco();
   const { janelaS, ip, link: porLink } = LIMITES.link;
-  const limites = [
-    { nome: `link:ip:${enderecoDe(pedido.headers, configuracao)}`, maximo: ip },
-    { nome: `link:token:${token}`, maximo: porLink },
-  ];
-  const entrada = await comTentativa(db, limites, janelaS, async () => {
+  const endereco = enderecoDe(pedido.headers, configuracao);
+  let falha: CodigoDeErro = "link_invalido";
+  const entrada = await comTentativa(db, porEndereco("link", endereco, ip), janelaS, async () => {
     const link = await lerLink(db, token, "cadastro");
-    if (!link) throw new ErroDaConta("link_invalido");
-    if (!(await conferirSenha(senha, link.senhaHash))) return undefined;
-    const nova = novaEntrada();
-    if (!(await confirmarCadastro(db, token, nova))) throw new ErroDaConta("link_invalido");
-    return nova;
+    if (!link) return undefined;
+    // Só link que existe ganha contador: quem inventa tokens não cria linhas no banco.
+    return comTentativa(db, [{ nome: `link:token:${token}`, maximo: porLink }], janelaS, async () => {
+      if (!(await comCalculo(db, endereco, () => conferirSenha(endereco, senha, link.senhaHash)))) {
+        falha = "credenciais_invalidas";
+        return undefined;
+      }
+      const nova = novaEntrada();
+      return (await confirmarCadastro(db, token, nova)) ? nova : undefined;
+    });
   });
-  if (!entrada) throw new ErroDaConta("credenciais_invalidas");
+  if (!entrada) throw new ErroDaConta(falha);
   return comEntrada(vazia(204), entrada);
 });
 
@@ -90,16 +104,19 @@ export const entrar = acao(formatos.entrada, async ({ pedido, dados: { email, se
   const endereco = enderecoDe(pedido.headers, configuracao);
   const conta = await contaParaEntrar(db, email, anterior.aparelho);
   const { janelaS, ip, par, conta: porConta, aparelho } = LIMITES.entrar;
-  const limites = conta?.aparelhoConhecido
+  const conhecido = conta?.aparelhoConhecido === true;
+  // O endereço vem primeiro: bloqueado, ele não cria contadores com e-mails inventados.
+  const limites = conhecido
     ? [{ nome: `entrar:aparelho:${anterior.aparelho}`, maximo: aparelho }]
     : [
-        { nome: `entrar:ip:${endereco}`, maximo: ip },
-        { nome: `entrar:par:${endereco}:${email}`, maximo: par },
+        ...porEndereco("entrar", endereco, ip),
+        ...porEndereco(`entrar:par:${email}`, endereco, par),
         { nome: `entrar:conta:${email}`, maximo: porConta },
       ];
   const entrada = await comTentativa(db, limites, janelaS, async () => {
     // Sem conta, calcula do mesmo jeito, para o tempo ser igual.
-    if (!(await conferirSenha(senha, conta?.senhaHash)) || !conta) return undefined;
+    const certa = await comCalculo(db, endereco, () => conferirSenha(endereco, senha, conta?.senhaHash), conhecido);
+    if (!certa || !conta) return undefined;
     const nova = novaEntrada();
     return (await abrirSessao(db, conta, nova, anterior)) ? nova : undefined;
   });
@@ -121,7 +138,7 @@ export const esqueciASenha = acao(formatos.pedidoDeRedefinicao, async ({ pedido,
   const enviar = obterEnvio(configuracao);
   const db = obterBanco();
   const { janelaS, ip, email: porEmail } = LIMITES.esqueci;
-  await exigirVaga(db, [{ nome: `esqueci:ip:${enderecoDe(pedido.headers, configuracao)}`, maximo: ip }], janelaS);
+  await exigirVaga(db, porEndereco("esqueci", enderecoDe(pedido.headers, configuracao), ip), janelaS);
   depois(() =>
     enviarComLimite(db, { nome: `esqueci:email:${email}`, maximo: porEmail }, janelaS, enviar, async () => {
       const token = novoToken();
@@ -139,12 +156,14 @@ function avisarTroca(email: string, configuracao: Parameters<typeof obterEnvio>[
 export const redefinir = acao(formatos.redefinicao, async ({ pedido, dados: { token, senha }, configuracao }) => {
   const db = obterBanco();
   const { janelaS, ip } = LIMITES.link;
-  await exigirVaga(db, [{ nome: `link:ip:${enderecoDe(pedido.headers, configuracao)}`, maximo: ip }], janelaS);
+  const endereco = enderecoDe(pedido.headers, configuracao);
+  await exigirVaga(db, porEndereco("link", endereco, ip), janelaS);
   const link = await lerLink(db, token, "redefinicao");
   if (!link) throw new ErroDaConta("link_invalido");
   if (senha.trim().toLowerCase() === link.email) throw new ErroDaConta("dados_invalidos", { campos: { senha: "senha_obvia" } });
   const aparelho = novoToken();
-  const email = await redefinirSenha(db, token, await gerarHash(senha), aparelho);
+  const senhaHash = await comCalculo(db, endereco, () => gerarHash(endereco, senha));
+  const email = await redefinirSenha(db, token, senhaHash, aparelho);
   if (!email) throw new ErroDaConta("link_invalido");
   avisarTroca(email, configuracao);
   const resposta = vazia(204);
@@ -159,12 +178,14 @@ export const trocar = acao(formatos.trocaDeSenha, async ({ pedido, dados: { senh
   const conta = await senhaDaSessao(db, sessao);
   if (!sessao || !conta) throw new ErroDaConta("sem_sessao");
   if (senhaNova.trim().toLowerCase() === conta.email) throw new ErroDaConta("dados_invalidos", { campos: { senhaNova: "senha_obvia" } });
+  const endereco = enderecoDe(pedido.headers, configuracao);
   // Por sessão: quem tomou uma não impede a pessoa de trocar a senha em outra.
   const { janelaS, sessao: porSessao } = LIMITES.trocar;
   const entrada = await comTentativa(db, [{ nome: `trocar:sessao:${sessao}`, maximo: porSessao }], janelaS, async () => {
-    if (!(await conferirSenha(senhaAtual, conta.senhaHash))) return undefined;
+    if (!(await comCalculo(db, endereco, () => conferirSenha(endereco, senhaAtual, conta.senhaHash), true))) return undefined;
+    const novaHash = await comCalculo(db, endereco, () => gerarHash(endereco, senhaNova), true);
     const nova = novaEntrada();
-    if (!(await trocarSenha(db, sessao, conta.senhaHash, await gerarHash(senhaNova), nova))) throw new ErroDaConta("sem_sessao");
+    if (!(await trocarSenha(db, sessao, conta.senhaHash, novaHash, nova))) throw new ErroDaConta("sem_sessao");
     return nova;
   });
   if (!entrada) throw new ErroDaConta("senha_atual_incorreta");

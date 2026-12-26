@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { abrirPool, codigoDe, comContexto, desfazendo, SEM_PERMISSAO, tabelasDesprotegidas } from "./ajudas.ts";
+import { abrirPool, apagarContas, codigoDe, criarContas, comContexto, desfazendo, SEM_PERMISSAO, tabelasDesprotegidas } from "./ajudas.ts";
 
 const admin = abrirPool("URL_BANCO_ADMIN");
 const app = abrirPool("URL_BANCO_APP");
@@ -26,6 +26,7 @@ beforeAll(async () => {
   // Sem esta conferência, um admin sujeito à RLS faria os testes passarem sem dado nenhum.
   const { rows } = await admin.query("select rolsuper from pg_roles where rolname = current_user");
   expect(rows[0].rolsuper).toBe(true);
+  await criarContas(admin, [ana, bia]);
 });
 
 beforeEach(async () => {
@@ -35,7 +36,7 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  await admin.query("delete from edital.editais where usuario_id in ($1, $2)", [ana, bia]);
+  await apagarContas(admin, [ana, bia]);
   await Promise.all([admin.end(), app.end(), worker.end()]);
 });
 

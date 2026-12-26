@@ -1,5 +1,4 @@
 import "server-only";
-import { isIP } from "node:net";
 import { z } from "zod";
 import { ErroDaConta } from "./erros";
 
@@ -47,26 +46,4 @@ export function avisarSobreContas(): void {
   if (!configuracao) console.warn(`Contas desligadas:\n${problemas.map((p) => `- ${p}`).join("\n")}`);
   else if (configuracao.emailEmArquivo) console.warn("Nenhum e-mail é enviado: as mensagens ficam em apps/app/emails-locais.");
   else console.warn("Cadastro e redefinição de senha desligados: não há envio de e-mail configurado.");
-}
-
-/**
- * Endereço de quem pede, para o limite de tentativas. CF-Connecting-IP só vale quando a configuração
- * garante que tudo passa pelo Cloudflare. Em IPv6 conta a rede /64, que costuma ser de uma pessoa só.
- */
-export function enderecoDe(cabecalhos: Headers, configuracao: ConfiguracaoDeConta): string {
-  if (!configuracao.confiarNoCloudflare) return "local";
-  const ip = cabecalhos.get("cf-connecting-ip") ?? "";
-  const versao = isIP(ip);
-  if (versao === 0 || ip.includes("%")) throw new ErroDaConta("conta_indisponivel");
-  if (versao === 4) return ip;
-  // A URL devolve o IPv6 sempre na mesma escrita.
-  const [inicio = "", fim] = new URL(`http://[${ip}]`).hostname.slice(1, -1).split("::");
-  const antes = inicio.split(":").filter(Boolean);
-  const depois = (fim ?? "").split(":").filter(Boolean);
-  const grupos = fim === undefined ? antes : [...antes, ...Array<string>(8 - antes.length - depois.length).fill("0"), ...depois];
-  if (grupos.slice(0, 5).every((g) => g === "0") && grupos[5] === "ffff") {
-    const [alto = 0, baixo = 0] = grupos.slice(6).map((g) => Number.parseInt(g, 16));
-    return [alto >> 8, alto & 255, baixo >> 8, baixo & 255].join(".");
-  }
-  return `${grupos.slice(0, 4).join(":")}::/64`;
 }

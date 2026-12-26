@@ -28,7 +28,7 @@ Fica no Postgres, no schema `edital`. O worker apaga de hora em hora o que vence
 | Contador de tentativas: hash do IP, do e-mail ou dos dois | Até 1 hora |
 
 - O IP e o navegador da pessoa não são guardados. O hash do IP pode ser revertido por quem testar todos os endereços, por isso dura pouco.
-- Excluir a linha em `contas` apaga sessões, aparelhos e links. `editais` ainda não é apagado junto.
+- Excluir a linha em `contas` apaga sessões, aparelhos, links e editais.
 - Token, senha e e-mail não vão para log. O link do e-mail leva o token depois do `#`, que o navegador não envia.
 - No desenvolvimento, as mensagens ficam em `apps/app/emails-locais`, com links válidos. Apague quando quiser.
 

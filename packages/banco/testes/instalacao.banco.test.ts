@@ -1,7 +1,13 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
-import { abrirPool, rodarScript, tabelasDesprotegidas, url } from "./ajudas.ts";
+import { abrirPool, apagarContas, criarContas, rodarScript, tabelasDesprotegidas, url } from "./ajudas.ts";
 
 const admin = abrirPool("URL_BANCO_ADMIN");
 afterAll(() => admin.end());
@@ -33,9 +39,51 @@ async function rodarTudo(ambiente: Record<string, string> = {}): Promise<void> {
   }
 }
 
+/** Cria um banco vazio só para o teste e o apaga no fim. */
+async function comBancoVazio(fn: (ambiente: Record<`URL_BANCO_${"ADMIN" | "DONO" | "APP" | "WORKER"}`, string>, novo: pg.Pool) => Promise<void>) {
+  const nome = `edital_teste_${randomBytes(4).toString("hex")}`;
+  const trocar = (original: string) => {
+    const nova = new URL(original);
+    nova.pathname = `/${nome}`;
+    return nova.toString();
+  };
+  const ambiente = {
+    URL_BANCO_ADMIN: trocar(url("URL_BANCO_ADMIN")),
+    URL_BANCO_DONO: trocar(url("URL_BANCO_DONO")),
+    URL_BANCO_APP: trocar(url("URL_BANCO_APP")),
+    URL_BANCO_WORKER: trocar(url("URL_BANCO_WORKER")),
+  };
+  await admin.query(`create database ${nome}`);
+  const novo = new pg.Pool({ connectionString: ambiente.URL_BANCO_ADMIN, max: 1 });
+  try {
+    await fn(ambiente, novo);
+  } finally {
+    await novo.end();
+    await admin.query(`drop database ${nome} with (force)`);
+  }
+}
+
+/** Aplica só as primeiras migrations, para o teste ter um banco de versão antiga. */
+async function migrarAte(quantas: number, conexao: string): Promise<void> {
+  const pasta = await mkdtemp(path.join(tmpdir(), "migrations-"));
+  const cliente = new pg.Client({ connectionString: conexao });
+  try {
+    await cp(fileURLToPath(new URL("../migrations", import.meta.url)), pasta, { recursive: true });
+    const indice = path.join(pasta, "meta/_journal.json");
+    const diario = JSON.parse(await readFile(indice, "utf8")) as { entries: unknown[] };
+    await writeFile(indice, JSON.stringify({ ...diario, entries: diario.entries.slice(0, quantas) }));
+    await cliente.connect();
+    await migrate(drizzle({ client: cliente }), { migrationsFolder: pasta });
+  } finally {
+    await cliente.end();
+    await rm(pasta, { recursive: true, force: true });
+  }
+}
+
 describe("preparar e migrar", () => {
   it("rodar de novo não muda nada e preserva os dados", async () => {
     const id = randomUUID();
+    await criarContas(admin, [id]);
     await admin.query("insert into edital.editais (id, usuario_id) values ($1, $1)", [id]);
     try {
       const antes = await retrato(admin);
@@ -44,7 +92,7 @@ describe("preparar e migrar", () => {
       expect(await retrato(admin)).toEqual(antes);
       expect((await admin.query("select 1 from edital.editais where id = $1", [id])).rowCount).toBe(1);
     } finally {
-      await admin.query("delete from edital.editais where id = $1", [id]);
+      await apagarContas(admin, [id]);
     }
   }, 120_000);
 
@@ -64,30 +112,25 @@ describe("preparar e migrar", () => {
     expect(await gravados()).toEqual(antes);
   }, 60_000);
 
-  it("instala do zero em um banco vazio", async () => {
-    const nome = `edital_teste_${randomBytes(4).toString("hex")}`;
-    const trocar = (original: string) => {
-      const nova = new URL(original);
-      nova.pathname = `/${nome}`;
-      return nova.toString();
-    };
-    const ambiente = {
-      URL_BANCO_ADMIN: trocar(url("URL_BANCO_ADMIN")),
-      URL_BANCO_DONO: trocar(url("URL_BANCO_DONO")),
-      URL_BANCO_APP: trocar(url("URL_BANCO_APP")),
-      URL_BANCO_WORKER: trocar(url("URL_BANCO_WORKER")),
-    };
-    await admin.query(`create database ${nome}`);
-    const novo = new pg.Pool({ connectionString: ambiente.URL_BANCO_ADMIN, max: 1 });
-    try {
+  it("instala do zero em um banco vazio", () =>
+    comBancoVazio(async (ambiente, novo) => {
       await rodarTudo(ambiente);
       expect(await tabelasDesprotegidas(novo)).toEqual([]);
       expect(await retrato(novo)).toEqual(await retrato(admin));
-    } finally {
-      await novo.end();
-      await admin.query(`drop database ${nome} with (force)`);
-    }
-  }, 120_000);
+    }), 120_000);
+
+  it("a migration 0004 apaga editais sem conta e preserva os outros", () =>
+    comBancoVazio(async (ambiente, novo) => {
+      expect((await rodarScript("banco:preparar", ambiente)).codigo).toBe(0);
+      await migrarAte(4, ambiente.URL_BANCO_DONO);
+      const [ana, ninguem] = [randomUUID(), randomUUID()];
+      await criarContas(novo, [ana]);
+      await novo.query("insert into edital.editais (usuario_id) values ($1), ($1), ($2)", [ana, ninguem]);
+      const saida = await rodarScript("banco:migrar", ambiente);
+      expect(saida.codigo, saida.texto).toBe(0);
+      expect((await novo.query("select usuario_id from edital.editais")).rows).toEqual([{ usuario_id: ana }, { usuario_id: ana }]);
+      expect(await tabelasDesprotegidas(novo)).toEqual([]);
+    }), 120_000);
 
   it("a senha trocada na URL passa a valer", async () => {
     const original = url("URL_BANCO_APP");

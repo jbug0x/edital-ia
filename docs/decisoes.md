@@ -109,7 +109,10 @@ As telas leem de uma interface única (`apps/app/src/dados`). `DADOS_DE_EXEMPLO=
 O Better Auth guarda o token da sessão sem hash e limita tentativas só por IP. O Auth.js deixa senha, limite e redefinição por nossa conta. O código próprio cabe na RLS e usa o Argon2id do Node, por isso o projeto exige Node 24.7 ou mais novo.
 - **Confirmação:** pede a senha do cadastro. Assim, um estranho não ativa uma conta com o e-mail de outra pessoa.
 - **Senha:** de 15 a 128 caracteres, mínimo do NIST e da OWASP para login sem segundo fator. Sem exigir símbolo ou número.
-- **Senhas erradas em 15 min:** 10 por conta e IP, 50 por IP e 100 por conta. Aparelho em que a pessoa já entrou tem limite próprio.
+- **Senhas erradas em 15 min:** 10 por conta e IP, 50 por IP e 100 por conta. Aparelho em que a pessoa já entrou tem limite próprio, de 10. Recusa não gasta limite.
+- **Cálculos de senha em 15 min:** 300 por IP, certos ou errados, e até 600 para aparelho conhecido. São 20 por minuto, folga para IP de operadora. No mesmo instante, até 4 por IP, em rodízio.
+- **IPv6:** o limite de IP vale por /64, e o /48 inteiro pode o triplo.
+- **Por conta:** 10 sessões e 10 aparelhos, os mais novos. Excluir a conta apaga os editais.
 - **Sessão:** 30 dias, ou 7 sem uso. Link de cadastro vale 24 h, e o de nova senha, 30 min.
 - **CSP (D11):** nonce nas telas de conta e da área logada, quando elas existirem. `'unsafe-inline'` fica só nas páginas públicas.
 

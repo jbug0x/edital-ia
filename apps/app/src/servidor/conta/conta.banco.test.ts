@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -75,6 +75,21 @@ async function criarConta(email = novoEmail()) {
   const resposta = await chamar(acoes.confirmar, { token: mensagem?.token, senha: SENHA });
   expect(resposta.status).toBe(204);
   return { email, cookies: cookiesDe(resposta) };
+}
+const contagem = async (nome: string) =>
+  (await admin.query<{ quantidade: number }>("select quantidade from edital.tentativas where chave = $1", [createHash("sha256").update(nome).digest()])).rows[0]?.quantidade ?? 0;
+/** Deixa um contador como se já tivesse sido usado. */
+const gastar = (nome: string, quantidade: number) =>
+  admin.query(
+    "insert into edital.tentativas values ($1, $2, now() + interval '15 minutes') on conflict (chave) do update set quantidade = excluded.quantidade",
+    [createHash("sha256").update(nome).digest(), quantidade],
+  );
+const linhasDeContadores = async () => Number((await admin.query<{ n: string }>("select count(*) as n from edital.tentativas")).rows[0]?.n);
+/** Quatro por vez, o máximo que um endereço pode ter em andamento. */
+async function emLotes(vezes: number, fn: (i: number) => Promise<NextResponse>): Promise<number[]> {
+  const status: number[] = [];
+  for (let i = 0; i < vezes; i += 4) status.push(...(await Promise.all(Array.from({ length: Math.min(4, vezes - i) }, (_, j) => fn(i + j)))).map((r) => r.status));
+  return status;
 }
 const entrar = (email: string, senha = SENHA, cookies: Cookies = {}) => chamar(acoes.entrar, { email, senha }, cookies);
 
@@ -196,9 +211,9 @@ describe("não revela se o e-mail tem conta", () => {
 });
 
 describe("ataques", () => {
-  it("força bruta paralela de um IP: 10 tentativas, e a senha certa também é recusada depois", async () => {
+  it("força bruta de um IP: 10 tentativas, e a senha certa também é recusada depois", async () => {
     const { email } = await criarConta();
-    const status = (await Promise.all(Array.from({ length: 40 }, (_, i) => entrar(email, `errada número ${i}`)))).map((r) => r.status);
+    const status = await emLotes(40, (i) => entrar(email, `errada número ${i}`));
     expect(status.filter((s) => s === 401)).toHaveLength(10);
     expect(status.filter((s) => s === 429)).toHaveLength(30);
     const certa = await entrar(email);
@@ -207,8 +222,7 @@ describe("ataques", () => {
   });
 
   it("um IP contra muitas contas para em 50", async () => {
-    const status: number[] = [];
-    for (let i = 0; i < 6; i++) status.push(...(await Promise.all(Array.from({ length: 10 }, () => entrar(novoEmail(), NOVA)))).map((r) => r.status));
+    const status = await emLotes(60, () => entrar(novoEmail(), NOVA));
     expect(status.filter((s) => s === 401)).toHaveLength(50);
   });
 
@@ -217,7 +231,7 @@ describe("ataques", () => {
     const status: number[] = [];
     for (let i = 0; i < 12; i++) {
       ip = novoIp();
-      status.push(...(await Promise.all(Array.from({ length: 10 }, () => entrar(email, NOVA)))).map((r) => r.status));
+      status.push(...(await emLotes(10, () => entrar(email, NOVA))));
     }
     expect(status.filter((s) => s === 401)).toHaveLength(100);
     ip = novoIp();
@@ -241,7 +255,7 @@ describe("ataques", () => {
 
   it("aparelho conhecido também tem limite", async () => {
     const { email, cookies } = await criarConta();
-    const status = (await Promise.all(Array.from({ length: 15 }, () => entrar(email, NOVA, cookies)))).map((r) => r.status);
+    const status = await emLotes(15, () => entrar(email, NOVA, cookies));
     expect(status.filter((s) => s === 401)).toHaveLength(10);
   });
 
@@ -273,7 +287,12 @@ describe("ataques", () => {
     const { email } = await criarConta();
     await chamar(acoes.esqueciASenha, { email });
     const [mensagem] = await emails();
-    const usos = await Promise.all(Array.from({ length: 10 }, (_, i) => chamar(acoes.redefinir, { token: mensagem?.token, senha: `${NOVA} ${i}` })));
+    const usos = await Promise.all(
+      Array.from({ length: 10 }, (_, i) => {
+        ip = novoIp();
+        return chamar(acoes.redefinir, { token: mensagem?.token, senha: `${NOVA} ${i}` });
+      }),
+    );
     expect(usos.map((r) => r.status).sort()).toEqual([204, ...Array<number>(9).fill(400)]);
   });
 
@@ -310,6 +329,155 @@ describe("ataques", () => {
     const status = [];
     for (let i = 0; i < 11; i++) status.push((await chamar(acoes.trocar, { senhaAtual: NOVA, senhaNova: SENHA }, cookies)).status);
     expect(status).toEqual([...Array<number>(10).fill(403), 429]);
+  });
+});
+
+describe("cada endereço tem a sua parte do servidor", () => {
+  it("60 entradas certas de um IP ao mesmo tempo não impedem as de outros", async () => {
+    const [ana, bia] = [await criarConta(), await criarConta()];
+    const deAna = Array.from({ length: 60 }, () => entrar(ana.email, SENHA, { "__Host-aparelho": ana.cookies["__Host-aparelho"] ?? "" }));
+    await new Promise((ok) => setTimeout(ok, 60));
+    const deOutros = Array.from({ length: 5 }, () => {
+      ip = novoIp();
+      return entrar(bia.email);
+    });
+    expect((await Promise.all(deOutros)).map((r) => r.status)).toEqual(Array(5).fill(204));
+    const status = (await Promise.all(deAna)).map((r) => r.status);
+    expect(status).toContain(204);
+    expect(status.filter((s) => s === 429 || s === 503).length).toBeGreaterThan(40);
+  });
+
+  it("todo cálculo conta no IP, em qualquer rota, com senha certa ou errada", async () => {
+    const calculos = async (fn: () => Promise<NextResponse>) => {
+      ip = novoIp();
+      const { status } = await fn();
+      return [status, await contagem(`calculo:ip:${ip}`)];
+    };
+    const email = novoEmail();
+    expect(await calculos(() => chamar(acoes.cadastrar, { email, senha: SENHA }))).toEqual([202, 1]);
+    const [cadastro] = await emails();
+    expect(await calculos(() => chamar(acoes.confirmar, { token: cadastro?.token, senha: NOVA }))).toEqual([401, 1]);
+    expect(await calculos(() => chamar(acoes.confirmar, { token: cadastro?.token, senha: SENHA }))).toEqual([204, 1]);
+    expect(await calculos(() => entrar(novoEmail()))).toEqual([401, 1]);
+    const entrada = await entrar(email);
+    expect(await calculos(() => entrar(email, SENHA, cookiesDe(entrada)))).toEqual([204, 1]);
+    const cookies = cookiesDe(await entrar(email));
+    // Trocar confere a senha atual e calcula a nova.
+    expect(await calculos(() => chamar(acoes.trocar, { senhaAtual: SENHA, senhaNova: NOVA }, cookies))).toEqual([204, 2]);
+    await emails();
+    await chamar(acoes.esqueciASenha, { email });
+    const [nova] = await emails();
+    expect(await calculos(() => chamar(acoes.redefinir, { token: nova?.token, senha: SENHA }))).toEqual([204, 1]);
+  });
+
+  it("com o limite de cálculos cheio, só quem tem aparelho conhecido segue, até o dobro", async () => {
+    const { email, cookies } = await criarConta();
+    await gastar(`calculo:ip:${ip}`, 300);
+    expect((await entrar(email)).status).toBe(429);
+    expect((await chamar(acoes.cadastrar, { email: novoEmail(), senha: SENHA })).status).toBe(429);
+    const conhecido = await entrar(email, SENHA, cookies);
+    expect(conhecido.status).toBe(204);
+    await gastar(`calculo:ip:${ip}`, 600);
+    expect((await entrar(email, SENHA, cookiesDe(conhecido))).status).toBe(429);
+    // A recusa não gastou o limite de senhas erradas do IP.
+    expect(await contagem(`entrar:ip:${ip}`)).toBe(0);
+    ip = novoIp();
+    expect((await entrar(email)).status).toBe(204);
+  });
+
+  it("um /48 inteiro não enche o limite da conta de ninguém", async () => {
+    const { email } = await criarConta();
+    const bloco = randomBytes(2).toString("hex");
+    const status: number[] = [];
+    for (let rede = 0; rede < 10; rede++) {
+      ip = `2001:db8:${bloco}:${rede}::1`;
+      status.push(...(await emLotes(10, () => entrar(email, NOVA))));
+    }
+    expect(status.filter((s) => s === 401)).toHaveLength(30);
+    ip = novoIp();
+    expect((await entrar(email)).status).toBe(204);
+  });
+
+  it("recusa não gasta o limite que outras pessoas do mesmo IP usam", async () => {
+    const { email } = await criarConta();
+    const alvo = novoEmail();
+    const status = await emLotes(60, () => entrar(alvo, NOVA));
+    expect(status.filter((s) => s === 401)).toHaveLength(10);
+    expect(await contagem(`entrar:ip:${ip}`)).toBe(10);
+    expect((await entrar(email)).status).toBe(204);
+  });
+});
+
+describe("as tabelas não crescem com o que o pedido inventa", () => {
+  it("token inventado gasta o limite do IP e não cria contador", async () => {
+    const antes = await linhasDeContadores();
+    const status = await emLotes(60, () => chamar(acoes.confirmar, { token: randomBytes(32).toString("base64url"), senha: NOVA }));
+    expect(status.filter((s) => s === 400)).toHaveLength(50);
+    expect(status.filter((s) => s === 429)).toHaveLength(10);
+    expect(await linhasDeContadores()).toBe(antes + 1);
+  });
+
+  it("IP ou /48 bloqueado não cria contador com e-mail inventado", async () => {
+    const bloco = randomBytes(2).toString("hex");
+    await gastar(`entrar:ip:${ip}`, 50);
+    await gastar(`entrar:rede:2001:db8:${bloco}::/48`, 150);
+    const antes = await linhasDeContadores();
+    for (let i = 0; i < 5; i++) expect((await entrar(novoEmail())).status).toBe(429);
+    for (let i = 0; i < 5; i++) {
+      ip = `2001:db8:${bloco}:${i}::1`;
+      expect((await entrar(novoEmail())).status).toBe(429);
+    }
+    expect(await linhasDeContadores()).toBe(antes);
+  });
+
+  it("entrar muitas vezes deixa as 10 sessões e os 10 aparelhos mais novos", async () => {
+    const { email, cookies } = await criarConta();
+    const entradas: Cookies[] = [];
+    for (let i = 0; i < 12; i++) entradas.push(cookiesDe(await entrar(email)));
+    for (const tabela of ["sessoes", "aparelhos"]) {
+      expect((await admin.query(`select 1 from edital.${tabela} t join edital.contas c on c.id = t.usuario_id where c.email = $1`, [email])).rowCount, tabela).toBe(10);
+    }
+    expect(await quem(cookies)).toBeUndefined();
+    expect(await quem(entradas[1] ?? {})).toBeUndefined();
+    expect(await quem(entradas[2] ?? {})).toMatchObject({ email });
+    expect(await quem(entradas[11] ?? {})).toMatchObject({ email });
+  });
+});
+
+describe("quem é dono do e-mail sempre tem um caminho", () => {
+  const ESTRANHO = "senha escolhida pelo estranho";
+  const cadastrarComoEstranho = (email: string) => chamar(acoes.cadastrar, { email, senha: ESTRANHO });
+  const esquecer = (email: string) => chamar(acoes.esqueciASenha, { email });
+
+  it.each<[string, ((email: string) => Promise<NextResponse>)[]]>([
+    ["esqueci e depois cadastrar", [esquecer, cadastrarComoEstranho]],
+    ["cadastrar e depois esqueci", [cadastrarComoEstranho, esquecer]],
+  ])("um estranho pede 3 vezes cada, %s", async (_ordem, passos) => {
+    const email = novoEmail();
+    const recebidos: Awaited<ReturnType<typeof emails>> = [];
+    for (const passo of passos) {
+      for (let i = 0; i < 3; i++) {
+        expect((await passo(email)).status).toBe(202);
+        recebidos.push(...(await emails()));
+      }
+    }
+    ip = novoIp();
+    await chamar(acoes.cadastrar, { email, senha: SENHA });
+    await esquecer(email);
+    recebidos.push(...(await emails()));
+    // A caixa não enche: 3 de cadastro e no máximo 3 de senha nova.
+    expect(recebidos.length).toBeLessThanOrEqual(6);
+    const link = recebidos.filter((m) => m.texto.includes("/redefinir-senha#")).at(-1);
+    expect((await chamar(acoes.redefinir, { token: link?.token, senha: SENHA })).status).toBe(204);
+    expect((await entrar(email)).status).toBe(204);
+    expect((await entrar(email, ESTRANHO)).status).toBe(401);
+  });
+
+  it("esqueci a senha sem conta não conta no limite do e-mail", async () => {
+    const email = novoEmail();
+    for (let i = 0; i < 4; i++) await esquecer(email);
+    expect(await emails()).toEqual([]);
+    expect(await contagem(`esqueci:email:${email}`)).toBe(0);
   });
 });
 

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, customType, index, integer, pgPolicy, pgRole, pgSchema, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { check, customType, index, integer, pgPolicy, pgRole, pgSchema, text, timestamp, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 
 // Os papéis são criados por `banco:preparar`, não pelas migrations.
 const papelApp = pgRole("edital_app").existing();
@@ -11,18 +11,22 @@ export const edital = pgSchema("edital");
 // Fora de comUsuario a configuração é nula ou vazia: vira NULL e nenhuma linha passa.
 const donoDaLinha = sql`usuario_id = NULLIF(current_setting('app.usuario_id', true), '')::uuid`;
 
+/** Excluir a conta apaga a linha. */
+const daConta = () => uuid("usuario_id").references((): AnyPgColumn => contas.id, { onDelete: "cascade" });
+
 /** Toda tabela com dado de usuário precisa de política aqui e de FORCE e grants em uma migration. */
 export const editais = edital.table(
   "editais",
   {
     id: uuid().primaryKey().defaultRandom(),
-    usuarioId: uuid("usuario_id").notNull(),
+    usuarioId: daConta().notNull(),
     situacao: text({ enum: ["recebido", "processando", "pronto", "falhou"] })
       .notNull()
       .default("recebido"),
     criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
   },
-  () => [
+  (t) => [
+    index("editais_da_conta").on(t.usuarioId),
     check("editais_situacao_valida", sql`situacao IN ('recebido', 'processando', 'pronto', 'falhou')`),
     pgPolicy("editais_do_usuario", {
       to: [papelApp, papelWorker],
@@ -37,7 +41,7 @@ const momento = (nome: string) => timestamp(nome, { withTimezone: true }).notNul
 
 /**
  * As tabelas de conta são lidas antes de haver usuário, por isso app e worker não têm acesso direto.
- * Quem as acessa são as funções da migration 0003, que rodam como o dono. Com FORCE, até ele
+ * Quem as acessa são as funções das migrations 0003 e 0004, que rodam como o dono. Com FORCE, até ele
  * precisa desta política.
  */
 const soPelasFuncoes = (tabela: string) =>
@@ -63,8 +67,6 @@ export const contas = edital.table(
     soPelasFuncoes("contas"),
   ],
 );
-
-const daConta = () => uuid("usuario_id").references(() => contas.id, { onDelete: "cascade" });
 
 export const sessoes = edital.table(
   "sessoes",

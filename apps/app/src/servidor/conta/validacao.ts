@@ -26,3 +26,4 @@ export const entrada = z.strictObject({ email, senha: senhaExistente });
 export const pedidoDeRedefinicao = z.strictObject({ email });
 export const redefinicao = z.strictObject({ token, senha: senhaNova });
 export const trocaDeSenha = z.strictObject({ senhaAtual: senhaExistente, senhaNova });
+export const exclusao = z.strictObject({ senhaAtual: senhaExistente });

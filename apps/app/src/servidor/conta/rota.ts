@@ -3,12 +3,12 @@ import { resumirErro } from "@edital/banco";
 import { NextResponse, type NextRequest } from "next/server";
 import type { z } from "zod";
 import { lerConfiguracao, type ConfiguracaoDeConta } from "./configuracao";
-import { CODIGOS, ErroDaConta, type ErroDeCampo } from "./erros";
+import { ErroDaConta, ErroDeRota, type ErroDeCampo } from "./erros";
 
 /** Sobra para e-mail, token e senha no tamanho máximo. */
 const CORPO_MAXIMO = 4_096;
 
-async function lerCorpo(pedido: Request): Promise<unknown> {
+export async function lerCorpo(pedido: Request, maximo = CORPO_MAXIMO): Promise<unknown> {
   // Um formulário de outro site não consegue enviar este tipo sem que o navegador pergunte antes.
   if (pedido.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
     throw new ErroDaConta("formato_recusado");
@@ -19,14 +19,14 @@ async function lerCorpo(pedido: Request): Promise<unknown> {
   try {
     for await (const parte of (pedido.body ?? []) as AsyncIterable<Uint8Array>) {
       total += parte.byteLength;
-      if (total > CORPO_MAXIMO) break;
+      if (total > maximo) break;
       partes.push(parte);
     }
   } catch {
     // Só quem pede interrompe o envio. Não é falha nossa e não vai para o log.
     throw new ErroDaConta("dados_invalidos");
   }
-  if (total > CORPO_MAXIMO) throw new ErroDaConta("corpo_grande");
+  if (total > maximo) throw new ErroDaConta("corpo_grande");
   try {
     return JSON.parse(Buffer.concat(partes).toString("utf8"));
   } catch {
@@ -52,17 +52,29 @@ export function conferirOrigem(pedido: Request, configuracao: ConfiguracaoDeCont
 }
 
 function responderErro(erro: unknown): NextResponse {
-  let conhecido: ErroDaConta;
-  if (erro instanceof ErroDaConta) conhecido = erro;
+  let conhecido: ErroDeRota;
+  if (erro instanceof ErroDeRota) conhecido = erro;
   else {
-    console.error(`Falha em rota da conta (${resumirErro(erro)})`);
+    console.error(`Falha em rota da API (${resumirErro(erro)})`);
     conhecido = new ErroDaConta("erro_interno");
   }
-  const { codigo, extra } = conhecido;
+  const { esperarS, ...extra } = conhecido.extra;
   return NextResponse.json(
-    { erro: codigo, ...(extra.campos && { campos: extra.campos }) },
-    { status: CODIGOS[codigo], ...(extra.esperarS && { headers: { "Retry-After": String(extra.esperarS) } }) },
+    { erro: conhecido.codigo, ...extra },
+    { status: conhecido.status, ...(esperarS && { headers: { "Retry-After": String(esperarS) } }) },
   );
+}
+
+/** Traduz os erros e impede que a resposta fique guardada em cache. Envolve toda rota com dado de alguém. */
+export async function responder(fn: () => Promise<NextResponse>): Promise<NextResponse> {
+  let resposta: NextResponse;
+  try {
+    resposta = await fn();
+  } catch (erro) {
+    resposta = responderErro(erro);
+  }
+  resposta.headers.set("Cache-Control", "no-store");
+  return resposta;
 }
 
 export type Contexto<Dados> = { pedido: NextRequest; dados: Dados; configuracao: ConfiguracaoDeConta };
@@ -72,19 +84,13 @@ export function acao<Formato extends z.ZodType>(
   formato: Formato | null,
   fn: (contexto: Contexto<z.output<Formato>>) => Promise<NextResponse>,
 ) {
-  return async (pedido: NextRequest): Promise<NextResponse> => {
-    let resposta: NextResponse;
-    try {
+  return (pedido: NextRequest): Promise<NextResponse> =>
+    responder(async () => {
       const configuracao = lerConfiguracao();
       conferirOrigem(pedido, configuracao);
       const dados = (formato ? validar(formato, await lerCorpo(pedido)) : undefined) as z.output<Formato>;
-      resposta = await fn({ pedido, dados, configuracao });
-    } catch (erro) {
-      resposta = responderErro(erro);
-    }
-    resposta.headers.set("Cache-Control", "no-store");
-    return resposta;
-  };
+      return fn({ pedido, dados, configuracao });
+    });
 }
 
 export const vazia = (status: 202 | 204) => new NextResponse(null, { status });

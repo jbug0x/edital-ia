@@ -22,3 +22,6 @@ export function gravarAparelho(resposta: NextResponse, token: string) {
 export function apagarSessao(resposta: NextResponse) {
   resposta.cookies.set(COOKIE_DA_SESSAO, "", { ...base, maxAge: 0 });
 }
+export function apagarAparelho(resposta: NextResponse) {
+  resposta.cookies.set(COOKIE_DO_APARELHO, "", { ...base, maxAge: 0 });
+}

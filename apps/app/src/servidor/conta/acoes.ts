@@ -1,12 +1,12 @@
 import "server-only";
 import { resumirErro, type Banco } from "@edital/banco";
 import {
-  abrirSessao, confirmarCadastro, contaParaEntrar, devolverTentativa, fecharSessao, lerLink, novaEntrada, novoToken, pedirCadastro,
+  abrirSessao, confirmarCadastro, contaParaEntrar, devolverTentativa, excluirConta, fecharSessao, lerLink, novaEntrada, novoToken, pedirCadastro,
   pedirRedefinicao, redefinirSenha, senhaDaSessao, tentar, trocarSenha, type Entrada, type Limite,
 } from "@edital/banco/contas";
 import { after, type NextResponse } from "next/server";
 import { obterBanco } from "../banco";
-import { apagarSessao, COOKIE_DA_SESSAO, COOKIE_DO_APARELHO, gravarAparelho, gravarSessao } from "./cookies";
+import { apagarAparelho, apagarSessao, COOKIE_DA_SESSAO, COOKIE_DO_APARELHO, gravarAparelho, gravarSessao } from "./cookies";
 import { mensagens, obterEnvio, type Envio, type Mensagem } from "./email";
 import { enderecoDe, porEndereco } from "./endereco";
 import { ErroDaConta, type CodigoDeErro } from "./erros";
@@ -191,4 +191,25 @@ export const trocar = acao(formatos.trocaDeSenha, async ({ pedido, dados: { senh
   if (!entrada) throw new ErroDaConta("senha_atual_incorreta");
   avisarTroca(conta.email, configuracao);
   return comEntrada(vazia(204), entrada);
+});
+
+/** Apaga a conta e tudo que é dela, na hora e sem volta. */
+export const excluir = acao(formatos.exclusao, async ({ pedido, dados: { senhaAtual }, configuracao }) => {
+  const db = obterBanco();
+  const sessao = pedido.cookies.get(COOKIE_DA_SESSAO)?.value;
+  const conta = await senhaDaSessao(db, sessao);
+  if (!sessao || !conta) throw new ErroDaConta("sem_sessao");
+  const endereco = enderecoDe(pedido.headers, configuracao);
+  // O mesmo contador da troca: quem tomou a sessão não ganha mais palpites de senha por ter duas rotas.
+  const { janelaS, sessao: porSessao } = LIMITES.trocar;
+  const excluida = await comTentativa(db, [{ nome: `trocar:sessao:${sessao}`, maximo: porSessao }], janelaS, async () => {
+    if (!(await comCalculo(db, endereco, () => conferirSenha(endereco, senhaAtual, conta.senhaHash), true))) return undefined;
+    if (!(await excluirConta(db, sessao, conta.senhaHash))) throw new ErroDaConta("sem_sessao");
+    return true;
+  });
+  if (!excluida) throw new ErroDaConta("senha_atual_incorreta");
+  const resposta = vazia(204);
+  apagarSessao(resposta);
+  apagarAparelho(resposta);
+  return resposta;
 });

@@ -21,6 +21,7 @@ Fica no Postgres, no schema `edital`. O worker apaga de hora em hora o que vence
 | Dado | Por quanto tempo |
 |---|---|
 | E-mail, hash Argon2id da senha e data de criação da conta | Até a exclusão da conta |
+| Edital conferido, respostas e tarefas feitas | Até a pessoa excluir o edital ou a conta |
 | Sessão: hash do token, último uso e validade | 30 dias, ou 7 dias sem uso |
 | Aparelho em que a pessoa já entrou: hash de um número aleatório | 180 dias, ou até a senha mudar |
 | Cadastro sem confirmação: e-mail e hash da senha escolhida | 24 horas |
@@ -28,7 +29,7 @@ Fica no Postgres, no schema `edital`. O worker apaga de hora em hora o que vence
 | Contador de tentativas: hash do IP, do e-mail ou dos dois | Até 1 hora |
 
 - O IP e o navegador da pessoa não são guardados. O hash do IP pode ser revertido por quem testar todos os endereços, por isso dura pouco.
-- Excluir a linha em `contas` apaga sessões, aparelhos, links e editais.
+- Excluir a linha em `contas` apaga sessões, aparelhos, links, editais e progresso.
 - Token, senha e e-mail não vão para log. O link do e-mail leva o token depois do `#`, que o navegador não envia.
 - No desenvolvimento, as mensagens ficam em `apps/app/emails-locais`, com links válidos. Apague quando quiser.
 

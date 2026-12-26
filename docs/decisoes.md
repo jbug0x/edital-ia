@@ -117,6 +117,13 @@ O Better Auth guarda o token da sessão sem hash e limita tentativas só por IP.
 - **Sessão:** 30 dias, ou 7 sem uso. Link de cadastro vale 24 h, e o de nova senha, 30 min.
 - **CSP (D11):** nonce nas telas de conta, gerado em `apps/app/src/proxy.ts`. Página logada nova entra na lista desse arquivo. `'unsafe-inline'` fica só nas páginas públicas.
 
+**D32. O plano não é guardado.** *(equipe)*
+A conta guarda o edital conferido, as respostas e o que foi feito, e o servidor calcula o plano a cada pedido.
+- **Dois aparelhos:** a edição leva a versão lida, e a antiga recebe 409. Marcar tarefa pode ser repetido sem contar duas vezes.
+- **Hoje:** o dia do fuso do navegador, enviado em `dados.fuso`, ou o de São Paulo.
+- **Limites:** 10 editais por conta e 2.000 assuntos por edital. O maior cargo das fichas tem 80.
+- **Conta:** a pessoa exporta tudo em JSON e exclui a conta com a senha atual, na hora e sem volta.
+
 ## Em aberto
 | Questão | Resolver até |
 |---|---|

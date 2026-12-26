@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import {
-  abrirSessao, confirmarCadastro, contaDaSessao, contaParaEntrar, devolverTentativa, fecharSessao, lerLink, limparContas,
+  abrirSessao, confirmarCadastro, contaDaSessao, contaParaEntrar, devolverTentativa, excluirConta, fecharSessao, lerLink, limparContas,
   novaEntrada, novoToken, pedirCadastro, pedirRedefinicao, redefinirSenha, senhaDaSessao, tentar, trocarSenha,
 } from "../src/contas.ts";
 import { comUsuario, ContaInexistente, criarBanco, editais } from "../src/index.ts";
@@ -57,16 +57,17 @@ describe("acesso direto às tabelas de conta", () => {
     }
   });
 
-  it("a única coluna concedida é contas.id, e só mostra a própria conta", async () => {
+  it("as únicas colunas concedidas são contas.id e, ao site, contas.criada_em, só da própria conta", async () => {
     const { rows } = await admin.query(
       `select distinct c.relname || '.' || a.attname as coluna, p.papel || ' ' || t.tipo as quem
        from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped,
          unnest(array['edital_app', 'edital_worker']) p(papel), unnest(array['SELECT', 'INSERT', 'UPDATE', 'REFERENCES']) t(tipo)
        where c.relnamespace = 'edital'::regnamespace and c.relname = any($1) and has_column_privilege(p.papel, c.oid, a.attnum, t.tipo)
-       order by 2`,
+       order by 2, 1`,
       [TABELAS],
     );
     expect(rows).toEqual([
+      { coluna: "contas.criada_em", quem: "edital_app SELECT" },
       { coluna: "contas.id", quem: "edital_app SELECT" },
       { coluna: "contas.id", quem: "edital_worker SELECT" },
     ]);
@@ -74,6 +75,7 @@ describe("acesso direto às tabelas de conta", () => {
       expect((await comContexto(pool, ana.id, (c) => c.query("select id from edital.contas"))).rows).toEqual([{ id: ana.id }]);
       expect((await comContexto(pool, null, (c) => c.query("select id from edital.contas"))).rows).toEqual([]);
     }
+    expect((await comContexto(app, ana.id, (c) => c.query("select criada_em from edital.contas"))).rowCount).toBe(1);
   });
 
   it("cada papel só chama as funções que lhe cabem", async () => {
@@ -85,7 +87,7 @@ describe("acesso direto às tabelas de conta", () => {
       {
         papel: "edital_app",
         funcoes: [
-          "abrir_sessao", "confirmar_cadastro", "conta_da_sessao", "conta_para_entrar", "devolver_tentativa", "fechar_sessao",
+          "abrir_sessao", "confirmar_cadastro", "conta_da_sessao", "conta_para_entrar", "devolver_tentativa", "excluir_conta", "fechar_sessao",
           "ler_link", "pedir_cadastro", "pedir_redefinicao", "redefinir_senha", "senha_da_sessao", "tentar", "trocar_senha",
         ],
       },
@@ -429,4 +431,57 @@ it("a limpeza apaga o que venceu e mantém o que vale", async () => {
   expect(await contar("select 1 from edital.links_de_conta where email = $1", [email])).toBe(0);
   expect(await contar("select 1 from edital.tentativas where expira_em <= now()", [])).toBe(0);
   expect(await contaDaSessao(db, ana.sessao)).toBeDefined();
+});
+
+describe("excluir a conta", () => {
+  it("apaga tudo que é da pessoa e nada das outras", async () => {
+    await pedirRedefinicao(db, ana.email, novoToken());
+    await comUsuario(db, ana.id, (tx) => tx.insert(editais).values({ usuarioId: ana.id }));
+    expect(await excluirConta(db, ana.sessao, "hash-1")).toBe(true);
+    for (const tabela of ["sessoes", "aparelhos", "links_de_conta", "editais", "progresso"]) {
+      expect(await contar(`select 1 from edital.${tabela} where usuario_id = $1`, [ana.id]), tabela).toBe(0);
+    }
+    expect(await contar("select 1 from edital.contas where id = $1", [ana.id])).toBe(0);
+    expect(await contaDaSessao(db, bia.sessao)).toMatchObject({ id: bia.id });
+  });
+
+  it("não apaga com a senha antiga, sessão inventada ou sessão vencida", async () => {
+    expect(await excluirConta(db, ana.sessao, "hash-velho")).toBe(false);
+    expect(await excluirConta(db, novoToken(), "hash-1")).toBe(false);
+    await admin.query("update edital.sessoes set usada_em = now() - interval '8 days' where usuario_id = $1", [ana.id]);
+    expect(await excluirConta(db, ana.sessao, "hash-1")).toBe(false);
+    expect(await contar("select 1 from edital.contas where id = $1", [ana.id])).toBe(1);
+  });
+});
+
+describe("ordem das travas: a conta antes da sessão", () => {
+  // Uma entrada já travou a conta e vai apagar a sessão anterior, parada há mais de 1 hora. Se a outra função
+  // travasse essa sessão antes de esperar pela conta, cada uma esperaria pela outra.
+  it.each<[string, () => Promise<unknown>]>([
+    ["sair de todos", () => fecharSessao(db, ana.sessao, true)],
+    ["trocar a senha", () => trocarSenha(db, ana.sessao, "hash-1", "hash-2", novaEntrada())],
+    ["excluir a conta", () => excluirConta(db, ana.sessao, "hash-1")],
+  ])("%s e entrar ao mesmo tempo não se bloqueiam", async (_caso, outra) => {
+    await admin.query("update edital.sessoes set usada_em = now() - interval '2 hours' where usuario_id = $1", [ana.id]);
+    const sha = (t: string) => `sha256('${t}'::bytea)`;
+    const conexao = await admin.connect();
+    try {
+      await conexao.query("begin");
+      await conexao.query("select 1 from edital.contas where id = $1 for no key update", [ana.id]);
+      const { rows } = await conexao.query<{ pid: number }>("select pg_backend_pid() as pid");
+      const esperando = codigoDe(outra());
+      await expect.poll(() => contar("select 1 from pg_stat_activity where $1 = any(pg_blocking_pids(pid))", [rows[0]?.pid])).toBe(1);
+      const nova = novaEntrada();
+      const entrou = await codigoDe(
+        conexao.query(`select edital.abrir_sessao($1, 'hash-1', ${sha(nova.sessao)}, ${sha(nova.aparelho)}, ${sha(ana.sessao)}, null)`, [ana.id]),
+      );
+      await conexao.query("commit");
+      expect([entrou, await esperando]).toEqual(["sem erro", "sem erro"]);
+      // Quem esperou vem depois, e vale também para a sessão que acabou de nascer.
+      expect(await contaDaSessao(db, nova.sessao)).toBeUndefined();
+    } finally {
+      await conexao.query("rollback");
+      conexao.release();
+    }
+  });
 });

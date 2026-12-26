@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Banco } from "./banco.ts";
 
 /*
- * Acesso às tabelas de conta, só pelas funções das migrations 0003 e 0004. Aqui o token vira hash: nem a
+ * Acesso às tabelas de conta, só pelas funções das migrations 0003 a 0005. Aqui o token vira hash: nem a
  * consulta nem o log do Postgres veem o token. Prazos de sessão e de link ficam nelas.
  */
 
@@ -121,6 +121,11 @@ export async function trocarSenha(db: Banco, sessao: string, atualHash: string, 
   return (
     (await valor<boolean>(db, "trocar_senha", [hash(sessao), atualHash, novaHash, hash(nova.sessao), hash(nova.aparelho)])) === true
   );
+}
+
+/** Apaga a conta e tudo que é dela. Falso se a sessão acabou ou a senha atual já não é a conferida. */
+export async function excluirConta(db: Banco, sessao: string, atualHash: string): Promise<boolean> {
+  return (await valor<boolean>(db, "excluir_conta", [hash(sessao), atualHash])) === true;
 }
 
 /** Apaga sessões, aparelhos, links e contadores vencidos. Só o worker pode chamar. */

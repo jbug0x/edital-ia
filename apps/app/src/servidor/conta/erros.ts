@@ -19,13 +19,25 @@ export type CodigoDeErro = keyof typeof CODIGOS;
 /** Erros por campo, em `campos`, quando o código é dados_invalidos. */
 export type ErroDeCampo = "email_invalido" | "senha_curta" | "senha_longa" | "senha_obvia" | "invalido";
 
-export class ErroDaConta extends Error {
-  override name = "ErroDaConta";
-  readonly codigo: CodigoDeErro;
-  readonly extra: { campos?: Record<string, ErroDeCampo>; esperarS?: number };
-  constructor(codigo: CodigoDeErro, extra: ErroDaConta["extra"] = {}) {
+type Extra = { campos?: Record<string, ErroDeCampo>; esperarS?: number; problemas?: { caminho: string; motivo: string }[]; versao?: number };
+
+/** Erro com resposta pronta. Nada aqui pode trazer texto do edital nem dado da pessoa. */
+export class ErroDeRota extends Error {
+  override name = "ErroDeRota";
+  readonly codigo: string;
+  readonly status: number;
+  readonly extra: Extra;
+  constructor(codigo: string, status: number, extra: Extra = {}) {
     super(codigo);
     this.codigo = codigo;
+    this.status = status;
     this.extra = extra;
+  }
+}
+
+export class ErroDaConta extends ErroDeRota {
+  override name = "ErroDaConta";
+  constructor(codigo: CodigoDeErro, extra?: Extra) {
+    super(codigo, CODIGOS[codigo], extra);
   }
 }

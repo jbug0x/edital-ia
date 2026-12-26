@@ -1,5 +1,8 @@
 import { sql } from "drizzle-orm";
-import { check, customType, index, integer, pgPolicy, pgRole, pgSchema, text, timestamp, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
+import {
+  boolean, check, customType, date, foreignKey, index, integer, jsonb, pgPolicy, pgRole, pgSchema, primaryKey, smallint, text, timestamp, unique,
+  uuid, type AnyPgColumn,
+} from "drizzle-orm/pg-core";
 
 // Os papéis são criados por `banco:preparar`, não pelas migrations.
 const papelApp = pgRole("edital_app").existing();
@@ -24,9 +27,28 @@ export const editais = edital.table(
       .notNull()
       .default("recebido"),
     criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * O que a pessoa conferiu e respondeu. É lido e gravado sempre inteiro. O formato é o de
+     * apps/app/src/servidor/dados/formato.ts, com o número dele em `formato`. Nulo: ainda não há.
+     */
+    dados: jsonb().$type<unknown>(),
+    /** Sobe a cada gravação de `dados`. Quem grava diz a versão que leu. */
+    versao: integer().notNull().default(0),
+    /** O dia em que a pessoa montou o plano. O plano mesmo não é guardado. */
+    inicio: date(),
+    /** Como `dados` estava antes da primeira mudança de `mudouEm`. Serve só para mostrar o que mudou. */
+    dadosAntes: jsonb("dados_antes").$type<unknown>(),
+    mudouEm: date("mudou_em"),
   },
   (t) => [
     index("editais_da_conta").on(t.usuarioId),
+    // Alvo da chave estrangeira composta de quem pertence a um edital.
+    unique("editais_id_e_dono").on(t.id, t.usuarioId),
+    check("editais_dados_validos", sql`(dados IS NULL) = (versao = 0) AND versao >= 0
+      AND (dados IS NULL OR (jsonb_typeof(dados) = 'object' AND octet_length(dados::text) <= 1000000))`),
+    check("editais_mudanca_valida", sql`(dados_antes IS NULL) = (mudou_em IS NULL)
+      AND (dados_antes IS NULL OR (jsonb_typeof(dados_antes) = 'object' AND octet_length(dados_antes::text) <= 1000000))`),
+    check("editais_inicio_valido", sql`inicio IS NULL OR dados IS NOT NULL`),
     check("editais_situacao_valida", sql`situacao IN ('recebido', 'processando', 'pronto', 'falhou')`),
     pgPolicy("editais_do_usuario", {
       to: [papelApp, papelWorker],
@@ -36,12 +58,44 @@ export const editais = edital.table(
   ],
 );
 
+/**
+ * O que a pessoa fez, uma linha por tarefa. A chave impede contar a mesma tarefa duas vezes. O nome do assunto
+ * fica guardado porque ele pode sair do edital em uma retificação.
+ */
+export const progresso = edital.table(
+  "progresso",
+  {
+    editalId: uuid("edital_id").notNull(),
+    usuarioId: uuid("usuario_id").notNull(),
+    /** O id que o motor deu à tarefa. */
+    tarefa: text().notNull(),
+    data: date().notNull(),
+    minutos: smallint().notNull(),
+    terminouAssunto: boolean("terminou_assunto").notNull(),
+    tipo: text({ enum: ["estudo", "revisao", "revisao_geral"] }).notNull(),
+    materia: text().notNull(),
+    topico: text(),
+    assunto: text().notNull(),
+    parte: smallint(),
+    feitaEm: timestamp("feita_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "progresso_pk", columns: [t.editalId, t.tarefa] }),
+    // Composta: ninguém liga progresso ao edital de outra pessoa.
+    foreignKey({ name: "progresso_do_edital", columns: [t.editalId, t.usuarioId], foreignColumns: [editais.id, editais.usuarioId] }).onDelete("cascade"),
+    index("progresso_da_conta").on(t.usuarioId),
+    check("progresso_valido", sql`tipo IN ('estudo', 'revisao', 'revisao_geral') AND minutos BETWEEN 1 AND 1440 AND data >= '2000-01-01'
+      AND parte >= 1 AND length(tarefa) BETWEEN 1 AND 300 AND length(materia) <= 200 AND length(topico) <= 200 AND length(assunto) <= 2000`),
+    pgPolicy("progresso_do_usuario", { to: papelApp, using: donoDaLinha, withCheck: donoDaLinha }),
+  ],
+);
+
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 const momento = (nome: string) => timestamp(nome, { withTimezone: true }).notNull();
 
 /**
  * As tabelas de conta são lidas antes de haver usuário, por isso app e worker não têm acesso direto.
- * Quem as acessa são as funções das migrations 0003 e 0004, que rodam como o dono. Com FORCE, até ele
+ * Quem as acessa são as funções das migrations 0003 a 0005, que rodam como o dono. Com FORCE, até ele
  * precisa desta política.
  */
 const soPelasFuncoes = (tabela: string) =>
@@ -58,7 +112,7 @@ export const contas = edital.table(
   },
   () => [
     check("contas_email_normalizado", sql`email = lower(email) AND length(email) <= 254`),
-    // comUsuario confere por aqui se a conta ainda existe. A permissão é só da coluna id.
+    // comUsuario confere por aqui se a conta ainda existe. A permissão é da coluna id e, só para o site, de criada_em.
     pgPolicy("contas_da_pessoa", {
       for: "select",
       to: [papelApp, papelWorker],

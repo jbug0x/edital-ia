@@ -2,7 +2,7 @@
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <title>Protótipo do edital-app</title>
     <link rel="icon" href="simbolo.svg" />
@@ -13,8 +13,9 @@
     <div class="faixa" role="region" aria-label="Sobre o protótipo">
       <span>Dados fictícios</span>
       <span class="faixa-acoes">
-        <a href="#/">Todas as telas</a>
-        <button type="button" data-acao="tema">Tema: sistema</button>
+        <a href="#/telas">Todas as telas</a>
+        <button type="button" data-acao="paleta">Cor: azul</button>
+        <button type="button" data-acao="tema">Tema: do aparelho</button>
       </span>
     </div>
     <div id="raiz"></div>
@@ -22,7 +23,13 @@
     <dialog id="pagina-cheia" aria-labelledby="pagina-titulo"></dialog>
     <noscript>Este protótipo precisa de JavaScript.</noscript>
     <script src="dados.js"></script>
+    <script src="base.js"></script>
+    <script src="mapa.js"></script>
+    <script src="hoje.js"></script>
+    <script src="conferir.js"></script>
+    <script src="plano.js"></script>
     <script src="telas.js"></script>
+    <script src="sistema.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

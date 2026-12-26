@@ -25,7 +25,7 @@ const CARGOS = [
 ].map(([nome, nivel, vagas]) => ({ nome, nivel, vagas }));
 
 /* horas: parte das 169 h de estudo (semanas 1 a 13) que a matéria recebe no plano de exemplo. */
-const MATERIAS = [
+const MATERIAS_BASE = [
   { id: "por", nome: "Língua Portuguesa", questoes: 15, peso: 2, pagTopicos: 61, dominio: "Já vi", horas: 40,
     topicos: ["Interpretação de texto", "Concordância verbal", "Concordância nominal", "Crase", "Pontuação", "Regência", "Classes de palavras", "Redação oficial"] },
   { id: "mat", nome: "Matemática", questoes: 10, peso: 1, pagTopicos: 62, dominio: "Sei bem", horas: 7.5,
@@ -39,9 +39,20 @@ const MATERIAS = [
   { id: "leg", nome: "Legislação Municipal", questoes: 5, peso: 2, pagTopicos: 65, dominio: "Já vi", horas: 13,
     topicos: ["Estatuto dos servidores", "Lei orgânica", "Código de ética", "Plano de carreira", "Transparência"] },
 ];
-const materia = (id) => MATERIAS.find((m) => m.id === id);
+/* Sigla de 3 letras: a primeira palavra que distingue a matéria. Se já foi usada, vale a palavra seguinte. */
+const PULA = /^(nocoes|conhecimentos|lingua|de|da|do|das|dos|e|em|a|o|na|no)$/;
+function porSiglas(mats) {
+  const usadas = new Set();
+  return mats.map((m) => {
+    const ps = m.nome.normalize("NFD").replace(/[^a-zA-Z ]/g, "").toLowerCase().split(" ").filter((p) => p.length > 2 && !PULA.test(p));
+    const opcoes = [...ps.map((p) => p.slice(0, 3)), ...ps.map((p) => p[0] + p.slice(2, 4))];
+    const s = opcoes.find((x) => !usadas.has(x)) ?? `m${usadas.size + 1}`;
+    usadas.add(s);
+    return { ...m, sigla: s.toUpperCase() };
+  });
+}
 
-/* Tarefa: matéria, assunto, minutos e tipo. Tipo: "novo", "cont" (continuação) ou quando estudou (revisão). */
+/* Tarefa: matéria, assunto, minutos e tipo. Tipo: "novo", "cont" (continuação), "geral" (revisão geral) ou quando estudou (revisão). */
 const t = (mat, assunto, min, tipo = "novo") => ({ id: `${mat}|${assunto}|${tipo}`, mat, assunto, min, tipo });
 const SEMANA = [
   { dia: "Terça", data: "12/01", tarefas: [t("adm", "Princípios da administração pública", 50), t("por", "Interpretação de texto", 40), t("dir", "Direitos e deveres individuais", 30)] },
@@ -52,7 +63,43 @@ const SEMANA = [
   { dia: "Domingo", data: "17/01", tarefas: [t("leg", "Estatuto dos servidores", 15, "ontem"), t("mat", "Porcentagem", 15, "ontem"), t("dir", "Poderes da administração", 45), t("inf", "Planilhas", 45)] },
   { dia: "Segunda", data: "18/01", tarefas: [t("dir", "Poderes da administração", 15, "ontem"), t("inf", "Planilhas", 15, "ontem"), t("dir", "Poderes da administração", 60, "cont")] },
 ];
+/* A mesma semana depois que a quinta ficou aberta. */
 const SABADO_REFEITO = [t("dir", "Direitos e deveres individuais", 15, "na quarta"), t("por", "Concordância verbal", 45), t("adm", "Organização administrativa", 60), t("leg", "Estatuto dos servidores", 60), t("por", "Concordância verbal", 60, "cont")];
+
+const SEMANA_REFEITA = SEMANA.map((d, i) => ({ ...d, vago: i === 2, tarefas: [
+  d.tarefas, d.tarefas, [], d.tarefas, SABADO_REFEITO,
+  [t("leg", "Estatuto dos servidores", 15, "ontem"), t("por", "Concordância verbal", 15, "ontem"), t("adm", "Organização administrativa", 15, "ontem"), t("dir", "Poderes da administração", 45), t("mat", "Porcentagem", 30)],
+  [t("dir", "Poderes da administração", 15, "ontem"), t("mat", "Porcentagem", 15, "ontem"), t("inf", "Planilhas", 60)],
+][i] }));
+
+/* Semana 14: revisão geral. Matemática fica de fora, para mostrar a frase que o mapa usa nesse caso. */
+const g = (mat, min) => t(mat, "Volta aos assuntos principais", min, "geral");
+const SEMANA_REVISAO = [
+  ["Terça", "13/04", [g("adm", 60), g("por", 60)]], ["Quarta", "14/04", [g("dir", 45), g("adm", 45)]], ["Quinta", "15/04", [g("por", 60), g("leg", 60)]], ["Sexta", "16/04", []],
+  ["Sábado", "17/04", [g("adm", 60), g("dir", 60), g("por", 60), g("inf", 60)]], ["Domingo", "18/04", [g("leg", 60), g("dir", 60)]], ["Segunda", "19/04", [g("inf", 45), g("por", 45)]],
+].map(([dia, data, tarefas]) => ({ dia, data, tarefas }));
+
+/* Teste de esforço: 14 matérias, nomes longos, um dia de 6 horas e um dia só de revisão. */
+const MATERIAS_14 = [
+  ["m1", "Língua Portuguesa", "Interpretação de texto"], ["m2", "Língua Inglesa", "Leitura de textos técnicos"], ["m3", "Raciocínio Lógico e Quantitativo", "Proposições e conectivos"],
+  ["m4", "Ética Pública e Responsabilidade Profissional", "Código de ética"], ["m5", "Noções de Direito Administrativo", "Atos administrativos"], ["m6", "Noções de Direito Constitucional", "Direitos e garantias fundamentais"],
+  ["m7", "Noções de Proteção de Dados Pessoais e de Proteção de Crianças e Adolescentes no Ambiente Digital", "Bases legais para o tratamento de dados"], ["m8", "Gestão de Riscos, Governança e Conformidade", "Controles internos"],
+  ["m9", "Gestão Pública", "Planejamento estratégico"], ["m10", "Metodologia de Pesquisa e Produção de Conhecimento", "Pesquisa qualitativa e quantitativa"], ["m11", "Políticas Públicas Digitais", "Governo digital"],
+  ["m12", "Administração Financeira e Orçamentária", "Ciclo orçamentário"], ["m13", "Estatística", "Medidas de posição"], ["m14", "Conhecimentos Específicos", "Processo de fiscalização"],
+].map(([id, nome, assunto]) => ({ id, nome, assunto, questoes: null, peso: null, pagTopicos: 41, topicos: [assunto, "Outro assunto de exemplo"], dominio: "Já vi", horas: 10 }));
+const MATERIAS = porSiglas(MATERIAS_BASE);
+const MATS14 = porSiglas(MATERIAS_14);
+const materia = (id) => MATERIAS.find((m) => m.id === id) ?? MATS14.find((m) => m.id === id);
+const n14 = (id, min, tipo) => t(`m${id}`, materia(`m${id}`).assunto, min, tipo);
+const SEMANA_14 = [
+  ["Terça", "12/01", [n14(1, 60), n14(7, 60)]],
+  ["Quarta", "13/01", [n14(1, 15, "ontem"), n14(7, 15, "ontem"), n14(5, 60), n14(2, 30)]],
+  ["Quinta", "14/01", [n14(5, 15, "ontem"), n14(2, 15, "ontem"), n14(14, 120), n14(4, 30)]],
+  ["Sexta", "15/01", []],
+  ["Sábado", "16/01", [n14(14, 15, "na quinta"), n14(4, 15, "na quinta"), n14(14, 60, "cont"), n14(3, 90), n14(6, 60), n14(8, 60), n14(12, 60)]],
+  ["Domingo", "17/01", [n14(3, 15, "ontem"), n14(6, 15, "ontem"), n14(8, 15, "ontem"), n14(9, 60), n14(10, 45), n14(11, 30), n14(13, 60)]],
+  ["Segunda", "18/01", [[9, "ontem"], [10, "ontem"], [11, "ontem"], [13, "ontem"], [12, "no sábado"], [1, "na terça"], [7, "na terça"], [5, "na quarta"]].map(([id, q]) => n14(id, 15, q))],
+].map(([dia, data, tarefas]) => ({ dia, data, tarefas }));
 
 /* Semanas 2 a 15. Até a 13, os assuntos que ainda não apareceram; depois, revisão geral. */
 const SEMANAS = (() => {

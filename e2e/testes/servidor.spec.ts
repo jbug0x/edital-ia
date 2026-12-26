@@ -1,3 +1,4 @@
+import { request as pedirHttp } from "node:http";
 import { expect, test } from "@playwright/test";
 import { APP_SEM_BANCO } from "../ambiente.ts";
 
@@ -44,3 +45,15 @@ test("a página inicial abre mesmo sem banco", async ({ request }) => {
 test("/api/saude só aceita leitura", async ({ request }) => {
   expect((await request.post("/api/saude")).status()).toBe(405);
 });
+
+for (const caminho of ["/", "/api/saude"]) {
+  test(`TRACE em ${caminho} é recusado sem erro do servidor`, async ({ baseURL }) => {
+    // O navegador e o fetch não enviam TRACE.
+    const status = await new Promise<number | undefined>((resolver, rejeitar) => {
+      pedirHttp(new URL(caminho, baseURL), { method: "TRACE" }, (r) => resolver(r.resume().statusCode))
+        .on("error", rejeitar)
+        .end();
+    });
+    expect([400, 405]).toContain(status);
+  });
+}

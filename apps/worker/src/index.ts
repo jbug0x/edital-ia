@@ -3,7 +3,7 @@ import { criarBanco, executarComando, resumirErro, verificarBanco } from "@edita
 import { criarFila, FILA_VERIFICACAO } from "@edital/banco/fila";
 import { lerAmbienteDoWorker } from "./ambiente.ts";
 import { aguardarLeitor } from "./leitor.ts";
-import { criarServidorDeSaude } from "./saude.ts";
+import { criarServidorDeSaude, ENDERECO_DE_SAUDE } from "./saude.ts";
 
 const parar = new AbortController();
 process.once("SIGTERM", () => parar.abort());
@@ -25,7 +25,7 @@ async function executar() {
     await fila.work(FILA_VERIFICACAO, async (itens) => {
       for (const item of itens) console.log(`${FILA_VERIFICACAO}: item ${item.id} recebido`);
     });
-    saude.listen(PORTA_SAUDE);
+    saude.listen(PORTA_SAUDE, ENDERECO_DE_SAUDE);
     await once(saude, "listening");
     console.log("Worker pronto");
     if (!parar.signal.aborted) await once(parar.signal, "abort");

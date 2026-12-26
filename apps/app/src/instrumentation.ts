@@ -3,5 +3,7 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const { conferirAmbienteAoSubir } = await import("@/servidor/banco");
     conferirAmbienteAoSubir();
+    const { recusarTrace } = await import("@/servidor/metodos");
+    recusarTrace();
   }
 }

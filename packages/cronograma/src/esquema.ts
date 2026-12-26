@@ -38,14 +38,14 @@ export const esquemaEntrada = z
       .min(1)
       .max(LIMITES.materias),
     minutosPorDia: disponibilidade,
-    /** Uma linha por vez que a pessoa estudou. Duas linhas da mesma tarefa somam. */
+    /** Uma linha por vez que a pessoa estudou. Duas linhas da mesma tarefa somam. Com 0 minuto, a linha não conta. */
     progresso: z
       .array(
         z.strictObject({
           tarefa: z.string().min(1).max(300),
           data,
           minutos: z.int().min(0).max(1_440),
-          /** Copie de `tarefa.terminaAssunto` quando a tarefa foi feita inteira. Em parte: `false`. Só `true` termina o assunto. */
+          /** Use `registrar`, que decide isto. O assunto só termina se todas as partes anteriores também tiverem progresso. */
           terminouAssunto: z.boolean(),
         }),
       )

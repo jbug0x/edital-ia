@@ -9,8 +9,9 @@ export type Item = {
   materia: number;
   topico: string | null;
   chave: string;
-  /** Minutos por assunto, no mínimo e no máximo, em passos. */
+  /** Tempo por assunto, em passos: o que decide se cabe, o menor da divisão pelos pontos e o maior. */
   minimo: number;
+  piso: number;
   maximo: number;
   estudados: number;
   terminado: boolean;
@@ -27,7 +28,10 @@ export type Item = {
 export type Estado = {
   hoje: number;
   prova: number;
+  /** Primeiro dia com progresso. `null` se ainda não há nenhum. */
+  inicio: number | null;
   itens: Item[];
+  itemPorChave: Map<string, Item>;
   porMateria: Item[][];
   geral: { minutos: number; numeros: Set<number> }[];
   /** Só o que ainda vale para o edital de agora. */
@@ -57,6 +61,7 @@ export function lerEstado(e: Entrada, valores: Valor[]): Estado {
         topico,
         chave: topico === null ? `m:${m.id}` : `t:${topico}`,
         minimo: emPassos(minimo),
+        piso: Math.min(emPassos(minimo), emPassos(PARAMETROS.pisoPorAssunto)),
         maximo: emPassos(maximo),
         estudados: 0,
         terminado: false,
@@ -76,7 +81,9 @@ export function lerEstado(e: Entrada, valores: Valor[]): Estado {
   const estado: Estado = {
     hoje: numeroDoDia(e.hoje),
     prova: numeroDoDia(e.prova.data),
+    inicio: null,
     itens,
+    itemPorChave: new Map(itens.map((i) => [i.chave, i])),
     porMateria,
     geral: e.materias.map(() => ({ minutos: 0, numeros: new Set() })),
     minutosFeitos: 0,
@@ -86,16 +93,21 @@ export function lerEstado(e: Entrada, valores: Valor[]): Estado {
     ignoradas: [],
   };
 
-  const itemPorChave = new Map(itens.map((i) => [i.chave, i]));
   const materiaPorChave = new Map(e.materias.map((m, i) => [`m:${m.id}`, i]));
+  /** Primeiro dia de cada parte estudada, e as partes que diziam terminar o assunto. */
+  const partes = new Map<Item, { dia: Map<number, number>; finais: { numero: number; dia: number }[] }>();
+  // Estudo da matéria inteira, de antes de a retificação dizer os assuntos dela.
+  const semAssunto = e.materias.map(() => ({ minutos: 0, dia: 0 }));
   for (const p of e.progresso) {
+    if (p.minutos === 0) continue;
     const dia = numeroDoDia(p.data);
+    estado.inicio = Math.min(estado.inicio ?? dia, dia);
     const ehHoje = dia === estado.hoje;
     if (ehHoje) estado.hojeTotal += p.minutos;
 
     const [, tipo, chave = "", reforco, numeroLido] = FORMATO.exec(p.tarefa) ?? [];
     const numero = Number(numeroLido);
-    const item = itemPorChave.get(chave);
+    const item = estado.itemPorChave.get(chave);
     const materia = materiaPorChave.get(chave);
     if (tipo === "geral" && materia !== undefined && !reforco) {
       const g = estado.geral[materia] as Estado["geral"][number];
@@ -105,7 +117,10 @@ export function lerEstado(e: Entrada, valores: Valor[]): Estado {
     } else if (tipo === "estudo" && item && !reforco) {
       item.estudados += p.minutos;
       item.numerosDeEstudo.add(numero);
-      item.terminado ||= p.terminouAssunto;
+      const doItem = partes.get(item) ?? { dia: new Map<number, number>(), finais: [] };
+      partes.set(item, doItem);
+      doItem.dia.set(numero, Math.min(doItem.dia.get(numero) ?? dia, dia));
+      if (p.terminouAssunto) doItem.finais.push({ numero, dia });
       item.ultimoEstudo = Math.max(item.ultimoEstudo ?? dia, dia);
       item.ultimoContato = Math.max(item.ultimoContato ?? dia, dia);
       if (ehHoje) estado.hojeUltimaMateria.estudo = item.materia;
@@ -119,12 +134,40 @@ export function lerEstado(e: Entrada, valores: Valor[]): Estado {
       }
       item.ultimoContato = Math.max(item.ultimoContato ?? dia, dia);
       if (ehHoje) estado.hojeRevisao += p.minutos;
+    } else if (tipo === "estudo" && materia !== undefined && !reforco) {
+      const s = semAssunto[materia] as (typeof semAssunto)[number];
+      s.minutos += p.minutos;
+      s.dia = Math.max(s.dia, dia);
+    } else if (tipo === "revisao" && materia !== undefined) {
+      // Não dá para saber de qual assunto foi. Conta só o tempo.
+      ((porMateria[materia] as Item[])[0] as Item).minutosRevisados += p.minutos;
     } else {
       estado.ignoradas.push(p.tarefa);
       continue;
     }
     estado.minutosFeitos += p.minutos;
   }
+
+  // A última parte só termina o assunto se nenhuma anterior falta. Se uma anterior foi feita em outro dia, depois
+  // dela, quem diz se o assunto terminou é essa outra: o plano já tinha mudado.
+  for (const [item, { dia, finais }] of partes) {
+    item.terminado = finais.some((final) => {
+      for (let n = 1; n < final.numero; n++) if ((dia.get(n) ?? Infinity) > final.dia) return false;
+      return true;
+    });
+  }
+  // O tempo da matéria inteira se divide por igual entre os assuntos que apareceram.
+  semAssunto.forEach(({ minutos, dia }, m) => {
+    const lista = porMateria[m] as Item[];
+    const passos = Math.floor(minutos / PASSO);
+    lista.forEach((item, i) => {
+      const parte = (Math.floor(passos / lista.length) + (i < passos % lista.length ? 1 : 0)) * PASSO + (i === 0 ? minutos % PASSO : 0);
+      if (parte === 0) return;
+      item.estudados += parte;
+      item.ultimoEstudo = Math.max(item.ultimoEstudo ?? dia, dia);
+      item.ultimoContato = Math.max(item.ultimoContato ?? dia, dia);
+    });
+  });
   return estado;
 }
 

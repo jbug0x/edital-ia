@@ -5,7 +5,8 @@
  * 1. O tempo que sobra depois da revisão geral e das revisões é dividido entre as matérias, na proporção
  *    de pontos x necessidade do nível.
  * 2. A parte de cada matéria é dividida por igual entre os assuntos dela.
- * 3. Cada assunto fica entre um mínimo e um máximo, conforme o nível. Só o mínimo decide se "cabe".
+ * 3. Só o mínimo por assunto, conforme o nível, decide se "cabe". Na divisão vale um piso menor, para o tempo
+ *    seguir os pontos. O máximo por assunto manda o que passar para o reforço, que também segue os pontos.
  */
 
 /** Menor pedaço de tempo do plano. Os minutos livres são múltiplos de 30, então nenhum dia sobra quebrado. */
@@ -19,10 +20,14 @@ export const PARAMETROS = {
   /** Dias depois de terminar o assunto. Quando falta tempo, cede primeiro o último da lista. */
   revisoes: [1, 7, 30],
   minutosPorRevisao: 15,
+  /** Menor tempo que a divisão pelos pontos dá a um assunto, quando o plano cabe. */
+  pisoPorAssunto: 30,
   /** Tarefa de reforço, que ocupa o tempo que sobra depois de todo o conteúdo. */
   minutosPorReforco: 30,
   /** Enquanto há conteúdo novo, as revisões ocupam no máximo esta parte do dia. */
   revisaoNoDia: 0.5,
+  /** Ao sugerir mais horas, um dia só passa daqui depois que os outros dias da semana chegaram aqui. */
+  sugestaoPorDia: 240,
   /** `necessidade` multiplica os pontos da matéria. `minimo` e `maximo` são minutos por assunto. */
   niveis: {
     nunca: { necessidade: 1, minimo: 60, maximo: 600 },

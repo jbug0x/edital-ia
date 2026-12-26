@@ -18,7 +18,7 @@ test.each([["2027-01-04", "prova_hoje"], ["2026-12-01", "prova_passou"]])("prova
   const p = gerarPlano(entrada(provaEm(data)));
   expect(p.dias).toEqual([]);
   expect(p.avisos).toContainEqual({ codigo });
-  expect(p.falta?.semana).toBeNull();
+  expect([p.situacao, p.falta]).toEqual(["encerrado", null]);
 });
 
 test("zero minuto livre: dias vazios, aviso e quanto resolveria", () => {

@@ -12,7 +12,7 @@ export type Tarefa = {
   parte: { numero: number; total: number } | null;
   /** Dias desde que terminou o assunto (1, 7 ou 30). `null` fora da revisão e no reforço. */
   revisao: number | null;
-  /** Feita inteira, esta tarefa termina o assunto. */
+  /** Feita, faltando menos de 15 minutos, esta tarefa termina o assunto. Ver `registrar`. */
   terminaAssunto: boolean;
 };
 
@@ -25,17 +25,17 @@ export type Aviso =
   | { codigo: "sem_minutos_livres" }
   /** Nenhuma matéria tem peso no edital: todas valem igual (D26). */
   | { codigo: "peso_nao_informado" }
-  /** Só estas não têm peso: contam como 1. */
+  /** Só estas não têm peso: contam com a média das outras. */
   | { codigo: "peso_ausente_em_algumas"; materias: string[] }
   | { codigo: "questoes_nao_informadas" }
   /** Contam com a média das outras. */
   | { codigo: "questoes_ausentes_em_algumas"; materias: string[] }
   | { codigo: "materias_sem_assuntos"; materias: string[] }
-  /** Quantas revisões por assunto couberam no plano (0 a 2, de 3). */
+  /** Faltou tempo para todas: quantas das três (1, 7 e 30 dias) couberam em todos os assuntos, de 0 a 2. */
   | { codigo: "revisoes_reduzidas"; porAssunto: number }
   /** O tempo não deu nem para começar estas matérias. */
   | { codigo: "materias_sem_estudo"; materias: string[] }
-  /** Todo assunto chegou ao máximo de minutos, e o resto virou reforço. */
+  /** Algum assunto chegou ao máximo de minutos, e o que passou virou reforço. */
   | { codigo: "sobra_tempo"; minutos: number }
   /** Progresso de tarefa que não existe mais, como assunto retirado na retificação. */
   | { codigo: "progresso_ignorado"; tarefas: string[] };
@@ -48,11 +48,16 @@ export type Assunto = {
   situacao: "feito" | "no_plano" | "para_o_fim";
 };
 
+/** Total por semana que resolve, e um jeito de dividir. */
+export type Semana = { minutos: number; minutosPorDia: Disponibilidade };
+
 export type Falta = {
   /** Minutos livres a mais até a prova para caber o mínimo de tudo, já com a revisão geral. */
   minutos: number;
-  /** Total por semana que resolve, e um jeito de dividir. `null`: nem 12 horas por dia resolvem. */
-  semana: { minutos: number; minutosPorDia: Disponibilidade } | null;
+  /** Para caber o mínimo, sem garantir revisões. `null`: nem 12 horas por dia resolvem. */
+  semana: Semana | null;
+  /** Para caber o mínimo e as revisões de 1 e 7 dias de cada assunto. */
+  semanaComRevisoes: Semana | null;
   /** O que não termina até a prova, do mais ao menos importante. O primeiro pode ter algum estudo no plano. */
   paraOFim: { materia: string; topico: string | null }[];
 };
@@ -60,7 +65,9 @@ export type Falta = {
 export type Plano = {
   hoje: string;
   prova: { data: string; estimativa: boolean };
-  situacao: "cabe" | "nao_cabe";
+  /** `encerrado`: a prova é hoje ou já passou, e não há mais dia de estudo. */
+  situacao: "cabe" | "nao_cabe" | "encerrado";
+  /** Só em `nao_cabe`. */
   falta: Falta | null;
   /** De hoje até a véspera da prova, inclusive folgas, que vêm sem tarefas. */
   dias: Dia[];

@@ -10,6 +10,8 @@ export type Mudancas = {
   /** Assuntos que entraram ou saíram do edital. */
   assuntosNovos: RefAssunto[];
   assuntosRetirados: RefAssunto[];
+  /** O mesmo assunto em outra matéria. */
+  assuntosMovidos: { topico: string; de: string; para: string }[];
   /** Assuntos que passaram a ficar para o fim, ou que voltaram ao plano. */
   foramParaOFim: RefAssunto[];
   voltaramAoPlano: RefAssunto[];
@@ -41,6 +43,10 @@ export function compararPlanos(antes: Plano, depois: Plano, progresso: readonly 
     situacao: antes.situacao === depois.situacao ? null : { de: antes.situacao, para: depois.situacao },
     assuntosNovos: [...ad].filter(([k]) => !aa.has(k)).map(([, a]) => ref(a)),
     assuntosRetirados: [...aa].filter(([k]) => !ad.has(k)).map(([, a]) => ref(a)),
+    assuntosMovidos: [...ad].flatMap(([k, a]) => {
+      const de = aa.get(k)?.materia ?? a.materia;
+      return a.topico === null || de === a.materia ? [] : [{ topico: a.topico, de, para: a.materia }];
+    }),
     foramParaOFim: [...ad].filter(([k, a]) => aa.has(k) && a.situacao === "para_o_fim" && !eraParaOFim(k)).map(([, a]) => ref(a)),
     voltaramAoPlano: [...ad].filter(([k, a]) => a.situacao === "no_plano" && eraParaOFim(k)).map(([, a]) => ref(a)),
     tarefasAlteradas,

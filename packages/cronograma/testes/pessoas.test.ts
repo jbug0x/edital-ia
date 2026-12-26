@@ -56,11 +56,17 @@ describe("pessoas usando o app até a prova", () => {
     expect(r.feitos).toBe(r.total);
   });
 
-  test("só fim de semana, com 4h por dia: termina tudo e cada assunto tem as revisões de 1 e 7 dias", () => {
+  test("só fim de semana, com 4h por dia: termina tudo, e as revisões de 1 e 7 dias que cabem antes da reserva acontecem", () => {
     const e = comum({ minutosPorDia: horas(0, 0, 0, 0, 0, 240, 240) });
     const r = viver(e, hojeTudo);
     expect(r.feitos).toBe(r.total);
-    for (const dias of [1, 7]) expect(tarefasDe(gerarPlano(e)).filter((t) => t.revisao === dias)).toHaveLength(r.total);
+    const tarefas = tarefasDe(gerarPlano(e));
+    const reserva = tarefas.find((t) => t.tipo === "revisao_geral")?.data ?? "";
+    for (const fim of tarefas.filter((t) => t.terminaAssunto)) {
+      const feitas = tarefas.filter((t) => t.topico === fim.topico && t.revisao !== null).map((t) => t.revisao);
+      // Com uma semana de folga: quem só estuda no fim de semana faz a revisão no fim de semana seguinte ao prazo.
+      for (const dias of [1, 7]) if (somarDias(fim.data, dias + 7) < reserva) expect(feitas, `${fim.topico} em ${fim.data}`).toContain(dias);
+    }
   });
 
   test("passa a ter mais horas no meio: termina tudo", () => {

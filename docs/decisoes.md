@@ -92,12 +92,18 @@ O dia é um cartão-resposta, e terminar uma tarefa preenche a bolha. A semana u
 
 **D29. Motor do plano: números iniciais, a ajustar com uso real.** *(equipe, hipótese)*
 Todos ficam em `packages/cronograma/src/parametros.ts`.
-- **Tempo por assunto:** o edital não diz. O tempo livre é dividido por questões x peso x nível (nunca estudei 1, já vi 0,6, domino 0,3) e depois por igual entre os assuntos. O mínimo por assunto é 60, 45 ou 30 min, e só ele decide se o plano cabe.
+- **Tempo por assunto:** o edital não diz. O mínimo (60, 45 ou 30 min, conforme a pessoa nunca estudou, já viu ou domina) decide se cabe e quantos assuntos entram.
+- **Divisão:** o tempo segue questões x peso x nível (1, 0,6 e 0,3), com piso de 30 min por assunto. O que passa do máximo vira reforço para a matéria mais abaixo dos pontos, alternando matérias.
 - **Revisão geral:** 12,5% do tempo total, contando o que já foi feito. Assim ela não muda a cada dia.
-- **Quando falta tempo:** cedem, nesta ordem, os minutos acima do mínimo e as revisões de 30, 7 e 1 dia. Por último, assuntos vão para o fim, sem tirar uma matéria inteira.
+- **Quando falta tempo:** cedem, nesta ordem, os minutos acima do mínimo e as revisões de 30, 7 e 1 dia. Revisão que a data não permite não ocupa tempo.
+- **Fim do assunto:** quando faltam menos de 15 min e nenhuma parte anterior está aberta.
+- **Sugestão de horas:** até 4h por dia antes de usar as folgas.
 - **Dado ausente só em algumas matérias:** vale a média das outras, tanto em questões quanto em peso, com aviso.
-- **Limite conhecido:** sem questões nem peso, a matéria com mais assuntos recebe mais tempo, por causa do mínimo por assunto.
+- **Limite conhecido:** com muito tempo livre e uma matéria valendo quase tudo, ela recebe menos que a sua parte dos pontos, para os dias não ficarem com uma matéria só. Na ficha da Cetesb, com 4h por dia e 180 dias, são 45% do tempo para 67% dos pontos.
 - **Retificação:** o progresso só se mantém se o assunto conservar o mesmo id. Casar o edital novo com o antigo ainda não existe.
+
+**D30. Telas com dados de exemplo até existir banco e IA.** *(equipe)*
+As telas leem de uma interface única (`apps/app/src/dados`). `DADOS_DE_EXEMPLO=1` liga um edital fictício, só no `npm run dev`. Em produção, as rotas do fluxo respondem 404.
 
 ## Em aberto
 | Questão | Resolver até |

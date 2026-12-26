@@ -29,6 +29,8 @@ npm.cmd run dev                 # site em http://localhost:3000
 docker compose stop             # para o Postgres e guarda os dados
 ```
 
+As telas do fluxo usam dados fictícios enquanto o banco e a IA não estão ligados. Elas só abrem com `DADOS_DE_EXEMPLO=1` no `.env`, e só no `npm.cmd run dev`. Se o seu `.env` já existia, acrescente essa linha e reinicie o site.
+
 O worker e o leitor só são necessários para mexer na fila. O leitor usa programas que não existem no Windows (poppler e tesseract), por isso roda em container. O worker roda em uma janela, com o leitor já no ar:
 
 ```powershell
@@ -61,7 +63,7 @@ powershell -ExecutionPolicy Bypass -File infra\scripts\verificar.ps1 -Banco   # 
 
 Os testes que usam poppler e tesseract (`npm.cmd run teste:binario`) não rodam no Windows. O CI roda a cada envio.
 
-Testes de ponta a ponta, com o Postgres no ar (usam as portas 3300 a 3303):
+Testes de ponta a ponta, com o Postgres no ar (usam as portas 3300 a 3305; feche o `npm.cmd run dev` antes):
 
 ```powershell
 npx.cmd playwright install chromium   # só na primeira vez

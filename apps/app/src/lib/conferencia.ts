@@ -1,4 +1,8 @@
-import type { MateriaConferida } from "@/dados/tipos";
+import type { Assunto, MateriaConferida } from "@/dados/tipos";
+
+/** O maior valor que o motor do plano aceita. O teste confere se os dois continuam iguais. */
+export const MAXIMO = 1_000;
+const GRANDE = `Use um número até ${MAXIMO.toLocaleString("pt-BR")}.`;
 
 /** Aceita vírgula ou ponto: "1,5" vira 1.5. Outra coisa vira NaN. */
 export const lerNumero = (texto: string) =>
@@ -8,6 +12,7 @@ export const escreverNumero = (n: number | null) => (n === null ? "" : String(n)
 export const lerPeso = (texto: string): { peso: number } | { erro: string } => {
   if (!texto.trim()) return { erro: "Informe o peso." };
   const peso = lerNumero(texto);
+  if (peso > MAXIMO) return { erro: GRANDE };
   return peso > 0 ? { peso } : { erro: "Use um número, como 2 ou 1,5." };
 };
 
@@ -17,8 +22,23 @@ export const semPesoAResponder = (materias: readonly MateriaConferida[]) =>
 
 export type ErrosDaMateria = Partial<Record<"nome" | "questoes" | "peso", string>>;
 
+/**
+ * Um assunto por linha. O id guarda o progresso, então o mesmo nome mantém o seu. Se a quantidade não mudou, a linha
+ * trocada é uma correção, e também mantém.
+ */
+export function lerAssuntos(texto: string, antigos: readonly Assunto[], novoId: () => string): Assunto[] {
+  const nomes = texto.split("\n").map((a) => a.trim()).filter(Boolean);
+  const livres = [...antigos];
+  const iguais = nomes.map((nome) => {
+    const i = livres.findIndex((a) => a.nome === nome);
+    return i < 0 ? null : livres.splice(i, 1)[0];
+  });
+  const corrigidos = nomes.length === antigos.length;
+  return nomes.map((nome, i) => ({ nome, id: (iguais[i] ?? (corrigidos ? livres.shift() : undefined))?.id ?? novoId() }));
+}
+
 /** Confere o formulário de uma matéria. Em branco quer dizer que o edital não informa. */
-export function lerMateria(campos: { nome: string; questoes: string; peso: string; assuntos: string }) {
+export function lerMateria(campos: { nome: string; questoes: string; peso: string }) {
   const erros: ErrosDaMateria = {};
   const nome = campos.nome.trim();
   const questoes = campos.questoes.trim() ? lerNumero(campos.questoes) : null;
@@ -26,18 +46,25 @@ export function lerMateria(campos: { nome: string; questoes: string; peso: strin
   if (!nome) erros.nome = "Informe o nome da matéria.";
   if (questoes !== null && !(questoes > 0 && Number.isInteger(questoes))) erros.questoes = "Use um número inteiro, como 10.";
   if (peso !== null && !(peso > 0)) erros.peso = "Use um número, como 2 ou 1,5.";
+  if (questoes !== null && questoes > MAXIMO) erros.questoes = GRANDE;
+  if (peso !== null && peso > MAXIMO) erros.peso = GRANDE;
   if (Object.keys(erros).length) return { erros };
-  const assuntos = campos.assuntos.split("\n").map((a) => a.trim()).filter(Boolean);
-  return { valor: { nome, questoes, peso, pesoDispensado: peso === null, assuntos } };
+  return { valor: { nome, questoes, peso, pesoDispensado: peso === null } };
 }
 
 const lista = new Intl.ListFormat("pt-BR", { type: "conjunction" });
+/** "A, B e C" */
+export const listar = (nomes: readonly string[]) => lista.format(nomes);
 
-/** O aviso de peso que falta (D26), igual em Conferir e no plano. `null` quando não falta nenhum. */
+export const NENHUM_PESO = "O edital não informa pesos. No plano, todas as matérias contam igual.";
+export function semPesoEm(nomes: readonly string[]): string {
+  const [conta, outras] = nomes.length === 1 ? ["ela conta", "às outras matérias"] : ["elas contam", "às outras"];
+  return `O edital não informa o peso de ${listar(nomes)}. No plano, ${conta} igual ${outras}.`;
+}
+
+/** O aviso de peso que falta (D26) em Conferir, antes de haver plano. `null` quando não falta nenhum. */
 export function avisoDePeso(materias: readonly { nome: string; peso: number | null }[]): string | null {
   const faltam = materias.filter((m) => m.peso === null);
   if (!faltam.length) return null;
-  if (faltam.length === materias.length) return "O edital não informa pesos. No plano, todas as matérias contam igual.";
-  const [conta, outras] = faltam.length === 1 ? ["ela conta", "às outras matérias"] : ["elas contam", "às outras"];
-  return `O edital não informa o peso de ${lista.format(faltam.map((m) => m.nome))}. No plano, ${conta} igual ${outras}.`;
+  return faltam.length === materias.length ? NENHUM_PESO : semPesoEm(faltam.map((m) => m.nome));
 }

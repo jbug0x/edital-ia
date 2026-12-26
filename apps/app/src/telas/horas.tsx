@@ -1,9 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
-import { FalhaAoSalvar } from "@/components/aviso";
+import { Aviso, FalhaAoSalvar } from "@/components/aviso";
 import { ComDados } from "@/components/com-dados";
 import { HorasDoDia } from "@/components/horas";
 import { Tela } from "@/components/tela";
@@ -24,7 +24,10 @@ function Horas({ dados }: { dados: Dados }) {
   const router = useRouter();
   const focar = useFoco();
   const { falhou, salvar } = useSalvar();
-  const [minutos, setMinutos] = useState(respostas.minutosPorDia);
+  // Vem de "Não cabe": já mostra as horas que resolvem, para a pessoa ajustar antes de aceitar.
+  const mais = useSearchParams().get("mais");
+  const sugestao = plano?.falta?.sugestoes.find((s) => String(s.aMaisPorSemana) === mais);
+  const [minutos, setMinutos] = useState(sugestao?.minutosPorDia ?? respostas.minutosPorDia);
   const [tentou, setTentou] = useState(false);
   useExigir(respostas.prova !== null, "/conferir");
   const total = ORDEM.reduce((soma, dia) => soma + minutos[dia], 0);
@@ -43,6 +46,11 @@ function Horas({ dados }: { dados: Dados }) {
         <Titulo>{TITULO}</Titulo>
         <p>Conte só o que dá para cumprir numa semana comum. Dia com zero vira folga.</p>
       </div>
+      {sugestao && (
+        <Aviso>
+          <p>Já somamos {tempo(sugestao.aMaisPorSemana)} por semana. Ajuste cada dia como preferir.</p>
+        </Aviso>
+      )}
       <ul className="linhas horas">
         {ORDEM.map((dia) => (
           <HorasDoDia key={dia} id={dia} dia={NOME_DO_DIA[dia]} minutos={minutos[dia]} aoMudar={(m) => setMinutos({ ...minutos, [dia]: m })} />

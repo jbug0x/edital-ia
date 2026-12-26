@@ -18,7 +18,7 @@ const TITULO = "Quanto você já sabe de cada matéria?";
 export const TelaQuantoJaSabe = () => <ComDados titulo={TITULO}>{(dados) => <QuantoJaSabe dados={dados} />}</ComDados>;
 
 function QuantoJaSabe({ dados }: { dados: Dados }) {
-  const { respostas, responder, montarPlano } = dados;
+  const { respostas, responder, montarPlano, plano } = dados;
   const router = useRouter();
   const { falhou, salvar } = useSalvar();
   useExigir(Object.values(respostas.minutosPorDia).some(Boolean), "/horas");
@@ -30,10 +30,10 @@ function QuantoJaSabe({ dados }: { dados: Dados }) {
       const nivel = NIVEIS.find((n) => n === lerCampo(evento.currentTarget, id));
       if (nivel) niveis[id] = nivel;
     }
-    if ((await salvar(responder({ niveis }))) && (await salvar(montarPlano()))) router.push("/plano-pronto");
+    if ((await salvar(responder({ niveis }))) && (await salvar(montarPlano()))) router.push(plano ? "/plano" : "/plano-pronto");
   }
   return (
-    <Tela passo={{ numero: 3, nome: "o que já sabe" }}>
+    <Tela passo={{ numero: 3, nome: "o que já sabe" }} aba={plano ? "/plano" : undefined}>
       <div className="junto">
         <Titulo>{TITULO}</Titulo>
         <p>
@@ -49,7 +49,7 @@ function QuantoJaSabe({ dados }: { dados: Dados }) {
         </div>
         {falhou && <FalhaAoSalvar />}
         <Button type="submit" largo>
-          Montar meu plano
+          {plano ? "Refazer o plano" : "Montar meu plano"}
         </Button>
       </form>
     </Tela>

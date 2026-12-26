@@ -225,6 +225,13 @@ details[open] > summary .seta, [aria-expanded="true"] > .seta { transform: rotat
   .mapa .capsula { min-width: 3.25rem; height: 2rem; font-size: 1rem; }
   .mapa td { min-height: 3.5rem; }
 }
+/* As semanas antes e depois da que está no mapa. */
+.semana-nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-bottom: 0.25rem; }
+.semana-nav [aria-disabled="true"] { color: var(--muted-foreground); font-weight: 400; text-decoration: none; cursor: default; }
+/* Com muitas matérias, o resumo da semana fica em duas linhas. A lista inteira está dentro. */
+.duas-linhas { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.mudanca { display: grid; }
+.mudanca s { color: var(--muted-foreground); }
 .do-dia > * + * { margin-top: 0.25rem; }
 .do-dia > .tarefas { margin-top: 0.5rem; }
 .do-dia > .botao { margin-top: 0.75rem; }

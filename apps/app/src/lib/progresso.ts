@@ -1,26 +1,5 @@
 import type { Dia, Progresso, Tarefa } from "@/dados/tipos";
 
-export const SEM_PROGRESSO: Progresso = { feitas: [], naFrente: [] };
-
-const sem = (ids: readonly string[], id: string) => ids.filter((x) => x !== id);
-
-/** Marcar duas vezes a mesma tarefa não a conta duas vezes. */
-export const marcar = (p: Progresso, id: string): Progresso => ({
-  feitas: [...sem(p.feitas, id), id],
-  naFrente: sem(p.naFrente, id),
-});
-
-/** A tarefa volta a ser a de agora, para a pessoa ver onde ela foi parar. */
-export const desfazer = (p: Progresso, id: string): Progresso => ({
-  feitas: sem(p.feitas, id),
-  naFrente: [id, ...sem(p.naFrente, id)],
-});
-
-export const fazerAgora = (p: Progresso, id: string): Progresso => ({
-  ...p,
-  naFrente: [id, ...sem(p.naFrente, id)],
-});
-
 /** Separa o dia em o que falta, com a de agora em primeiro, e o que já foi feito, na ordem em que foi. */
 export function separarDia(tarefas: readonly Tarefa[], p: Progresso): { faltam: Tarefa[]; feitas: Tarefa[] } {
   const naOrdem = (ids: readonly string[]) =>

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Dia, Tarefa } from "@/dados/tipos";
 
-import { desfazer, fazerAgora, linhaDoMapa, marcar, SEM_PROGRESSO, separarDia, somarMinutos } from "./progresso";
+import { linhaDoMapa, separarDia, somarMinutos } from "./progresso";
 
 const t = (id: string, minutos: number, tipo: Tarefa["tipo"] = "estudo", materia = "por"): Tarefa => ({
   id, minutos, tipo, materia, assunto: id, continuacao: false, estudadoEm: null,
@@ -14,18 +14,10 @@ const ids = (p: Parameters<typeof separarDia>[1]) => {
 };
 
 describe("dia", () => {
-  it("começa na ordem do plano", () => expect(ids(SEM_PROGRESSO)).toEqual(["abc", ""]));
-  it("marcar passa para a próxima, e marcar de novo não conta duas vezes", () => {
-    expect(ids(marcar(marcar(SEM_PROGRESSO, "a"), "a"))).toEqual(["bc", "a"]);
-  });
-  it("fazer agora põe na frente sem mexer no resto", () => {
-    expect(ids(fazerAgora(SEM_PROGRESSO, "c"))).toEqual(["cab", ""]);
-    expect(ids(marcar(fazerAgora(SEM_PROGRESSO, "c"), "c"))).toEqual(["ab", "c"]);
-  });
-  it("desfazer devolve a tarefa como a de agora", () => {
-    const tudo = ["a", "b", "c"].reduce(marcar, SEM_PROGRESSO);
-    expect(ids(tudo)).toEqual(["", "abc"]);
-    expect(ids(desfazer(tudo, "b"))).toEqual(["b", "ac"]);
+  it("começa na ordem do plano", () => expect(ids({ feitas: [], naFrente: [] })).toEqual(["abc", ""]));
+  it("a pedida vem na frente, e as feitas na ordem em que foram", () => {
+    expect(ids({ feitas: [], naFrente: ["c"] })).toEqual(["cab", ""]);
+    expect(ids({ feitas: ["c", "a"], naFrente: ["a"] })).toEqual(["b", "ca"]);
   });
   it("ignora progresso de tarefa que não é deste dia", () => {
     expect(ids({ feitas: ["outra", "b"], naFrente: ["outra"] })).toEqual(["ac", "b"]);

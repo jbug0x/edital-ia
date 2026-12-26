@@ -14,8 +14,9 @@ import { Button } from "@/components/ui/button";
 import type { Dados, Dia, Plano, Resultado, Tarefa } from "@/dados/tipos";
 import { anunciar } from "@/lib/anunciar";
 import { useFoco } from "@/lib/ganchos";
+import { dizerAbertos } from "@/lib/mudanca";
 import { ehRevisao, separarDia, somarMinutos } from "@/lib/progresso";
-import { diaEMes, nomeDoDia, porExtenso, somarDias, tempo } from "@/lib/tempo";
+import { dataInteira, diaEMes, nomeDoDia, porExtenso, somarDias, tempo } from "@/lib/tempo";
 import { cn } from "@/lib/utils";
 import { SemPlano } from "@/telas/sem-plano";
 
@@ -63,7 +64,7 @@ function Topo({ dados, plano }: { dados: Dados; plano: Plano }) {
   return (
     <header className="hoje-topo">
       <Titulo>{porExtenso(dados.hoje)}</Titulo>
-      {data !== dados.hoje && (
+      {data > dados.hoje && (
         <p className="suave">
           Prova em {diaEMes(data)} {estimativa && <Selo />}
         </p>
@@ -80,7 +81,7 @@ function dizerDia(dia: Dia | undefined): string | null {
 }
 
 function Hoje({ dados, plano }: { dados: Dados; plano: Plano }) {
-  const { dias } = plano.semana;
+  const dias = plano.semanas.flatMap((s) => s.dias);
   const dia = dias.find((d) => d.data === dados.hoje);
   if (plano.prova.data === dados.hoje) {
     return (
@@ -92,6 +93,19 @@ function Hoje({ dados, plano }: { dados: Dados; plano: Plano }) {
       </Tela>
     );
   }
+  if (plano.situacao === "encerrado") {
+    return (
+      <Tela aba="/hoje" larga>
+        <Topo dados={dados} plano={plano} />
+        <Fixa titulo="A prova já passou">
+          <p>Ela foi em {dataInteira(plano.prova.data)}, e este plano terminou. O que você fez continua salvo.</p>
+          <Button asChild variante="contorno">
+            <Link href="/conferir">A data mudou? Corrigir</Link>
+          </Button>
+        </Fixa>
+      </Tela>
+    );
+  }
   const amanha = dias.find((d) => d.data === somarDias(dados.hoje, 1));
   if (!dia?.tarefas.length) {
     const nome = nomeDoDia(dados.hoje).toLowerCase();
@@ -99,9 +113,11 @@ function Hoje({ dados, plano }: { dados: Dados; plano: Plano }) {
     return (
       <Tela aba="/hoje" larga>
         <Topo dados={dados} plano={plano} />
+        <Notas dados={dados} plano={plano} />
         <Fixa titulo="Hoje é folga">
           <p>
             Você marcou {nome} sem estudo.{dito && ` Amanhã: ${dito}.`}
+            {!amanha && " Amanhã é a prova."}
           </p>
           <Button asChild variante="contorno">
             <Link href="/plano">Ver a semana</Link>
@@ -110,7 +126,7 @@ function Hoje({ dados, plano }: { dados: Dados; plano: Plano }) {
       </Tela>
     );
   }
-  return <DiaDeEstudo dados={dados} plano={plano} dia={dia} amanha={amanha} />;
+  return <DiaDeEstudo key={dados.hoje} dados={dados} plano={plano} dia={dia} amanha={amanha} />;
 }
 
 const tamanho = (assunto: string) => (assunto.length > 90 ? "longo" : assunto.length > 45 ? "medio" : undefined);
@@ -157,7 +173,7 @@ function DiaDeEstudo({ dados, plano, dia, amanha }: { dados: Dados; plano: Plano
   return (
     <Tela aba="/hoje" larga>
       <Topo dados={dados} plano={plano} />
-      {agora && <Notas plano={plano} />}
+      {agora && <Notas dados={dados} plano={plano} />}
       <div className="hoje-grade">
         <section className={cn("agora", mexeu && "entrou")} aria-labelledby="agora">
           {/* A chave faz a tarefa nova entrar com o movimento. */}
@@ -176,7 +192,7 @@ function DiaDeEstudo({ dados, plano, dia, amanha }: { dados: Dados; plano: Plano
                 </span>
               </div>
             ) : (
-              amanha && <p>{amanha.tarefas.length ? `Amanhã: ${dizerDia(amanha)}.` : "Amanhã é folga."}</p>
+              <p>{!amanha ? "Amanhã é a prova." : amanha.tarefas.length ? `Amanhã: ${dizerDia(amanha)}.` : "Amanhã é folga."}</p>
             )}
           </div>
           {falha && (
@@ -219,11 +235,10 @@ function DiaDeEstudo({ dados, plano, dia, amanha }: { dados: Dados; plano: Plano
             </section>
           )}
           {agora && <p className="suave pequeno">São {tempo(somarMinutos(dia.tarefas))} hoje. O que não der tempo volta para o plano sozinho.</p>}
-          {plano.gratisAte && <p className="pequeno suave">Você está na semana grátis, até {diaEMes(plano.gratisAte)}.</p>}
         </div>
         <section className="semana-ao-lado" aria-labelledby="sua-semana">
           <h2 id="sua-semana">Sua semana</h2>
-          <MapaDaSemana dias={plano.semana.dias} materias={plano.materias} feitas={progresso.feitas} hoje={hoje} dia={hoje} levaPara="/plano" />
+          <MapaDaSemana dias={plano.semanas[plano.semanaDeHoje]?.dias ?? []} materias={plano.materias} feitas={progresso.feitas} hoje={hoje} dia={hoje} levaPara="/plano" />
         </section>
       </div>
     </Tela>
@@ -231,17 +246,18 @@ function DiaDeEstudo({ dados, plano, dia, amanha }: { dados: Dados; plano: Plano
 }
 
 /** O que a pessoa precisa saber antes de estudar: o plano mudou, ou a data é dela. */
-function Notas({ plano }: { plano: Plano }) {
-  const { refeitoPor, prova } = plano;
+function Notas({ dados, plano }: { dados: Dados; plano: Plano }) {
+  const { mudanca, prova } = plano;
   return (
     <>
-      {refeitoPor && (
+      {mudanca && (
         <Aviso>
           <p>
-            {nomeDoDia(refeitoPor)} ficou aberta, e o plano já foi refeito. A prova continua em {diaEMes(prova.data)}.
+            {mudanca.diasAbertos.length ? `${dizerAbertos(mudanca.diasAbertos, dados.hoje)}, e o plano já foi refeito.` : "O plano foi refeito com as suas respostas."}
+            {!mudanca.prova && ` A prova continua em ${diaEMes(prova.data)}.`}
           </p>
-          <Link className="texto-acao" href="/plano">
-            Ver a semana refeita
+          <Link className="texto-acao" href="/o-que-mudou">
+            Ver o que mudou
           </Link>
         </Aviso>
       )}

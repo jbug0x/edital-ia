@@ -1,0 +1,207 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent, type ReactNode } from "react";
+
+import { Aviso, FalhaAoSalvar } from "@/components/aviso";
+import { ComDados } from "@/components/com-dados";
+import { Seta } from "@/components/sinais";
+import { Tela } from "@/components/tela";
+import { Titulo } from "@/components/titulo";
+import { Button } from "@/components/ui/button";
+import type { Dados, Mudanca, Plano, Tarefa } from "@/dados/tipos";
+import { anunciar } from "@/lib/anunciar";
+import { useExigir, useSalvar } from "@/lib/ganchos";
+import { dizerDiaCurto, explicarMudanca } from "@/lib/mudanca";
+import { diaEMes, dataInteira, nomeDoDia, somarDias, tempo, type DataISO } from "@/lib/tempo";
+
+const TITULO = "O plano foi refeito";
+/** Um dia aberto empurra quase tudo até a prova. Por extenso, só o que está perto. */
+const DE_PERTO = 10;
+
+export const TelaMudou = () => (
+  <ComDados titulo={TITULO} aba="/hoje">
+    {(dados) => <Mudou dados={dados} />}
+  </ComDados>
+);
+
+function Mudou({ dados }: { dados: Dados }) {
+  const { plano } = dados;
+  const mudanca = plano?.mudanca;
+  useExigir(Boolean(mudanca), "/hoje");
+  if (!plano || !mudanca) return null;
+  return <Resumo dados={dados} plano={plano} mudanca={mudanca} />;
+}
+
+function Resumo({ dados, plano, mudanca }: { dados: Dados; plano: Plano; mudanca: Mudanca }) {
+  const { hoje } = dados;
+  const nomeDa = (t: Tarefa) => plano.materias.find((m) => m.id === t.materia)?.nome ?? "";
+  // Até uma semana à frente, para caber na cabeça. O resto está no mapa.
+  const perto = mudanca.deDia.filter((x) => x.para <= somarDias(hoje, 7)).slice(0, DE_PERTO);
+  const longe = mudanca.deDia.length - perto.length;
+  return (
+    <Tela aba="/hoje">
+      <div className="junto">
+        <Titulo>{TITULO}</Titulo>
+        <p>
+          {explicarMudanca(mudanca, hoje)} {!mudanca.prova && `A prova continua em ${diaEMes(plano.prova.data)}. `}O que você já fez está salvo.
+        </p>
+      </div>
+      {plano.falta && (
+        <Aviso tipo="atencao">
+          <p>Não cabe tudo até {diaEMes(plano.prova.data)}.</p>
+          <Link className="texto-acao" href="/nao-cabe">
+            Ver o que dá para fazer
+          </Link>
+        </Aviso>
+      )}
+      {mudanca.diasAbertos.length > 0 && <FezENaoMarcou dados={dados} dias={mudanca.diasAbertos} nomeDa={nomeDa} />}
+      {(mudanca.prova || mudanca.minutos) && (
+        <section>
+          <h2>No total</h2>
+          <ul className="linhas">
+            {mudanca.prova && <DePara nome="Data da prova" de={dataInteira(mudanca.prova.de)} para={dataInteira(mudanca.prova.para)} />}
+            {mudanca.minutos && <DePara nome="Tempo até a prova" de={tempo(mudanca.minutos.de)} para={tempo(mudanca.minutos.para)} />}
+          </ul>
+        </section>
+      )}
+      {mudanca.tempoPorMateria.length > 0 && (
+        <section>
+          <h2>Tempo de cada matéria</h2>
+          <ul className="linhas">
+            {mudanca.tempoPorMateria.map((m) => (
+              <DePara key={m.materia} nome={m.materia} de={tempo(m.de)} para={tempo(m.para)} />
+            ))}
+          </ul>
+        </section>
+      )}
+      <Assuntos titulo="Foram para o fim, se sobrar tempo" lista={mudanca.foramParaOFim} />
+      <Assuntos titulo="Voltaram para o plano" lista={mudanca.voltaram} />
+      <Assuntos titulo="Assuntos novos" lista={mudanca.novos} />
+      <Assuntos titulo="Assuntos retirados" lista={mudanca.retirados} />
+      {mudanca.deDia.length > 0 && (
+        <section>
+          <h2>O que mudou de dia</h2>
+          {perto.length > 0 && (
+            <ul className="linhas">
+              {perto.map(({ tarefa, de, para }) => (
+                <DePara key={tarefa.id} nome={nomeCurto(tarefa, nomeDa(tarefa))} de={dizerDiaCurto(de, hoje)} para={dizerDiaCurto(para, hoje)} />
+              ))}
+            </ul>
+          )}
+          {longe > 0 && (
+            <p className="suave pequeno respiro">
+              {perto.length ? "As tarefas seguintes também mudaram de dia." : "Só mudaram tarefas mais para a frente."} Estão no mapa das semanas.
+            </p>
+          )}
+        </section>
+      )}
+      <div className="acoes">
+        <Button asChild>
+          <Link href="/hoje">Ir para hoje</Link>
+        </Button>
+        <Link className="texto-acao" href="/plano">
+          Ver a semana refeita
+        </Link>
+        <Link className="texto-acao" href="/horas">
+          Mudar minhas horas
+        </Link>
+      </div>
+    </Tela>
+  );
+}
+
+const nomeCurto = (t: Tarefa, materia: string) => {
+  if (t.tipo === "revisao_geral") return `Revisão geral de ${materia}`;
+  return `${t.assunto}${t.tipo === "revisao" ? ", revisão" : t.continuacao ? ", continuação" : ""}`;
+};
+
+const DePara = ({ nome, de, para }: { nome: ReactNode; de: string; para: string }) => (
+  <li className="mudanca">
+    <span>{nome}</span>
+    <span className="pequeno">
+      <span className="sr-only">era </span>
+      <s>{de}</s> <span aria-hidden="true">→</span>
+      <span className="sr-only">, agora </span> <strong>{para}</strong>
+    </span>
+  </li>
+);
+
+/** Fechada, para uma lista longa não esconder o resto. */
+function Assuntos({ titulo, lista }: { titulo: string; lista: { materia: string; assunto: string }[] }) {
+  if (!lista.length) return null;
+  return (
+    <section>
+      <h2>{titulo}</h2>
+      <ul className="linhas">
+        <li>
+          <details open={lista.length <= 5}>
+            <summary>
+              <span>{lista.length === 1 ? "1 assunto" : `${lista.length} assuntos`}</span>
+              <Seta />
+            </summary>
+            <ul className="dentro">
+              {lista.map((x, i) => (
+                <li key={i}>
+                  {x.assunto} <span className="suave">({x.materia})</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </li>
+      </ul>
+    </section>
+  );
+}
+
+function FezENaoMarcou({ dados, dias, nomeDa }: { dados: Dados; dias: { data: DataISO; tarefas: Tarefa[] }[]; nomeDa: (t: Tarefa) => string }) {
+  const router = useRouter();
+  const { falhou, salvar } = useSalvar();
+  const [nenhuma, setNenhuma] = useState(false);
+  async function marcar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    const ids = new FormData(evento.currentTarget).getAll("fiz").map(String);
+    setNenhuma(!ids.length);
+    if (!ids.length || !(await salvar(dados.marcarAntigas(ids)))) return;
+    router.push("/hoje");
+    anunciar(`${ids.length === 1 ? "1 marcada como feita" : `${ids.length} marcadas como feitas`}. O plano foi ajustado.`);
+  }
+  return (
+    <section>
+      <h2>Fez alguma e não marcou?</h2>
+      <form onSubmit={(e) => void marcar(e)} className="junto">
+        {dias.map(({ data, tarefas }) => (
+          <fieldset key={data}>
+            <legend className="suave pequeno">
+              Tarefas de {nomeDoDia(data).toLowerCase()}, {diaEMes(data)}
+            </legend>
+            <div className="escolhas">
+              {tarefas.map((t) => (
+                <label key={t.id} className="escolha">
+                  <input type="checkbox" className="bolha-campo" name="fiz" value={t.id} onChange={() => setNenhuma(false)} />
+                  <span>
+                    {t.assunto}
+                    <br />
+                    <span className="suave pequeno">
+                      {nomeDa(t)}, {tempo(t.minutos)}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ))}
+        {nenhuma && (
+          <p className="erro-campo" role="alert">
+            Toque nas que você fez.
+          </p>
+        )}
+        {falhou && <FalhaAoSalvar />}
+        <Button type="submit" variante="contorno" className="respiro">
+          Marcar as que fiz
+        </Button>
+      </form>
+    </section>
+  );
+}

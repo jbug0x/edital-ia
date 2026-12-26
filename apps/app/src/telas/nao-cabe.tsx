@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { FalhaAoSalvar } from "@/components/aviso";
+import { Aviso, FalhaAoSalvar } from "@/components/aviso";
 import { ComDados } from "@/components/com-dados";
-import { dizerPeso, dizerQuestoes } from "@/components/dado-do-edital";
+import { dizerAssuntos, dizerValor } from "@/components/dado-do-edital";
 import { Seta } from "@/components/sinais";
 import { Tela } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
-import type { Dados } from "@/dados/tipos";
+import type { Dados, Falta } from "@/dados/tipos";
 import { useExigir, useSalvar } from "@/lib/ganchos";
 import { diaEMes, tempo } from "@/lib/tempo";
 
@@ -21,44 +21,43 @@ function NaoCabe({ dados }: { dados: Dados }) {
   const router = useRouter();
   const { falhou, salvar } = useSalvar();
   // Sem plano, /plano-pronto manda para o passo que falta.
-  useExigir(Boolean(plano?.falta) || respostas.soOMaisImportante, "/plano-pronto");
+  useExigir(Boolean(plano?.falta), "/plano-pronto");
   if (!plano?.falta) return null;
   const { falta } = plano;
   const ate = diaEMes(plano.prova.data);
-  const foraDoPlano = plano.totalDeAssuntos - falta.assuntosQueCabem;
+  const deFora = plano.totalDeAssuntos - falta.assuntosQueCabem;
 
   async function seguir() {
     if (await salvar(responder({ soOMaisImportante: true }))) router.push("/hoje");
   }
   return (
-    <Tela passo={{ numero: 4, nome: "plano" }} aba={falta.porAtraso ? "/plano" : undefined}>
+    <Tela passo={{ numero: 4, nome: "plano" }} aba={falta.porAtraso || respostas.soOMaisImportante ? "/plano" : undefined}>
       <div className="junto">
         <Titulo>{falta.porAtraso ? `O que falta não cabe mais até ${ate}` : `Não cabe tudo até ${ate}`}</Titulo>
         <p>
-          Com {tempo(falta.minutosPorSemana)} por semana, faltam <strong>{tempo(falta.minutos)}</strong>. Dá para resolver de dois jeitos.
+          Com {tempo(falta.minutosPorSemana)} por semana, faltam <strong>{tempo(falta.minutos)}</strong>
+          {falta.sugestoes.length ? ". Dá para resolver de dois jeitos." : ". Nem com 12h por dia cabe tudo."}
         </p>
       </div>
-      <section className="junto">
-        <h2>Estudar {tempo(falta.aMaisPorSemana)} a mais por semana</h2>
-        <p>Assim cabem os {plano.totalDeAssuntos} assuntos.</p>
-        <p className="respiro">
-          <Button asChild variante="contorno">
-            <Link href="/horas">Mudar minhas horas</Link>
-          </Button>
-        </p>
-      </section>
+      <MaisHoras falta={falta} total={plano.totalDeAssuntos} />
       <section className="pilha">
         <div className="junto">
           <h2>Ficar com o mais importante</h2>
           <p>
-            Você estuda {falta.assuntosQueCabem} dos {plano.totalDeAssuntos} assuntos. Todas as matérias continuam no plano. Estes {foraDoPlano} ficam para o
-            fim, se sobrar tempo:
+            Você estuda {falta.assuntosQueCabem} dos {dizerAssuntos(plano.totalDeAssuntos)}. {falta.todasAsMateriasNoPlano && "Todas as matérias continuam no plano. "}
+            {deFora === 1 ? "Este fica para o fim, se sobrar tempo:" : `Estes ${deFora} ficam para o fim, se sobrar tempo:`}
           </p>
         </div>
+        {!falta.todasAsMateriasNoPlano &&
+          plano.avisos.filter((a) => a.sobre === "horas").map((a) => (
+            <Aviso key={a.texto} tipo="atencao">
+              <p>{a.texto}</p>
+            </Aviso>
+          ))}
         <ul className="linhas">
-          {falta.paraOFim.map(({ materia: id, assuntos, minutos }) => {
+          {falta.paraOFim.map(({ materia: id, assuntos }) => {
             const materia = plano.materias.find((m) => m.id === id);
-            const total = respostas.materias.find((m) => m.id === id)?.assuntos.length ?? assuntos.length;
+            const total = respostas.materias.find((m) => m.id === id)?.assuntos.length || assuntos.length;
             if (!materia) return null;
             return (
               <li key={id}>
@@ -68,14 +67,14 @@ function NaoCabe({ dados }: { dados: Dados }) {
                       <strong>{materia.nome}</strong>
                       <br />
                       <span className="suave pequeno">
-                        {assuntos.length} de {total} assuntos, {tempo(minutos)}. São {dizerQuestoes(materia.questoes)}, {dizerPeso(materia.peso)}.
+                        {assuntos.length} de {dizerAssuntos(total)}. {materia.questoes !== null && "São "}{dizerValor(materia)}.
                       </span>
                     </span>
                     <Seta />
                   </summary>
                   <ul className="dentro">
-                    {assuntos.map((a) => (
-                      <li key={a}>{a}</li>
+                    {assuntos.map((a, i) => (
+                      <li key={i}>{a}</li>
                     ))}
                   </ul>
                 </details>
@@ -87,5 +86,32 @@ function NaoCabe({ dados }: { dados: Dados }) {
         <Button onClick={() => void seguir()}>Seguir com o mais importante</Button>
       </section>
     </Tela>
+  );
+}
+
+/** Uma ou duas quantias: a que cabe o conteúdo, e a que cabe também as revisões. */
+function MaisHoras({ falta: { sugestoes }, total }: { falta: Falta; total: number }) {
+  const [primeira, segunda] = sugestoes;
+  if (!primeira) return null;
+  const caber = total === 1 ? "cabe o assunto" : `cabem os ${total} assuntos`;
+  return (
+    <section className="junto">
+      <h2>Estudar {tempo(primeira.aMaisPorSemana)} a mais por semana</h2>
+      <p>
+        Assim {caber}
+        {primeira.comRevisoes ? ", com as revisões." : ", sem garantir as revisões."}
+        {segunda && ` Com ${tempo(segunda.aMaisPorSemana)} a mais, cabem também as revisões.`}
+      </p>
+      <div className="acoes respiro">
+        {sugestoes.map((s) => (
+          <Button key={String(s.comRevisoes)} asChild variante="contorno">
+            <Link href={`/horas?mais=${s.aMaisPorSemana}`}>Ver com {tempo(s.aMaisPorSemana)} a mais</Link>
+          </Button>
+        ))}
+        <Link className="texto-acao" href="/horas">
+          Mudar minhas horas
+        </Link>
+      </div>
+    </section>
   );
 }

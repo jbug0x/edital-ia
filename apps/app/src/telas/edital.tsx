@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { ComDados } from "@/components/com-dados";
-import { dizerAssuntos, dizerPeso, dizerQuestoes } from "@/components/dado-do-edital";
+import { dizerAssuntos, dizerQuestoes, dizerValor } from "@/components/dado-do-edital";
 import { Selo, Seta } from "@/components/sinais";
 import { Tela } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
@@ -79,7 +79,7 @@ function Edital({ dados, prova }: { dados: Dados; prova: Prova }) {
                     <strong>{m.nome}</strong>
                     <br />
                     <span className="suave pequeno">
-                      {dizerQuestoes(m.questoes)}, {dizerPeso(m.peso)}. {dizerAssuntos(m.assuntos.length)}
+                      {dizerValor(m)}. {dizerAssuntos(m.assuntos.length)}
                     </span>
                   </span>
                   <Seta />
@@ -87,7 +87,7 @@ function Edital({ dados, prova }: { dados: Dados; prova: Prova }) {
                 <div className="dentro">
                   <ul>
                     {m.assuntos.map((a) => (
-                      <li key={a}>{a}</li>
+                      <li key={a.id}>{a.nome}</li>
                     ))}
                   </ul>
                   <p className="suave pequeno">{deOndeVeio(m)}</p>

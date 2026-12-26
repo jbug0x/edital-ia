@@ -14,7 +14,7 @@ test.skip(({ isMobile }) => isMobile, "o arquivo já cobre celular e computador 
 const porta = Number(new URL(APP).port);
 const APP_DEV = `http://127.0.0.1:${porta + 4}`;
 const APP_FORCADO = `http://127.0.0.1:${porta + 5}`;
-const ROTAS = ["enviar", "lendo", "cargo", "conferir", "horas", "quanto-ja-sabe", "plano-pronto", "nao-cabe", "hoje", "plano", "edital"].map((r) => `/${r}`);
+const ROTAS = ["enviar", "lendo", "cargo", "conferir", "horas", "quanto-ja-sabe", "plano-pronto", "nao-cabe", "hoje", "plano", "o-que-mudou", "edital"].map((r) => `/${r}`);
 const APARELHOS = { celular: devices["Pixel 7"], computador: devices["Desktop Chrome"] };
 
 let servidor: ChildProcess | undefined;
@@ -191,21 +191,21 @@ test.describe("com os dados de exemplo", () => {
 
       await conferirTela(page, "/hoje", /Terça, 12 de janeiro/);
       const agora = page.locator("#agora");
+      await expect(agora).toHaveText("Interpretação de texto");
+      await main.getByRole("button", { name: /Fazer agora.*Princípios da administração pública/ }).click();
       await expect(agora).toHaveText("Princípios da administração pública");
-      await main.getByRole("button", { name: /Fazer agora.*Direitos e deveres individuais/ }).click();
-      await expect(agora).toHaveText("Direitos e deveres individuais");
       // Toque duplo não marca duas.
       await main.getByRole("button", { name: "Marcar como feita" }).dblclick();
-      await expect(agora).toHaveText("Princípios da administração pública");
+      await expect(agora).toHaveText("Interpretação de texto");
       await expect(agora).toBeFocused();
-      await expect(page.locator("#aviso-vivo")).toHaveText(/Direitos e deveres individuais, feita/);
-      await expect(main.getByRole("heading", { name: "Feitas, 1 de 3" })).toBeVisible();
+      await expect(page.locator("#aviso-vivo")).toHaveText(/Princípios da administração pública, feita/);
+      await expect(main.getByRole("heading", { name: "Feitas, 1 de 2" })).toBeVisible();
 
       await page.reload();
-      await expect(main.getByRole("heading", { name: "Feitas, 1 de 3" })).toBeVisible();
-      await main.getByRole("button", { name: /Desfazer.*Direitos e deveres individuais/ }).click();
-      await expect(agora).toHaveText("Direitos e deveres individuais");
-      for (const falta of [2, 1, 0]) {
+      await expect(main.getByRole("heading", { name: "Feitas, 1 de 2" })).toBeVisible();
+      await main.getByRole("button", { name: /Desfazer.*Princípios da administração pública/ }).click();
+      await expect(agora).toHaveText("Princípios da administração pública");
+      for (const falta of [1, 0]) {
         await main.getByRole("button", { name: "Marcar como feita" }).click();
         await expect(main.getByRole("button", { name: /^Fazer agora/ })).toHaveCount(Math.max(0, falta - 1));
       }
@@ -215,10 +215,9 @@ test.describe("com os dados de exemplo", () => {
       const abas = page.getByRole("navigation", { name: "Principal" });
       await abas.getByRole("link", { name: "Plano" }).click();
       await conferirTela(page, "/plano", /Semana 1 de 15/);
-      await expect(main.getByRole("cell", { name: "50 minutos, feita" })).toBeVisible();
+      await expect(main.getByRole("cell", { name: "60 minutos, feita" })).toBeVisible();
       await main.getByRole("button", { name: /quinta/ }).click();
       await expect(main.getByRole("heading", { name: "Quinta, 14/01" })).toBeVisible();
-      await expect(main.getByText("Revisão. Você estudou ontem")).toBeVisible();
       await semViolacao(page, "outro dia no mapa");
       await abas.getByRole("link", { name: "Edital" }).click();
       await conferirTela(page, "/edital", /Prefeitura de Exemplópolis/);
@@ -258,7 +257,7 @@ test.describe("com os dados de exemplo", () => {
     await expect(main.getByRole("alert")).toContainText("Não deu para salvar");
     await semViolacao(page, "falha ao salvar");
     await main.getByRole("button", { name: "Tentar de novo" }).click();
-    await expect(main.getByRole("heading", { name: "Feitas, 1 de 3" })).toBeVisible();
+    await expect(main.getByRole("heading", { name: "Feitas, 1 de 2" })).toBeVisible();
     await expect(main.getByRole("alert")).toHaveCount(0);
     await contexto.close();
   });
@@ -279,10 +278,129 @@ test.describe("com os dados de exemplo", () => {
     await page.goto("/hoje?exemplo=comum");
     await irAte(/Marcar como feita/);
     await page.keyboard.press("Space");
-    await expect(page.getByRole("heading", { name: "Feitas, 1 de 3" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Feitas, 1 de 2" })).toBeVisible();
     await irAte(/^Desfazer/);
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: /^Feitas/ })).toHaveCount(0);
+    await contexto.close();
+  });
+
+  const botao = (page: Page, name: string | RegExp) => page.getByRole("main").getByRole("button", { name });
+  const elo = (page: Page, name: string) => page.getByRole("main").getByRole("link", { name });
+  const avancar = (page: Page, quanto: "um dia" | "uma semana") => page.getByRole("button", { name: `Avançar ${quanto}` }).click();
+
+  test("mudar as horas refaz o plano na hora e mostra o que mudou", async ({ browser }) => {
+    const { page, erros, contexto } = await abrir(browser, APARELHOS.celular);
+    const main = page.getByRole("main");
+    await page.goto("/plano?exemplo=comum");
+    await expect(main.getByText("12/01 a 18/01, 13h.")).toBeVisible();
+    await expect(elo(page, "Ver o que mudou")).toHaveCount(0);
+    await elo(page, "Mudar minhas horas").click();
+    for (let i = 0; i < 4; i++) await botao(page, "Tirar 30 minutos de Sábado").click();
+    await botao(page, "Refazer o plano").click();
+    await expect(main.getByText("12/01 a 18/01, 11h.")).toBeVisible();
+    await expect(botao(page, /sáb.*2h/)).toBeVisible();
+    await elo(page, "Ver o que mudou").click();
+    await conferirTela(page, "/o-que-mudou", /O plano foi refeito/);
+    await expect(main.getByText("Tempo até a prova", { exact: true })).toBeVisible();
+    await expect(main.getByRole("heading", { name: "Fez alguma e não marcou?" })).toHaveCount(0);
+    // Voltar ao que era desfaz a mudança.
+    await elo(page, "Mudar minhas horas").click();
+    for (let i = 0; i < 4; i++) await botao(page, "Pôr 30 minutos em Sábado").click();
+    await botao(page, "Refazer o plano").click();
+    await expect(main.getByText("12/01 a 18/01, 13h.")).toBeVisible();
+    await expect(elo(page, "Ver o que mudou")).toHaveCount(0);
+    // O nível também refaz.
+    await elo(page, "Mudar o que já sei").click();
+    await main.getByRole("group", { name: "Administração Pública" }).getByLabel("Sei bem").check();
+    await botao(page, "Refazer o plano").click();
+    await expect(elo(page, "Ver o que mudou")).toBeVisible();
+    expect(erros).toEqual([]);
+    await contexto.close();
+  });
+
+  test("um dia sem marcar vira aviso sem culpa, e dá para marcar depois", async ({ browser }) => {
+    const { page, erros, contexto } = await abrir(browser, APARELHOS.celular);
+    const main = page.getByRole("main");
+    await page.goto("/hoje?exemplo=comum");
+    await avancar(page, "um dia");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quarta, 13 de janeiro");
+    await expect(main.getByText("Terça ficou aberta, e o plano já foi refeito. A prova continua em 25/04.")).toBeVisible();
+    await expect(main).not.toContainText(/atrasad|pendênc|perdeu|pendente/i);
+    await expect(page.locator("#agora")).toHaveText("Princípios da administração pública");
+    await elo(page, "Ver o que mudou").click();
+    await conferirTela(page, "/o-que-mudou", /O plano foi refeito/);
+    await expect(main).not.toContainText(/atrasad|pendênc|perdeu|pendente/i);
+    await botao(page, "Marcar as que fiz").click();
+    await expect(main.getByRole("alert")).toHaveText("Toque nas que você fez.");
+    for (const caixa of await main.getByRole("checkbox").all()) await caixa.check();
+    await botao(page, "Marcar as que fiz").click();
+    await expect(page).toHaveURL(/hoje$/);
+    await expect(page.locator("#aviso-vivo")).toHaveText("2 marcadas como feitas. O plano foi ajustado.");
+    await expect(elo(page, "Ver o que mudou")).toHaveCount(0);
+    await expect(page.locator("#agora")).toHaveText("Interpretação de texto");
+    // Quem marca o dia inteiro não recebe aviso no dia seguinte.
+    while (await botao(page, "Marcar como feita").count()) {
+      const antes = await page.locator("#agora").textContent();
+      await botao(page, "Marcar como feita").click();
+      await expect(page.locator("#agora")).not.toHaveText(antes ?? "");
+    }
+    await avancar(page, "um dia");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quinta, 14 de janeiro");
+    await expect(elo(page, "Ver o que mudou")).toHaveCount(0);
+    await avancar(page, "uma semana");
+    await expect(main.getByText(/^6 dias ficaram abertos/)).toBeVisible();
+    for (let i = 0; i < 14; i++) await avancar(page, "uma semana");
+    await expect(page.locator("#agora")).toHaveText("A prova já passou");
+    expect(erros).toEqual([]);
+    await contexto.close();
+  });
+
+  test("não cabe: as horas sugeridas resolvem, ou a pessoa fica com o mais importante", async ({ browser }) => {
+    const { page, erros, contexto } = await abrir(browser, APARELHOS.celular);
+    const main = page.getByRole("main");
+    await page.goto("/nao-cabe?exemplo=nao-cabe");
+    await expect(main.getByText("Com 4h por semana, faltam 16h30.")).toBeVisible();
+    await botao(page, "Seguir com o mais importante").click();
+    await expect(page).toHaveURL(/hoje$/);
+    await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Plano" }).click();
+    await expect(main.getByText("Você ficou com o mais importante: 60 dos 83 assuntos.")).toBeVisible();
+    await expect(main.getByText("Não cabe tudo até 25/04.")).toHaveCount(0);
+    await elo(page, "Ver o que ficou para o fim").click();
+    await elo(page, "Ver com 1h30 a mais").click();
+    await expect(main.getByText("Já somamos 1h30 por semana.")).toBeVisible();
+    await expect(main.locator(".fixo")).toContainText("5h30");
+    await semViolacao(page, "horas sugeridas");
+    await botao(page, "Refazer o plano").click();
+    await expect(page).toHaveURL(/plano$/);
+    await expect(main.getByText(/Não cabe tudo|mais importante/)).toHaveCount(0);
+    await elo(page, "Ver o que mudou").click();
+    await expect(main.getByRole("heading", { name: "Voltaram para o plano" })).toBeVisible();
+    expect(erros).toEqual([]);
+    await contexto.close();
+  });
+
+  test("só com o teclado dá para andar pelas semanas sem perder o foco", async ({ browser }) => {
+    const { page, contexto } = await abrir(browser, APARELHOS.computador);
+    await page.goto("/plano?exemplo=14-materias");
+    const [volta, vai] = [botao(page, "Semana anterior"), botao(page, "Próxima semana")];
+    const h1 = page.getByRole("heading", { level: 1 });
+    await expect(volta).toHaveAttribute("aria-disabled", "true");
+    await vai.focus();
+    for (let i = 0; i < 16; i++) await page.keyboard.press("Enter");
+    await expect(h1).toHaveText("Semana 15 de 15");
+    await expect(vai).toBeFocused();
+    await expect(vai).toHaveAttribute("aria-disabled", "true");
+    await volta.focus();
+    for (let i = 0; i < 16; i++) await page.keyboard.press("Enter");
+    await expect(h1).toHaveText("Semana 1 de 15");
+    await page.locator("#semana-3").focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(h1).toHaveText("Semana 3 de 15");
+    await expect(page.getByRole("region", { name: "Semana 3" })).toBeFocused();
+    await semViolacao(page, "outra semana");
     await contexto.close();
   });
 
@@ -291,10 +409,12 @@ test.describe("com os dados de exemplo", () => {
     "/lendo": ["escaneado", "fila", "lido", "lendo-cargo"],
     "/conferir": ["a-responder", "sem-data", "sem-pesos", "sem-imagens", "comum"],
     "/horas": ["comum"],
+    "/quanto-ja-sabe": ["comum"],
     "/nao-cabe": ["nao-cabe", "deixou-de-caber"],
     "/plano-pronto": ["comum"],
-    "/hoje": ["comum", "revisao", "depois-do-atraso", "data-estimada", "assunto-longo", "folga", "dia-da-prova", "sem-plano", "carregando", "nao-abriu"],
-    "/plano": ["comum", "depois-do-atraso", "data-estimada", "revisao-geral", "14-materias", "sem-plano", "carregando", "nao-abriu"],
+    "/o-que-mudou": ["depois-do-atraso", "semana-parada", "deixou-de-caber", "mudou-horas"],
+    "/hoje": ["comum", "14-materias", "semana-parada", "depois-da-prova", "revisao-geral", "revisao", "depois-do-atraso", "data-estimada", "assunto-longo", "folga", "dia-da-prova", "sem-plano", "carregando", "nao-abriu"],
+    "/plano": ["comum", "nao-cabe", "dia-da-prova", "depois-do-atraso", "data-estimada", "revisao-geral", "14-materias", "sem-plano", "carregando", "nao-abriu"],
     "/edital": ["comum", "data-estimada"],
   };
   for (const [rota, estados] of Object.entries(ESTADOS)) {

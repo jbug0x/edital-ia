@@ -7,14 +7,19 @@ import { PaginaDoEdital } from "@/components/pagina-do-edital";
 import { Seta } from "@/components/sinais";
 import { Button } from "@/components/ui/button";
 import type { MateriaConferida, PaginaCitada } from "@/dados/tipos";
-import { escreverNumero, lerMateria, type ErrosDaMateria } from "@/lib/conferencia";
+import { escreverNumero, lerAssuntos, lerMateria, type ErrosDaMateria } from "@/lib/conferencia";
 
 export const dizerPeso = (peso: number | null) => (peso === null ? "peso não informado" : `peso ${escreverNumero(peso)}`);
+/** Uma frase inteira, com a primeira letra maiúscula. */
+export function dizerValor({ questoes, peso }: Pick<MateriaConferida, "questoes" | "peso">): string {
+  if (questoes === null && peso === null) return "Questões e peso não informados";
+  return questoes === null ? `Questões não informadas, ${dizerPeso(peso)}` : `${dizerQuestoes(questoes)}, ${dizerPeso(peso)}`;
+}
 export const dizerQuestoes = (questoes: number | null) => (questoes === null ? "questões não informadas" : `${questoes} questões`);
 export const dizerAssuntos = (n: number) => `${n} ${n === 1 ? "assunto" : "assuntos"}`;
 
 function resumo(m: MateriaConferida) {
-  const dados = m.questoes === null && m.peso === null ? dizerAssuntos(m.assuntos.length) : `${dizerQuestoes(m.questoes)}, ${dizerPeso(m.peso)}`;
+  const dados = m.questoes === null && m.peso === null ? dizerAssuntos(m.assuntos.length) : dizerValor(m);
   return { lida: dados, corrigida: `${dados}. Corrigido por você`, incluida: `${dados}. Incluída por você` }[m.situacao];
 }
 
@@ -59,14 +64,14 @@ function Formulario({ materia, aoSalvar, aoTirar }: Pick<Props, "materia" | "aoS
     evento.preventDefault();
     const f = evento.currentTarget;
     const campo = (nome: string) => lerCampo(f, nome);
-    const lida = lerMateria({ nome: campo("nome"), questoes: campo("questoes"), peso: campo("peso"), assuntos: campo("assuntos") });
+    const lida = lerMateria({ nome: campo("nome"), questoes: campo("questoes"), peso: campo("peso") });
     if (lida.erros) {
       setErros(lida.erros);
       const primeiro = (["nome", "questoes", "peso"] as const).find((c) => lida.erros[c]);
       f.querySelector<HTMLInputElement>(`#${primeiro}`)?.focus();
       return;
     }
-    aoSalvar(lida.valor);
+    aoSalvar({ ...lida.valor, assuntos: lerAssuntos(campo("assuntos"), assuntos, () => `incluido-${crypto.randomUUID()}`) });
   }
 
   return (
@@ -84,7 +89,7 @@ function Formulario({ materia, aoSalvar, aoTirar }: Pick<Props, "materia" | "aoS
         </summary>
         <div className="campo">
           <label htmlFor="assuntos">Assuntos, um por linha</label>
-          <textarea id="assuntos" name="assuntos" rows={assuntos.length + 1} defaultValue={assuntos.join("\n")} />
+          <textarea id="assuntos" name="assuntos" rows={assuntos.length + 1} defaultValue={assuntos.map((a) => a.nome).join("\n")} />
         </div>
       </details>
       <div className="acoes">

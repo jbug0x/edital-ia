@@ -26,7 +26,7 @@ const config: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: raizDoMonorepo,
   turbopack: { root: raizDoMonorepo },
-  transpilePackages: ["@edital/config", "@edital/banco"],
+  transpilePackages: ["@edital/config", "@edital/banco", "@edital/cronograma"],
   poweredByHeader: false,
   // No desenvolvimento, o botão do Next cobre a navegação de baixo no celular. Os erros continuam aparecendo.
   devIndicators: false,

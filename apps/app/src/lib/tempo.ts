@@ -57,6 +57,9 @@ export function quandoEstudou(estudadoEm: DataISO, dia: DataISO): string {
   return `${nome === "sab" || nome === "dom" ? "no" : "na"} ${NOME_DO_DIA[nome].toLowerCase()}`;
 }
 
+/** O mais longe que o motor do plano aceita. */
+const MAXIMO_DE_DIAS = 1_830;
+
 /** Lê os três campos da data da prova. O erro diz o que fazer. */
 export function lerData(
   campos: { dia: string; mes: string; ano: string },
@@ -71,5 +74,6 @@ export function lerData(
   // 31/02 vira 03/03: se a volta não bate, a data não existe.
   if (Number.isNaN(lida.getTime()) || lida.toISOString().slice(0, 10) !== data) return naoExiste;
   if (data <= hoje) return { erro: "A prova precisa ser depois de hoje." };
+  if (diasEntre(hoje, data) > MAXIMO_DE_DIAS) return { erro: "A prova precisa ser nos próximos 5 anos." };
   return { data };
 }

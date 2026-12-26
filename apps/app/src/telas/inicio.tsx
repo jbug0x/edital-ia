@@ -10,16 +10,18 @@ import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
 import { EDITAL } from "@/dados/exemplo/edital";
 import { paginaDoExemplo } from "@/dados/exemplo/pagina";
-import { DIA, SEMANA_COMUM } from "@/dados/exemplo/plano";
-import { comSiglas } from "@/lib/siglas";
+import { COMECO, preenchido } from "@/dados/exemplo/estados";
+import { montarPlano } from "@/dados/plano/tela";
 
-const MATERIAS = comSiglas(EDITAL.materias);
+const PLANO = montarPlano(preenchido(EDITAL));
+const DIAS = PLANO?.semanas[0]?.dias ?? [];
+const MATERIAS = PLANO?.materias ?? [];
 const PAGINA = paginaDoExemplo(EDITAL, "prova", true);
 
 /** Página inicial de quando o envio existe. Por enquanto, só no modo de exemplo. */
 export function InicioCompleto() {
-  const [dia, setDia] = useState(DIA.terca);
-  const escolhido = SEMANA_COMUM.dias.find((d) => d.data === dia);
+  const [dia, setDia] = useState(COMECO);
+  const escolhido = DIAS.find((d) => d.data === dia);
   return (
     <>
       <div className="faixa" role="region" aria-label="Dados de exemplo">
@@ -41,7 +43,7 @@ export function InicioCompleto() {
           </div>
           <div className="abre-lado">
             <div className="abre-mapa">
-              <MapaDaSemana dias={SEMANA_COMUM.dias} materias={MATERIAS} feitas={[]} hoje={DIA.terca} dia={dia} aoEscolher={setDia} />
+              <MapaDaSemana dias={DIAS} materias={MATERIAS} feitas={[]} hoje={COMECO} dia={dia} aoEscolher={setDia} />
               <p className="suave pequeno">Exemplo com dados fictícios. Toque em um dia.</p>
             </div>
             {escolhido && <PainelDoDia dia={escolhido} materias={MATERIAS} feitas={[]} hoje={null} />}

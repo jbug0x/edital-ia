@@ -36,13 +36,16 @@ export type Leitura =
 
 export type Cargo = { nome: string; escolaridade: string; vagas: number };
 
+/** O id guarda o progresso: corrigir o nome não o troca. */
+export type Assunto = { id: string; nome: string };
+
 export type Materia = {
   id: string;
   nome: string;
   /** `null`: o edital não informa. */
   questoes: number | null;
   peso: number | null;
-  assuntos: string[];
+  assuntos: Assunto[];
   /** Páginas do edital. `null` na matéria que a pessoa incluiu. */
   pagina: number | null;
   paginaDosAssuntos: number | null;
@@ -95,42 +98,84 @@ export type Tarefa = {
   estudadoEm: DataISO | null;
 };
 
-/** `livre`: o dia ficou para trás, e as tarefas dele foram para os próximos. */
+/** `livre`: o dia já passou com tarefa aberta, e ela foi para os próximos. */
 export type Dia = { data: DataISO; tarefas: Tarefa[]; livre: boolean };
 
-export type Semana = { numero: number; de: DataISO; ate: DataISO; dias: Dia[]; revisaoGeral: boolean };
+/** Sete dias a partir de quando o plano foi montado. A última termina na véspera da prova. */
+export type Semana = { numero: number; de: DataISO; ate: DataISO; dias: Dia[]; minutos: number; revisaoGeral: boolean };
 
 export type MateriaDoPlano = Pick<Materia, "id" | "nome" | "questoes" | "peso"> & {
   sigla: string;
   nivel: Nivel;
+  /** Do começo do plano até a prova, sem a revisão geral. */
   minutos: number;
 };
 
+export type SugestaoDeHoras = {
+  /** Cabem também as revisões de cada assunto. */
+  comRevisoes: boolean;
+  aMaisPorSemana: number;
+  minutosPorDia: MinutosPorDia;
+};
+
 export type Falta = {
-  /** Depois de um atraso, quando antes cabia. */
+  /** Deixou de caber por causa de um atraso. */
   porAtraso: boolean;
   minutos: number;
   minutosPorSemana: number;
-  aMaisPorSemana: number;
+  /** Da menor para a maior. Vazia: nem com todas as horas possíveis cabe. */
+  sugestoes: SugestaoDeHoras[];
   assuntosQueCabem: number;
-  paraOFim: { materia: string; assuntos: string[]; minutos: number }[];
+  /** Da matéria mais importante para a menos. */
+  paraOFim: { materia: string; assuntos: string[] }[];
+  /** Falso quando o tempo não dá nem para começar alguma matéria. */
+  todasAsMateriasNoPlano: boolean;
+};
+
+export type AvisoDoPlano = {
+  sobre: "peso" | "questoes" | "assuntos" | "horas" | "revisoes" | "sobra" | "progresso";
+  texto: string;
+  /** Só há o que fazer quando a pessoa pode informar o dado. */
+  resolver: "conferir" | "horas" | null;
+};
+
+type DeAssunto = { materia: string; assunto: string };
+/** O que mudou hoje no plano. Os nomes vêm prontos: a matéria pode ter saído do edital. */
+export type Mudanca = {
+  /** Dias que passaram com tarefa aberta. Vazia: foi a pessoa que mudou uma resposta. */
+  diasAbertos: { data: DataISO; tarefas: Tarefa[] }[];
+  /** Toda tarefa aberta tem lugar no plano novo. Falso quando alguma saiu, como a revisão que a seguinte substitui. */
+  voltouTudo: boolean;
+  prova: { de: DataISO; para: DataISO } | null;
+  /** Só quando a pessoa mudou uma resposta. */
+  minutos: { de: number; para: number } | null;
+  tempoPorMateria: { materia: string; de: number; para: number }[];
+  /** Na ordem dos dias novos. */
+  deDia: { tarefa: Tarefa; de: DataISO; para: DataISO }[];
+  foramParaOFim: DeAssunto[];
+  voltaram: DeAssunto[];
+  novos: DeAssunto[];
+  retirados: DeAssunto[];
 };
 
 export type Plano = {
   prova: Prova;
-  /** `null`: cabe tudo. */
+  /** `encerrado`: a prova é hoje ou já passou. */
+  situacao: "cabe" | "nao_cabe" | "encerrado";
+  /** Só em `nao_cabe`. */
   falta: Falta | null;
-  semana: Semana;
-  totalDeSemanas: number;
+  /** Todas, com pelo menos uma. */
+  semanas: Semana[];
+  /** Posição, em `semanas`, da semana de hoje. Depois da prova, a última. */
+  semanaDeHoje: number;
   totalDeAssuntos: number;
-  /** Até a prova, com a revisão geral. */
+  /** Do começo do plano até a prova, com a revisão geral. */
   minutos: number;
   materias: MateriaDoPlano[];
-  revisaoGeral: { de: DataISO; ate: DataISO; minutos: number };
-  /** Último dia aberto sem assinatura. `null`: plano inteiro aberto. */
-  gratisAte: DataISO | null;
-  /** O dia que ficou aberto e fez o plano mudar. */
-  refeitoPor: DataISO | null;
+  revisaoGeral: { de: DataISO; ate: DataISO; minutos: number } | null;
+  avisos: AvisoDoPlano[];
+  /** `null`: hoje o plano é o mesmo de antes. */
+  mudanca: Mudanca | null;
 };
 
 export type Progresso = {
@@ -172,6 +217,8 @@ type Acoes = {
   marcar: (tarefa: string) => Promise<Resultado>;
   desfazer: (tarefa: string) => Promise<Resultado>;
   fazerAgora: (tarefa: string) => Promise<Resultado>;
+  /** Tarefas dos dias abertos que a pessoa fez e esqueceu de marcar. Valem no dia em que estavam. */
+  marcarAntigas: (tarefas: string[]) => Promise<Resultado>;
   tentarDeNovo: () => void;
 };
 

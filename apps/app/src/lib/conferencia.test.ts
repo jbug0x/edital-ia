@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { avisoDePeso, escreverNumero, lerMateria, lerPeso } from "./conferencia";
+import { esquemaEntrada } from "@edital/cronograma";
+
+import { avisoDePeso, escreverNumero, lerAssuntos, lerMateria, lerPeso, MAXIMO } from "./conferencia";
 import { recusarArquivo } from "./erros-de-pdf";
 
 it("lê e escreve peso com vírgula", () => {
@@ -10,10 +12,33 @@ it("lê e escreve peso com vírgula", () => {
   for (const ruim of ["0", "-1", "dois", "1e3", "1,"]) expect(lerPeso(ruim)).toHaveProperty("erro");
 });
 
+it("aceita até o que o motor aceita", () => {
+  const aceita = (n: number) => esquemaEntrada.shape.materias.element.safeParse({ id: "a", nome: "A", questoes: n, peso: n, nivel: null, topicos: [] }).success;
+  expect([aceita(MAXIMO), aceita(MAXIMO + 1)]).toEqual([true, false]);
+  expect(lerPeso(String(MAXIMO))).toEqual({ peso: MAXIMO });
+  expect(lerPeso(String(MAXIMO + 1))).toHaveProperty("erro");
+  expect(Object.keys(lerMateria({ nome: "A", questoes: "1001", peso: "1001" }).erros ?? {})).toEqual(["questoes", "peso"]);
+});
+
+describe("assuntos, um por linha", () => {
+  const antigos = [{ id: "1", nome: "Crase" }, { id: "2", nome: "Regencia" }, { id: "3", nome: "Pontuação" }];
+  const ids = (texto: string) => {
+    let n = 0;
+    return lerAssuntos(texto, antigos, () => `novo${++n}`).map((a) => a.id);
+  };
+  it("mudar a ordem, tirar ou juntar outro não troca o id dos que ficaram", () => {
+    expect(ids("Pontuação\n\n Crase \nRegencia")).toEqual(["3", "1", "2"]);
+    expect(ids("Crase\nPontuação")).toEqual(["1", "3"]);
+    expect(ids("Crase\nVerbos\nRegencia\nPontuação")).toEqual(["1", "novo1", "2", "3"]);
+  });
+  it("corrigir o nome mantém o id", () => expect(ids("Crase\nRegência\nPontuação")).toEqual(["1", "2", "3"]));
+  it("linha repetida ganha id próprio", () => expect(ids("Crase\nCrase\nRegencia\nPontuação")).toEqual(["1", "novo1", "2", "3"]));
+});
+
 describe("formulário da matéria", () => {
-  const campos = { nome: " Crase ", questoes: "", peso: "", assuntos: "a\n\n b " };
+  const campos = { nome: " Crase ", questoes: "", peso: "" };
   it("em branco vira não informado, e a falta de peso fica respondida", () => {
-    expect(lerMateria(campos)).toEqual({ valor: { nome: "Crase", questoes: null, peso: null, pesoDispensado: true, assuntos: ["a", "b"] } });
+    expect(lerMateria(campos)).toEqual({ valor: { nome: "Crase", questoes: null, peso: null, pesoDispensado: true } });
   });
   it("aponta cada campo errado", () => {
     expect(Object.keys(lerMateria({ ...campos, nome: "", questoes: "1,5", peso: "x" }).erros ?? {})).toEqual(["nome", "questoes", "peso"]);

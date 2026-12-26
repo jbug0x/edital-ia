@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { esquemaEntrada } from "@edital/cronograma";
+
 import { dataInteira, diaEMes, diasEntre, lerData, porExtenso, quandoEstudou, somarDias, tempo, tempoCurto } from "./tempo";
 
 const HOJE = "2027-01-12";
@@ -46,5 +48,17 @@ describe("data da prova digitada", () => {
   it("exige data depois de hoje", () => {
     expect(ler("12", "1", "2027")).toHaveProperty("erro", "A prova precisa ser depois de hoje.");
     expect(ler("13", "1", "2027")).toEqual({ data: "2027-01-13" });
+  });
+  it("vai só até onde o motor aceita", () => {
+    const aceita = (data: string) =>
+      esquemaEntrada.safeParse({
+        hoje: HOJE, prova: { data, estimativa: false }, progresso: [], minutosPorDia: { dom: 0, seg: 0, ter: 0, qua: 0, qui: 0, sex: 0, sab: 0 },
+        materias: [{ id: "a", nome: "A", questoes: null, peso: null, nivel: null, topicos: [] }],
+      }).success;
+    const ultima = somarDias(HOJE, 1_830);
+    expect([aceita(ultima), aceita(somarDias(ultima, 1))]).toEqual([true, false]);
+    expect(ultima).toBe("2032-01-16");
+    expect(ler("16", "1", "2032")).toEqual({ data: ultima });
+    expect(ler("17", "1", "2032")).toHaveProperty("erro", "A prova precisa ser nos próximos 5 anos.");
   });
 });

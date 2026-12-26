@@ -28,6 +28,8 @@ const config: NextConfig = {
   turbopack: { root: raizDoMonorepo },
   transpilePackages: ["@edital/config", "@edital/banco"],
   poweredByHeader: false,
+  // No desenvolvimento, o botão do Next cobre a navegação de baixo no celular. Os erros continuam aparecendo.
+  devIndicators: false,
   // Sem estes dois, o `next dev` cria um AGENTS.md dentro do app.
   agentRules: false,
   experimental: { agentUpgrade: false },

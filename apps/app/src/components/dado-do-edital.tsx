@@ -1,0 +1,98 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+
+import { Campo, lerCampo } from "@/components/campo";
+import { PaginaDoEdital } from "@/components/pagina-do-edital";
+import { Seta } from "@/components/sinais";
+import { Button } from "@/components/ui/button";
+import type { MateriaConferida, PaginaCitada } from "@/dados/tipos";
+import { escreverNumero, lerMateria, type ErrosDaMateria } from "@/lib/conferencia";
+
+export const dizerPeso = (peso: number | null) => (peso === null ? "peso não informado" : `peso ${escreverNumero(peso)}`);
+export const dizerQuestoes = (questoes: number | null) => (questoes === null ? "questões não informadas" : `${questoes} questões`);
+export const dizerAssuntos = (n: number) => `${n} ${n === 1 ? "assunto" : "assuntos"}`;
+
+function resumo(m: MateriaConferida) {
+  const dados = m.questoes === null && m.peso === null ? dizerAssuntos(m.assuntos.length) : `${dizerQuestoes(m.questoes)}, ${dizerPeso(m.peso)}`;
+  return { lida: dados, corrigida: `${dados}. Corrigido por você`, incluida: `${dados}. Incluída por você` }[m.situacao];
+}
+
+type Props = {
+  /** `null`: matéria nova, ainda em branco. */
+  materia: MateriaConferida | null;
+  id: string;
+  pagina: PaginaCitada | null;
+  aberta: boolean;
+  aoAbrir: () => void;
+  aoSalvar: (dados: Pick<MateriaConferida, "nome" | "questoes" | "peso" | "pesoDispensado" | "assuntos">) => void;
+  aoTirar: () => void;
+};
+
+/** Uma matéria lida do edital. Abre com a página de origem e os campos já preenchidos. */
+export function DadoDoEdital({ materia, id, pagina, aberta, aoAbrir, aoSalvar, aoTirar }: Props) {
+  return (
+    <li>
+      <button type="button" id={`abrir-${id}`} className="dado-botao" aria-expanded={aberta} onClick={aoAbrir}>
+        <span>
+          <strong>{materia?.nome ?? "Nova matéria"}</strong>
+          <br />
+          <span className="suave pequeno">{materia ? resumo(materia) : "Preencha os dados"}</span>
+        </span>
+        <Seta />
+      </button>
+      {aberta && (
+        <div className="dado-corpo">
+          {pagina ? <PaginaDoEdital pagina={pagina} /> : <p>Matéria incluída por você. Ela não tem página de origem.</p>}
+          <Formulario materia={materia} aoSalvar={aoSalvar} aoTirar={aoTirar} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+function Formulario({ materia, aoSalvar, aoTirar }: Pick<Props, "materia" | "aoSalvar" | "aoTirar">) {
+  const [erros, setErros] = useState<ErrosDaMateria>({});
+  const assuntos = materia?.assuntos ?? [];
+
+  function enviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    const f = evento.currentTarget;
+    const campo = (nome: string) => lerCampo(f, nome);
+    const lida = lerMateria({ nome: campo("nome"), questoes: campo("questoes"), peso: campo("peso"), assuntos: campo("assuntos") });
+    if (lida.erros) {
+      setErros(lida.erros);
+      const primeiro = (["nome", "questoes", "peso"] as const).find((c) => lida.erros[c]);
+      f.querySelector<HTMLInputElement>(`#${primeiro}`)?.focus();
+      return;
+    }
+    aoSalvar(lida.valor);
+  }
+
+  return (
+    <form onSubmit={enviar} noValidate className="pilha">
+      <Campo id="nome" rotulo="Matéria" defaultValue={materia?.nome} erro={erros.nome} />
+      <div className="campos-lado">
+        <Campo id="questoes" rotulo="Questões" curto inputMode="numeric" defaultValue={escreverNumero(materia?.questoes ?? null)} erro={erros.questoes} />
+        <Campo id="peso" rotulo="Peso" curto inputMode="decimal" defaultValue={escreverNumero(materia?.peso ?? null)} erro={erros.peso} />
+      </div>
+      <p className="pequeno suave">Se o edital não disser, deixe em branco.</p>
+      <details>
+        <summary>
+          <span>{materia?.paginaDosAssuntos ? `${dizerAssuntos(assuntos.length)} na página ${materia.paginaDosAssuntos}` : "Assuntos"}</span>
+          <Seta />
+        </summary>
+        <div className="campo">
+          <label htmlFor="assuntos">Assuntos, um por linha</label>
+          <textarea id="assuntos" name="assuntos" rows={assuntos.length + 1} defaultValue={assuntos.join("\n")} />
+        </div>
+      </details>
+      <div className="acoes">
+        <Button type="submit">Salvar</Button>
+        <button type="button" className="texto-acao" onClick={aoTirar}>
+          {materia ? "Tirar esta matéria" : "Não adicionar"}
+        </button>
+      </div>
+    </form>
+  );
+}

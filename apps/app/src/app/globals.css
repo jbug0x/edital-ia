@@ -1,46 +1,157 @@
 @import "tailwindcss";
+@import "../estilos/componentes.css";
 
-/*
- * Verde de lousa, usado só no nome, nos botões e no foco. O resto é neutro, para cansar menos à noite:
- * no escuro, o fundo não é preto puro nem o texto é branco puro.
- */
+/* Paleta Caneta azul (D28). Uso e contraste medido em docs/design.md. O tema segue o aparelho. */
 :root {
   color-scheme: light dark;
 
-  --background: oklch(0.98 0.004 165);
-  --foreground: oklch(0.25 0.015 165);
-  --primary: oklch(0.42 0.075 165);
-  --primary-foreground: oklch(0.98 0.004 165);
-  --ring: oklch(0.42 0.075 165);
-  --radius: 0.5rem;
+  --background: oklch(0.985 0.004 265);
+  --foreground: oklch(0.25 0.04 265);
+  --card: oklch(0.995 0.002 265);
+  --muted: oklch(0.95 0.008 265);
+  --muted-foreground: oklch(0.46 0.03 265);
+  --accent: oklch(0.955 0.024 58);
+  --border: oklch(0.89 0.012 265);
+  --input: oklch(0.57 0.03 265);
+  --primary: oklch(0.44 0.19 264);
+  --primary-foreground: oklch(0.985 0.006 250);
+  --ring: oklch(0.25 0.04 265);
+  --tinta: oklch(0.6 0.155 45);
+  --tinta-suave: oklch(0.89 0.065 58);
+  --tinta-texto: oklch(0.46 0.12 42);
+  --marca: oklch(0.9 0.13 98);
+  --marca-foreground: oklch(0.25 0.03 90);
+  --aviso: oklch(0.95 0.055 95);
+  --aviso-foreground: oklch(0.38 0.07 80);
+  --destructive: oklch(0.48 0.17 25);
+  --card-foreground: var(--foreground);
+  --accent-foreground: var(--foreground);
+  /* Imagem de documento: claro nos dois temas. */
+  --papel: oklch(0.975 0.003 90);
+  --papel-texto: oklch(0.3 0.01 90);
+  --papel-linha: oklch(0.7 0.01 90);
+  --papel-marca: oklch(0.9 0.13 98);
+
+  --radius: 0.75rem;
+  --texto-p: 0.9375rem;
+  --texto-m: 1.0625rem;
+  --texto-g: 1.375rem;
+  --titulo: 1.75rem;
+  --saida: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: oklch(0.21 0.012 165);
-    --foreground: oklch(0.89 0.01 165);
-    --primary: oklch(0.8 0.08 165);
-    --primary-foreground: oklch(0.21 0.012 165);
-    --ring: oklch(0.8 0.08 165);
+    --background: oklch(0.2 0.018 265);
+    --foreground: oklch(0.94 0.008 265);
+    --card: oklch(0.235 0.02 265);
+    --muted: oklch(0.27 0.02 265);
+    --muted-foreground: oklch(0.77 0.02 265);
+    --accent: oklch(0.265 0.022 50);
+    --border: oklch(0.36 0.02 265);
+    --input: oklch(0.64 0.03 265);
+    --primary: oklch(0.78 0.11 255);
+    --primary-foreground: oklch(0.19 0.04 262);
+    --ring: oklch(0.94 0.008 265);
+    --tinta: oklch(0.7 0.13 50);
+    --tinta-suave: oklch(0.42 0.075 48);
+    --tinta-texto: oklch(0.82 0.085 55);
+    --marca: oklch(0.44 0.08 95);
+    --marca-foreground: oklch(0.97 0.02 100);
+    --aviso: oklch(0.3 0.04 90);
+    --aviso-foreground: oklch(0.89 0.08 92);
+    --destructive: oklch(0.8 0.1 22);
+  }
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --titulo: 2.25rem;
   }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-border: var(--border);
+  --color-input: var(--input);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-ring: var(--ring);
+  --color-tinta: var(--tinta);
+  --color-tinta-suave: var(--tinta-suave);
+  --color-tinta-texto: var(--tinta-texto);
+  --color-marca: var(--marca);
+  --color-marca-foreground: var(--marca-foreground);
+  --color-aviso: var(--aviso);
+  --color-aviso-foreground: var(--aviso-foreground);
+  --color-destructive: var(--destructive);
+  --color-card-foreground: var(--card-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-papel: var(--papel);
+  --color-papel-texto: var(--papel-texto);
+  --font-sans: var(--fonte-gabarito), ui-sans-serif, system-ui, sans-serif;
   --radius-md: var(--radius);
 }
 
 @layer base {
-  body {
-    @apply bg-background text-foreground;
+  html {
+    scroll-padding: 1rem 0 6rem;
   }
-
+  body {
+    min-height: 100dvh;
+    background: var(--background);
+    color: var(--foreground);
+    font: 400 var(--texto-m) / 1.5 var(--font-sans);
+    overflow-wrap: break-word;
+  }
+  h1,
+  h2,
+  h3 {
+    line-height: 1.15;
+    text-wrap: balance;
+    letter-spacing: -0.012em;
+  }
+  h1 {
+    font-size: var(--titulo);
+    font-weight: 800;
+  }
+  h2 {
+    font-size: var(--texto-g);
+    font-weight: 700;
+  }
+  h3 {
+    font-size: 1.5rem;
+    font-weight: 800;
+  }
+  p {
+    text-wrap: pretty;
+    max-width: 65ch;
+  }
+  strong {
+    font-weight: 650;
+  }
+  a {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  button {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
   :focus-visible {
-    @apply outline-2 outline-offset-4 outline-ring;
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  /* Recebem o foco só pelo código, para o leitor de tela anunciar onde a pessoa está. */
+  :is(h1, h2, h3, main, div)[tabindex="-1"]:focus {
+    outline: none;
   }
 }
 
@@ -48,9 +159,8 @@
   *,
   ::before,
   ::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    animation: none !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }

@@ -2,16 +2,29 @@ import type { Metadata } from "next";
 
 import { NOME_DO_APP } from "@edital/config";
 
-const DESCRICAO =
-  "Transforma o PDF do edital do seu concurso em um plano de estudo até o dia da prova.";
+import { Tela } from "@/components/tela";
+import { Titulo } from "@/components/titulo";
+import { exemploLigado } from "@/dados/modo-exemplo";
+
+const DESCRICAO = "Transforma o PDF do edital do seu concurso em um plano de estudo até o dia da prova.";
 
 export const metadata: Metadata = { description: DESCRICAO };
 
-export default function Inicio() {
+export default async function Inicio() {
+  // A condição do build vem primeiro para o exemplo, que é fictício, ficar fora do pacote de produção.
+  if (process.env.NODE_ENV === "development" && exemploLigado()) {
+    const { InicioCompleto } = await import("@/telas/inicio");
+    return <InicioCompleto />;
+  }
   return (
-    <>
-      <h1 className="text-4xl font-bold tracking-tight text-primary sm:text-5xl">{NOME_DO_APP}</h1>
-      <p className="mt-5 text-xl leading-relaxed text-pretty">{DESCRICAO}</p>
-    </>
+    <Tela larga>
+      <section className="abre">
+        <div className="abre-texto">
+          <Titulo>{NOME_DO_APP}</Titulo>
+          <p className="lead">{DESCRICAO}</p>
+          <p className="suave">O site ainda está em construção. Por enquanto, não dá para enviar um edital.</p>
+        </div>
+      </section>
+    </Tela>
   );
 }

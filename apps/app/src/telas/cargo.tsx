@@ -1,0 +1,126 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+
+import { FalhaAoSalvar } from "@/components/aviso";
+import { Campo, lerCampo } from "@/components/campo";
+import { ComDados } from "@/components/com-dados";
+import { Tela } from "@/components/tela";
+import { Titulo } from "@/components/titulo";
+import { Button } from "@/components/ui/button";
+import type { Dados } from "@/dados/tipos";
+import { anunciar } from "@/lib/anunciar";
+import { useFoco, useSalvar } from "@/lib/ganchos";
+
+const PASSO = { numero: 1, nome: "cargo" } as const;
+const TITULO = "Para qual cargo você vai estudar?";
+const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+export const TelaCargo = () => <ComDados titulo={TITULO}>{(dados) => <Cargo dados={dados} />}</ComDados>;
+
+function Cargo({ dados }: { dados: Dados }) {
+  const { edital, respostas, responder } = dados;
+  const router = useRouter();
+  const focar = useFoco();
+  const { falhou, salvar } = useSalvar();
+  const [busca, setBusca] = useState("");
+  const [erro, setErro] = useState<string>();
+  const [foraDaLista, setForaDaLista] = useState(false);
+
+  const combina = (nome: string) => semAcento(nome).includes(semAcento(busca.trim()));
+  const achados = edital.cargos.filter((c) => combina(c.nome)).length;
+
+  function buscar(texto: string) {
+    setBusca(texto);
+    const n = edital.cargos.filter((c) => semAcento(c.nome).includes(semAcento(texto.trim()))).length;
+    anunciar(`${n} ${n === 1 ? "cargo" : "cargos"}`);
+  }
+  function trocarModo(fora: boolean) {
+    setForaDaLista(fora);
+    setErro(undefined);
+    focar("titulo");
+  }
+  async function usar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    const cargo = lerCampo(evento.currentTarget, "cargo").trim();
+    if (!cargo) {
+      setErro(foraDaLista ? "Escreva o nome do cargo." : "Escolha um cargo para continuar.");
+      focar(foraDaLista ? "cargo" : "busca");
+      return;
+    }
+    if (await salvar(responder({ cargo }))) router.push("/lendo");
+  }
+
+  if (foraDaLista) {
+    return (
+      <Tela passo={PASSO}>
+        <Titulo>Seu cargo não está na lista?</Titulo>
+        <p>Escreva o nome como está no edital, e procuramos de novo.</p>
+        {falhou && <FalhaAoSalvar />}
+        <form onSubmit={usar} noValidate className="pilha">
+          <Campo id="cargo" rotulo="Nome do cargo" erro={erro} />
+          <Button type="submit">Procurar</Button>
+        </form>
+        <p>
+          <button type="button" className="texto-acao" onClick={() => trocarModo(false)}>
+            Voltar à lista
+          </button>
+        </p>
+      </Tela>
+    );
+  }
+  return (
+    <Tela passo={PASSO}>
+      <div className="junto">
+        <Titulo>{TITULO}</Titulo>
+        <p>
+          {edital.orgao}. Achamos {edital.cargos.length} cargos.
+        </p>
+      </div>
+      <form onSubmit={usar} noValidate className="pilha">
+        <div className="campo">
+          <label htmlFor="busca">Buscar cargo</label>
+          <input id="busca" type="search" autoComplete="off" value={busca} onChange={(e) => buscar(e.target.value)} aria-describedby={erro ? "cargo-erro" : undefined} />
+        </div>
+        {erro && (
+          <p className="erro-campo" id="cargo-erro" role="alert">
+            {erro}
+          </p>
+        )}
+        <fieldset>
+          <legend className="sr-only">Cargos</legend>
+          <div className="escolhas">
+            {edital.cargos.map((c) => (
+              // Escondido, e não removido, para a escolha não se perder ao buscar.
+              <div key={c.nome} hidden={!combina(c.nome)}>
+                <label className="escolha">
+                  <input type="radio" className="bolha-campo" name="cargo" value={c.nome} defaultChecked={respostas.cargo === c.nome} />
+                  <span>
+                    <strong>{c.nome}</strong>
+                    <br />
+                    <span className="suave pequeno">
+                      {c.escolaridade}, {c.vagas} vagas
+                    </span>
+                  </span>
+                </label>
+              </div>
+            ))}
+          </div>
+          {achados === 0 && <p>Nenhum cargo com esse nome.</p>}
+        </fieldset>
+        <p>
+          <button type="button" className="texto-acao" onClick={() => trocarModo(true)}>
+            Não achei meu cargo
+          </button>
+        </p>
+        {falhou && <FalhaAoSalvar />}
+        <div className="fixo">
+          <Button type="submit" largo>
+            Usar este cargo
+          </Button>
+        </div>
+      </form>
+    </Tela>
+  );
+}

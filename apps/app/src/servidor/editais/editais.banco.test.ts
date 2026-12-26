@@ -70,6 +70,7 @@ let bia: Pessoa;
 beforeAll(async () => {
   vi.stubEnv("URL_DO_SITE", SITE);
   vi.stubEnv("CONFIAR_CF_CONNECTING_IP", "1");
+  vi.stubEnv("ENVIO_DE_EMAIL", "");
   // Só o relógio do servidor é trocado. O do banco, que vale para a sessão, continua certo.
   vi.useFakeTimers({ toFake: ["Date"] });
   for (const nivel of ["log", "info", "warn", "error"] as const) vi.spyOn(console, nivel).mockImplementation((...a) => void log.push(a));

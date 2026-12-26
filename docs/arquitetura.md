@@ -1,6 +1,6 @@
 # Arquitetura
 
-Este documento descreve o destino. Hoje existe a base (etapa 1): containers, redes, banco com RLS, fila e verificação de saúde. O caminho de um edital, a IA e o motor ainda não existem.
+Este documento descreve o destino. Hoje existe a base (etapa 1): containers, redes, banco com RLS, fila e verificação de saúde. O leitor já extrai texto e imagens de PDF, mas ainda não está ligado à fila. A IA e o motor ainda não existem.
 
 ## Stack
 TypeScript estrito, Next.js, Tailwind, shadcn/ui, PostgreSQL com migrations e Docker Compose. As versões estão em `decisoes.md`. A biblioteca de login será escolhida na etapa 4.
@@ -57,8 +57,11 @@ Módulo puro: recebe edital, disponibilidade, domínio, progresso e a data de ho
 | `apps/worker` | Consumidor da fila |
 | `apps/leitor` | Leitor de PDF, sem código do banco |
 | `packages/banco` | Tabelas, migrations, papéis e `comUsuario`, o único caminho para dados de usuário |
+| `packages/extracao` | Schema da extração, divisão em blocos e conferência de trechos |
 | `packages/config` | Nome do app |
 | `infra` | Dockerfile, scripts e testes da configuração |
+| `avaliacao` | Editais reais e respostas para medir a IA |
+| `prototipo` | Desenho navegável das telas, com dados fictícios |
 | `e2e` | Testes no navegador |
 
 ## Desenvolvimento

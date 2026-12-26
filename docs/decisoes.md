@@ -55,12 +55,41 @@ Pedido do dono. Nada é publicado, e o produto da primeira versão não muda.
 **D17. Desenho do fluxo antes das telas.**
 O protótipo navegável é aprovado antes de virar código na etapa 4. Assim, mudar de ideia custa pouco.
 
+**D18. Limites do leitor: 50 MB, 300 páginas e 40 páginas de OCR.**
+Com editais reais e 1 CPU, o OCR levou de 7 a 10 s por página, e uma página digital leva centésimos. O limite de OCR recusa o arquivo logo, em vez de fazer a pessoa esperar 10 minutos e falhar. Medir de novo na VPS antes de aumentar.
+
+**D19. O leitor usa `pdftotext -layout`.**
+No modo normal, o número de questões e o peso se separam da disciplina nas tabelas. Conferido com 5 editais reais.
+
+**D20. A IA cita linhas, e o código copia o trecho.**
+O texto vai para a IA com linhas numeradas. Ela devolve valor, página e linhas, e o código confere se o valor está nelas. Na primeira versão, a IA copiaria o trecho, e o QA mostrou que comparar texto solto aceitava dado falso. O resultado tem três estados: confirmado, conferir e recusado. Nenhum deles dispensa a conferência da pessoa.
+
+**D21. Data da prova e vagas nunca são confirmadas pelo código.**
+O QA mostrou, em editais reais, que uma data de inscrição ou de gabarito passava como data da prova, e que uma cota passava como total de vagas. Reconhecer o rótulo certo em cada banca exigiria regras sem fim. A pessoa sempre confirma a data, porque o plano inteiro depende dela. As vagas são só informação e não entram no plano.
+
+**Limites conhecidos da conferência (D20 e D21).** Se a IA citar a tabela de outro cargo, em outra página, o número sai confirmado. Um pedaço do nome do órgão, da banca ou de um tópico também pode sair confirmado. A linha "Total" da tabela pode passar como disciplina, e isso precisa ser barrado ao ligar a IA. A tela Conferir mostra a página de origem para a pessoa perceber.
+
+**D22. `comUsuario` recusa uso fora de hora.**
+Consulta sem `await`, `tx` guardado, cursor e chamada aninhada falham com erro claro, e a conexão volta limpa ao pool. Antes, só um comentário pedia cuidado. O lint também acusa promessa esquecida. Com isso, ele passou a usar cerca de 1,3 GB de memória.
+
+**D23. Limites por papel no banco.**
+Site: 40 conexões e 15 s por consulta. Worker: 40 e 60 s. Dono: 11 conexões. `banco:preparar` reaplica tudo a cada execução.
+
+**D24. Nada passa de um PDF para o seguinte.**
+Entre dois PDFs, o leitor encerra os outros processos do container e esvazia a pasta temporária. Se não conseguir, ele sai e o Docker sobe outro. O Node e o tini ficam com a memória fechada a outros processos. Sem essas barreiras, o leitor da imagem não sobe.
+
 ## Em aberto
 | Questão | Resolver até |
 |---|---|
-| Limites de tamanho e páginas do PDF e tetos de gasto com IA | Etapa 2 |
+| Tetos de gasto com IA | Etapa 2 |
+| Aprovação do protótipo e das telas Hoje e Conferir | Etapa 4 |
+| Edital sem peso: contar como 1, com aviso? Sugestão: sim | Etapa 3 |
+| Envio que falha gasta o edital grátis? Sugestão: não, com limite de tentativas | Etapa 4 |
+| E-mail quando a leitura terminar e antes de o Pix vencer | Etapa 4 |
+| Concorrentes já refazem o plano no atraso: rever a promessa principal | Etapa 4 |
+| Pagamento único até a prova | Etapa 5 |
+| Destacar o trecho na imagem da página | Etapa 4 |
 | Retificação conta no limite de editais? Sugestão: não conta, com limite próprio | Etapa 2 |
-| Prazo máximo das operações no banco (hoje só a verificação de saúde tem, 3 s) | Etapa 4 |
 | Usar o Dependabot, aceitando outro autor nos commits dele? | Etapa 6 |
 | Dias de tolerância para Pix atrasado | Etapa 5 |
 | Taxas e limites da conta Asaas em CPF | Etapa 5 |

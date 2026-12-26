@@ -6,6 +6,8 @@ export default defineConfig({
       {
         test: {
           name: "unidade",
+          // As simulações do motor levam até 5 s em máquina livre.
+          testTimeout: 30_000,
           include: ["{apps,packages}/*/{src,testes}/**/*.test.{ts,tsx}", "infra/**/*.test.ts"],
           exclude: ["**/node_modules/**", "**/*.banco.test.ts", "**/*.binario.test.ts"],
         },

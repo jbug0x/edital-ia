@@ -1,16 +1,20 @@
-import { sql } from "drizzle-orm";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { NodePgSession, NodePgTransaction } from "drizzle-orm/node-postgres/session";
+import { PgDialect } from "drizzle-orm/pg-core";
 import pg from "pg";
 import { z } from "zod";
 import { resumirErro } from "./erros.ts";
+import { Guarda } from "./guarda.ts";
+import { CONEXOES_POR_POOL } from "./limites.ts";
 
 /** Exige o pool: assim uma transação aberta não pode ser passada a comUsuario. */
 export type Banco = NodePgDatabase & { $client: pg.Pool };
 export type Transacao = Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0];
 
 export function criarBanco(url: string): { db: Banco; encerrar(): Promise<void> } {
-  // Limita só a espera por uma conexão. Consulta em andamento não tem limite aqui.
-  const pool = new pg.Pool({ connectionString: url, connectionTimeoutMillis: 3_000 });
+  // Limita só a espera por uma conexão. O prazo das consultas vem do papel (ver preparar.ts).
+  const pool = new pg.Pool({ connectionString: url, connectionTimeoutMillis: 3_000, max: CONEXOES_POR_POOL });
   // Sem ouvinte, a queda de uma conexão derruba o processo: no cliente, quando está em uso;
   // no pool, quando está ociosa.
   pool.on("connect", (cliente) => {
@@ -31,9 +35,19 @@ export function validarUsuarioId(usuarioId: string): string {
 }
 
 /**
- * Único caminho para dados de usuário. O contexto vale só para esta transação:
- * o Postgres o descarta no COMMIT ou ROLLBACK, antes de a conexão voltar ao pool.
- * Não guarde `tx` para usar depois que `fn` terminar.
+ * Tira da conexão tudo que vale além da transação: contexto gravado na sessão, cursor WITH HOLD e
+ * trava. Não usa DISCARD ALL, que apagaria as consultas preparadas que o `pg` pensa ainda existir.
+ */
+const LIMPEZA = "CLOSE ALL; RESET ALL; SELECT pg_advisory_unlock_all()";
+
+/** Marca quem está dentro de comUsuario, inclusive depois de vários await. */
+const emAndamento = new AsyncLocalStorage<{ aberto: boolean }>();
+
+/**
+ * Único caminho para dados de usuário. O contexto vale só para esta transação, e a conexão volta
+ * limpa ao pool. Quando `fn` termina, `tx` deixa de funcionar. Se sobrar consulta sem `await`,
+ * tudo é desfeito e a chamada falha. Não pode ser chamada dentro de outra: as duas disputariam
+ * o mesmo pool. Passe `tx` adiante.
  */
 export async function comUsuario<T>(
   db: Banco,
@@ -41,10 +55,51 @@ export async function comUsuario<T>(
   fn: (tx: Transacao) => Promise<T>,
 ): Promise<T> {
   const id = validarUsuarioId(usuarioId);
-  return db.transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.usuario_id', ${id}, true)`);
-    return fn(tx);
-  });
+  if (emAndamento.getStore()?.aberto) throw new Error("comUsuario dentro de comUsuario: use o tx que já está aberto");
+
+  const conexao = await db.$client.connect();
+  const guarda = new Guarda(conexao);
+  const marca = { aberto: true };
+  // Sem db.transaction, porque o COMMIT precisa vir depois de a guarda fechar.
+  const dialeto = new PgDialect();
+  const sessao = new NodePgSession<Record<string, never>, Record<string, never>>(
+    guarda as unknown as pg.PoolClient,
+    dialeto,
+    undefined,
+  );
+  const tx: Transacao = new NodePgTransaction(dialeto, sessao, undefined);
+
+  /** Fecha a guarda, encerra a transação e limpa a conexão. Devolve o que o Postgres fez de fato. */
+  const encerrar = async (comando: "COMMIT" | "ROLLBACK") => {
+    guarda.fechar();
+    marca.aberto = false;
+    // O `pg` atende em fila: consulta que sobrou acaba antes, ainda nesta transação.
+    const resultados = (await conexao.query(`${comando}; ${LIMPEZA}`)) as unknown as pg.QueryResult[];
+    return resultados[0]?.command;
+  };
+
+  let limpa = false;
+  try {
+    await conexao.query("BEGIN");
+    await conexao.query("select set_config('app.usuario_id', $1, true)", [id]);
+    let resultado: T;
+    try {
+      resultado = await emAndamento.run(marca, () => fn(tx));
+      if (guarda.fechar() > 0) throw new Error("comUsuario terminou com consulta em andamento: falta await");
+    } catch (erro) {
+      // O erro que interessa é o de `fn`, mesmo se o ROLLBACK também falhar.
+      limpa = await encerrar("ROLLBACK").then(() => true, () => false);
+      throw erro;
+    }
+    const feito = await encerrar("COMMIT");
+    limpa = true;
+    // Depois de uma consulta com erro, o Postgres troca o COMMIT por ROLLBACK e não avisa.
+    if (feito !== "COMMIT") throw new Error("Nada foi gravado: uma consulta de comUsuario falhou e o erro foi ignorado");
+    return resultado;
+  } finally {
+    // Sem certeza de que está limpa, a conexão é destruída em vez de voltar ao pool.
+    conexao.release(!limpa);
+  }
 }
 
 /**

@@ -18,9 +18,9 @@ test.each(["", "123", "0b159e18-d8d3-48e5-b88b-8d97df5e771d'; --", "0b159e18d8d3
 );
 
 test("comUsuario não abre transação com id inválido", async () => {
-  const transaction = vi.fn();
-  await expect(comUsuario({ transaction } as unknown as Banco, "123", async () => 1)).rejects.toThrow("UUID");
-  expect(transaction).not.toHaveBeenCalled();
+  const connect = vi.fn();
+  await expect(comUsuario({ $client: { connect } } as unknown as Banco, "123", async () => 1)).rejects.toThrow("UUID");
+  expect(connect).not.toHaveBeenCalled();
 });
 
 test("o resumo do erro não traz consulta nem parâmetros", () => {

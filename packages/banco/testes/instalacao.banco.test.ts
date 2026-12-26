@@ -48,6 +48,22 @@ describe("preparar e migrar", () => {
     }
   }, 120_000);
 
+  it("desfaz o que um papel gravou para si mesmo", async () => {
+    const app = abrirPool("URL_BANCO_APP", 1);
+    const gravados = async () => (await admin.query("select setdatabase, setconfig from pg_db_role_setting order by setrole, setdatabase")).rows;
+    const antes = await gravados();
+    try {
+      await app.query("alter role edital_app set statement_timeout = 0");
+      await app.query(`alter role edital_app in database ${pg.escapeIdentifier(new URL(url("URL_BANCO_APP")).pathname.slice(1))} set work_mem = '1GB'`);
+      expect(await gravados()).not.toEqual(antes);
+    } finally {
+      await app.end();
+      const saida = await rodarScript("banco:preparar");
+      expect(saida.codigo, saida.texto).toBe(0);
+    }
+    expect(await gravados()).toEqual(antes);
+  }, 60_000);
+
   it("instala do zero em um banco vazio", async () => {
     const nome = `edital_teste_${randomBytes(4).toString("hex")}`;
     const trocar = (original: string) => {

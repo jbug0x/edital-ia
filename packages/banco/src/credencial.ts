@@ -1,7 +1,10 @@
-export type Credencial = { variavel: string; usuario: string; senha: string; banco: string };
+import type { LIMITES } from "./limites.ts";
+
+export type Papel = keyof typeof LIMITES;
+export type Credencial = { variavel: string; usuario: Papel; senha: string; banco: string };
 
 /** Separa a URL já validada. Os erros citam só o nome da variável. */
-export function lerCredencial(variavel: string, url: string, usuarioEsperado: string): Credencial {
+export function lerCredencial(variavel: string, url: string, usuarioEsperado: Papel): Credencial {
   const partes = new URL(url);
   let usuario: string, senha: string, banco: string;
   try {
@@ -13,5 +16,5 @@ export function lerCredencial(variavel: string, url: string, usuarioEsperado: st
   }
   if (usuario !== usuarioEsperado) throw new Error(`${variavel} deve usar o papel ${usuarioEsperado}`);
   if (!senha) throw new Error(`${variavel} está sem senha`);
-  return { variavel, usuario, senha, banco };
+  return { variavel, usuario: usuarioEsperado, senha, banco };
 }

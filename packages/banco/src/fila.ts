@@ -1,4 +1,5 @@
 import { PgBoss } from "pg-boss";
+import { CONEXOES_POR_POOL } from "./limites.ts";
 
 export const SCHEMA_FILA = "fila";
 export const FILA_VERIFICACAO = "sistema.verificacao";
@@ -13,6 +14,7 @@ export const FILAS = [FILA_VERIFICACAO];
 export function criarFila(url: string, papel: "publica" | "consome"): PgBoss {
   return new PgBoss({
     connectionString: url,
+    max: CONEXOES_POR_POOL,
     schema: SCHEMA_FILA,
     migrate: false,
     createSchema: false,

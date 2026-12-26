@@ -8,5 +8,15 @@ export default defineConfig(
   { ignores: ["**/node_modules/**", "**/.next/**", "**/dist/**", "**/next-env.d.ts", "**/playwright-report/**", "**/test-results/**"] },
   ...doNext,
   ...tseslint.configs.strict,
+  {
+    // Consulta sem await escapa da transação do usuário. Só estas regras usam os tipos, para o lint seguir leve.
+    files: ["{apps,packages}/**/*.{ts,tsx}"],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    rules: {
+      // checkThenables: a consulta do Drizzle imita uma Promise, mas não é uma.
+      "@typescript-eslint/no-floating-promises": ["error", { checkThenables: true }],
+      "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
+    },
+  },
   { settings: { next: { rootDir: "apps/app" }, react: { version: "19.3" } } },
 );

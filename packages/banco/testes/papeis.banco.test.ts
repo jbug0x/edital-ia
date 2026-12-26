@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
+import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { abrirPool, codigoDe, PAPEIS, PAPEIS_DE_SERVICO, SEM_PERMISSAO } from "./ajudas.ts";
+import { LIMITES } from "../src/limites.ts";
+import { abrirPool, codigoDe, PAPEIS, PAPEIS_DE_SERVICO, SEM_PERMISSAO, url } from "./ajudas.ts";
 
 const admin = abrirPool("URL_BANCO_ADMIN");
 const app = abrirPool("URL_BANCO_APP");
@@ -37,6 +39,22 @@ describe.each(PAPEIS)("atributos de %s", (papel) => {
         rolcreatedb: false,
         rolcreaterole: false,
         rolreplication: false,
+      },
+    ]);
+  });
+
+  it("tem teto de conexões e prazos, e nada mais gravado", async () => {
+    const { rows } = await admin.query(
+      `select r.rolconnlimit as conexoes, s.setdatabase::int as banco, s.setconfig as ajustes
+       from pg_roles r join pg_db_role_setting s on s.setrole = r.oid where r.rolname = $1`,
+      [papel],
+    );
+    const { conexoes, consulta, transacaoParada } = LIMITES[papel];
+    expect(rows).toEqual([
+      {
+        conexoes,
+        banco: 0,
+        ajustes: [`statement_timeout=${consulta}`, `idle_in_transaction_session_timeout=${transacaoParada}`],
       },
     ]);
   });
@@ -110,6 +128,10 @@ describe.each(servicos)("na prática, o %s", (_nome, pool) => {
     ["criar política", "create policy invasora on edital.editais using (true)"],
     ["apagar tabela", "drop table edital.editais"],
     ["virar dono", "set role edital_dono"],
+    ["criar objeto grande", "select lo_create(0)"],
+    ["criar objeto grande pela função antiga", "select lo_creat(0)"],
+    ["criar objeto grande com conteúdo", "select lo_from_bytea(0, 'x')"],
+    ["mudar o próprio teto de conexões", "alter role current_user connection limit 90"],
     ["ler senhas dos papéis", "select rolpassword from pg_authid"],
   ])("não consegue %s", async (_caso, comando) => {
     expect(await codigoDe(pool.query(comando))).toBe(SEM_PERMISSAO);
@@ -118,6 +140,41 @@ describe.each(servicos)("na prática, o %s", (_nome, pool) => {
   it("não consegue ler as migrations", async () => {
     for (const tabela of tabelasDeMigration) {
       expect(await codigoDe(pool.query(`select * from ${tabela}`)), tabela).toBe(SEM_PERMISSAO);
+    }
+  });
+});
+
+describe("limites do servidor", () => {
+  it("todos os papéis no teto ainda deixam conexão livre", async () => {
+    const { rows } = await admin.query(
+      `select current_setting('max_connections')::int - current_setting('superuser_reserved_connections')::int
+         - current_setting('reserved_connections')::int as vagas`,
+    );
+    expect(Object.values(LIMITES).reduce((soma, l) => soma + l.conexoes, 0)).toBeLessThanOrEqual(rows[0].vagas);
+  });
+
+  it("o app no teto é recusado, e o worker continua entrando", async () => {
+    const lotado = abrirPool("URL_BANCO_APP", LIMITES.edital_app.conexoes + 1);
+    lotado.on("error", () => undefined);
+    try {
+      const tentativas = await Promise.allSettled(Array.from({ length: LIMITES.edital_app.conexoes + 1 }, () => lotado.connect()));
+      const abertas = tentativas.flatMap((t) => (t.status === "fulfilled" ? [t.value] : []));
+      const recusas = tentativas.flatMap((t) => (t.status === "rejected" ? [t.reason.code] : []));
+      expect((await worker.query("select 1")).rowCount).toBe(1);
+      for (const conexao of abertas) conexao.release();
+      expect(recusas.length).toBeGreaterThan(0);
+      expect(new Set(recusas)).toEqual(new Set(["53300"]));
+    } finally {
+      await lotado.end();
+    }
+  });
+
+  it.each(["postgres", "template1"])("app e worker não entram no banco %s", async (banco) => {
+    for (const nome of ["URL_BANCO_APP", "URL_BANCO_WORKER"] as const) {
+      const endereco = new URL(url(nome));
+      endereco.pathname = `/${banco}`;
+      const cliente = new pg.Client({ connectionString: endereco.toString() });
+      expect(await codigoDe(cliente.connect())).toBe(SEM_PERMISSAO);
     }
   });
 });

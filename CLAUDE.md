@@ -5,7 +5,7 @@ SaaS B2C em português do Brasil: a pessoa sobe o PDF do edital, escolhe o cargo
 Leia antes de mexer: `docs/roadmap.md` (etapa atual), `docs/decisoes.md` e o documento da área.
 
 ## Forma de trabalho
-- Uma etapa por vez. Mostre um plano curto antes, pare no fim e espere aprovação.
+- O líder toca o trabalho dentro do roteiro sem parar para aprovação (ordem do dono em 26/12/2026). Continuam com o dono: levar para a `main`, deploy, gasto, escolha visual e mudança de rota.
 - Pergunte só se a dúvida mudar produto, segurança ou custo. No resto, escolha o mais simples e registre em `docs/decisoes.md`.
 - Não diga que algo funciona sem ter testado. Mostre o que rodou e o resultado.
 - Sem deploy, contratação de serviço ou chave de produção sem ordem explícita.

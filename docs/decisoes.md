@@ -87,11 +87,14 @@ O plano avisa que o peso não foi informado. Se o edital traz peso, ele vale. De
 **D27. Design primeiro, IA por último.** *(dono)*
 A ordem passa a ser: direção visual e sistema de design, telas, testes manuais e só então a IA, porque até testá-la custa dinheiro. Até lá, as telas usam os dados das fichas de `avaliacao/`. O front-end só começa depois que o dono escolher a direção visual, feita com a skill Impeccable.
 
+**D28. Direção visual: Gabarito, com o mapa da semana da Linha.** *(dono)*
+O dia é um cartão-resposta, e terminar uma tarefa preenche a bolha. A semana usa o mapa de matérias por dia da direção Linha, no visual do Gabarito. A paleta Caneta azul e o tema que segue o aparelho são a recomendação da equipe, ainda sem confirmação do dono.
+
 ## Em aberto
 | Questão | Resolver até |
 |---|---|
 | Tetos de gasto com IA | Ao ligar a IA |
-| Direção visual, paleta e fonte | Antes do front-end |
+| Confirmar a paleta Caneta azul e o sistema de design final | Antes do front-end |
 | Envio que falha gasta o edital grátis? Sugestão: não, com limite de tentativas | Etapa 4 |
 | E-mail quando a leitura terminar e antes de o Pix vencer | Etapa 4 |
 | Concorrentes já refazem o plano no atraso: rever a promessa principal | Etapa 4 |

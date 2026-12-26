@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.18"
   },
   "workspaces": [
     "apps/*",
@@ -17,6 +17,7 @@
     "tipos": "npm run tipos --workspaces --if-present && tsc --noEmit -p infra",
     "teste": "vitest run --project unidade",
     "teste:banco": "vitest run --project banco",
+    "teste:binario": "vitest run --project binario",
     "teste:e2e": "npm run teste -w @edital/e2e",
     "banco:preparar": "npm run preparar -w @edital/banco",
     "banco:migrar": "npm run migrar -w @edital/banco"

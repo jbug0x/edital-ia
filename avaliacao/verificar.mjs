@@ -141,7 +141,7 @@ function datas(texto) {
   ];
 }
 
-// Mesmas regras de packages/extracao/src/trechos.ts, repetidas para este script não depender do projeto instalado.
+// Conferência própria, com trecho literal: as fichas são escritas por gente, não pela IA. A da IA fica em packages/extracao.
 function normalizar(texto) {
   return texto
     .normalize("NFKD")

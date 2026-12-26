@@ -16,6 +16,7 @@ COPY apps/worker/package.json apps/worker/
 COPY apps/leitor/package.json apps/leitor/
 COPY packages/banco/package.json packages/banco/
 COPY packages/config/package.json packages/config/
+COPY packages/cronograma/package.json packages/cronograma/
 COPY packages/extracao/package.json packages/extracao/
 COPY e2e/package.json e2e/
 

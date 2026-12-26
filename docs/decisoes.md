@@ -90,6 +90,15 @@ A ordem passa a ser: direção visual e sistema de design, telas, testes manuais
 **D28. Direção visual: Gabarito, com o mapa da semana da Linha.** *(dono)*
 O dia é um cartão-resposta, e terminar uma tarefa preenche a bolha. A semana usa o mapa de matérias por dia da direção Linha, no visual do Gabarito. A paleta é a Caneta azul. O tema segue o aparelho, por recomendação da equipe.
 
+**D29. Motor do plano: números iniciais, a ajustar com uso real.** *(equipe, hipótese)*
+Todos ficam em `packages/cronograma/src/parametros.ts`.
+- **Tempo por assunto:** o edital não diz. O tempo livre é dividido por questões x peso x nível (nunca estudei 1, já vi 0,6, domino 0,3) e depois por igual entre os assuntos. O mínimo por assunto é 60, 45 ou 30 min, e só ele decide se o plano cabe.
+- **Revisão geral:** 12,5% do tempo total, contando o que já foi feito. Assim ela não muda a cada dia.
+- **Quando falta tempo:** cedem, nesta ordem, os minutos acima do mínimo e as revisões de 30, 7 e 1 dia. Por último, assuntos vão para o fim, sem tirar uma matéria inteira.
+- **Dado ausente só em algumas matérias:** vale a média das outras, tanto em questões quanto em peso, com aviso.
+- **Limite conhecido:** sem questões nem peso, a matéria com mais assuntos recebe mais tempo, por causa do mínimo por assunto.
+- **Retificação:** o progresso só se mantém se o assunto conservar o mesmo id. Casar o edital novo com o antigo ainda não existe.
+
 ## Em aberto
 | Questão | Resolver até |
 |---|---|

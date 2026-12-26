@@ -1,6 +1,6 @@
 # Arquitetura
 
-Este documento descreve o destino. Hoje existe a base (etapa 1): containers, redes, banco com RLS, fila e verificação de saúde. O leitor já extrai texto e imagens de PDF, mas ainda não está ligado à fila. A IA e o motor ainda não existem.
+Este documento descreve o destino. Hoje existe a base (etapa 1): containers, redes, banco com RLS, fila e verificação de saúde. O leitor já extrai texto e imagens de PDF, mas ainda não está ligado à fila. O motor do cronograma existe em `packages/cronograma`, ainda sem ligação com o site. A IA ainda não existe.
 
 ## Stack
 TypeScript estrito, Next.js, Tailwind, shadcn/ui, PostgreSQL com migrations e Docker Compose. As versões estão em `decisoes.md`. A biblioteca de login será escolhida na etapa 4.

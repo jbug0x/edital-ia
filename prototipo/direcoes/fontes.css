@@ -1,0 +1,4 @@
+/* Fontes com licença SIL OFL 1.1. O texto de cada licença está em fontes/. */
+@font-face { font-family: Signika; src: url("fontes/signika.woff2") format("woff2"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: Gabarito; src: url("fontes/gabarito.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: Archivo; src: url("fontes/archivo.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }

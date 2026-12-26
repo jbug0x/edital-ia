@@ -1,4 +1,4 @@
-import { emPassos, type Estado, type Item } from "./estado.ts";
+import { chaveDe, emPassos, type Estado, type Item } from "./estado.ts";
 import type { Orcamento } from "./orcamento.ts";
 import { PARAMETROS, PASSO } from "./parametros.ts";
 import type { Tarefa } from "./plano.ts";
@@ -28,9 +28,9 @@ class Numerador {
 /**
  * Preenche os dias em ordem. Cada escolha depende só do que já foi feito e do que resta, nunca de como o
  * plano começou. Por isso, quem cumpre o dia recebe amanhã o mesmo plano de ontem, sem o que já fez.
- * `fixas` são as tarefas que hoje já tinha e ainda não foram feitas: entram antes de qualquer escolha.
+ * `deHoje`, quando a pessoa já fez algo hoje, é o que falta do dia, já decidido: `estado` conta essas tarefas como feitas.
  */
-export function montarDias(estado: Estado, valores: Valor[], ids: string[], livres: number[], o: Orcamento, fixas: Tarefa[] = []): Tarefa[][] {
+export function montarDias(estado: Estado, valores: Valor[], ids: string[], livres: number[], o: Orcamento, deHoje: Tarefa[] | null = null): Tarefa[][] {
   const { itens, porMateria } = estado;
   const resto = [...o.resto];
   const restoDaMateria = porMateria.map((lista) => lista.reduce((a, i) => a + (resto[i.indice] as number), 0));
@@ -95,12 +95,14 @@ export function montarDias(estado: Estado, valores: Valor[], ids: string[], livr
     return null;
   };
 
-  const partes: [Tarefa, Item][] = [];
+  const partes: [Tarefa, Item][] = (deHoje ?? []).flatMap((t) => {
+    const item = t.tipo === "estudo" && estado.itemPorChave.get(chaveDe(t));
+    return item ? [[t, item]] : [];
+  });
   const dias = livres.map((livre, deslocamento) => {
     const dia = estado.hoje + deslocamento;
-    const ehHoje = deslocamento === 0;
-    const tocados = new Set<Item>(ehHoje ? itens.filter((i) => i.ultimoContato === dia) : []);
-    let tarefas: Tarefa[] = [];
+    const tocados = new Set<Item>(deslocamento === 0 ? itens.filter((i) => i.ultimoContato === dia) : []);
+    const tarefas: Tarefa[] = [];
     const nova = (tipo: Tarefa["tipo"], m: number, topico: string | null, id: string, passos: number, extra: Partial<Tarefa> = {}) => {
       const tarefa: Tarefa = { id, tipo, materia: ids[m] as string, topico, minutos: passos * PASSO, parte: null, revisao: null, terminaAssunto: false, ...extra };
       tarefas.push(tarefa);
@@ -109,8 +111,7 @@ export function montarDias(estado: Estado, valores: Valor[], ids: string[], livr
 
     let sobra = Math.min(livre, conteudo);
     let paraGeral = livre - sobra;
-    const feitoHoje = ehHoje ? estado.hojeTotal / PASSO : 0;
-    const limite = Math.max(1, Math.floor((sobra + feitoHoje) * PARAMETROS.revisaoNoDia)) - (ehHoje ? estado.hojeRevisao / PASSO : 0);
+    const limite = Math.max(1, Math.floor(sobra * PARAMETROS.revisaoNoDia));
     let revisado = 0;
     const gastar = (item: Item, passos: number) => {
       sobra -= passos;
@@ -158,25 +159,6 @@ export function montarDias(estado: Estado, valores: Valor[], ids: string[], livr
       paraGeral -= passos;
     };
 
-    if (ehHoje && fixas.length) {
-      // O estudo vem antes, para saber se o conteúdo acaba hoje. A ordem original volta no fim.
-      for (const t of [...fixas].sort((a, b) => Number(b.tipo === "estudo") - Number(a.tipo === "estudo"))) {
-        const m = ids.indexOf(t.materia);
-        const passos = t.minutos / PASSO;
-        const item = estado.itemPorChave.get(t.topico === null ? `m:${t.materia}` : `t:${t.topico}`);
-        if (t.tipo === "revisao_geral") {
-          if (passos <= paraGeral) revisarNoGeral(m, passos);
-        } else if (!item || passos > sobra) continue;
-        else if (t.tipo === "estudo") {
-          if (passos <= (resto[item.indice] as number)) estudar(item, passos);
-        } else if (terminouEm[item.indice] === null || conteudo - faltaEstudar < passos) continue;
-        else if (t.revisao === null) reforcar(item, passos);
-        else if (vencida(item, dia) === t.revisao) revisar(item, t.revisao);
-      }
-      const ordem = new Map(fixas.map((t, i) => [t.id, i]));
-      tarefas = tarefas.sort((a, b) => (ordem.get(a.id) ?? Infinity) - (ordem.get(b.id) ?? Infinity));
-    }
-
     const revisarVencidas = () => {
       let vencidas = vencidasEm(dia, tocados);
       while (sobra >= REVISAO && vencidas.length) {
@@ -189,7 +171,7 @@ export function montarDias(estado: Estado, valores: Valor[], ids: string[], livr
     };
 
     revisarVencidas();
-    let ultima = ehHoje ? estado.hojeUltimaMateria.estudo : null;
+    let ultima: number | null = null;
     while (sobra > 0 && faltaEstudar > 0) {
       // A matéria mais atrasada em relação ao próprio total, sem repetir a que acabou de sair.
       let m = -1;
@@ -227,7 +209,7 @@ export function montarDias(estado: Estado, valores: Valor[], ids: string[], livr
     }
     conteudo -= sobra;
 
-    let ultimaGeral = ehHoje ? estado.hojeUltimaMateria.geral : null;
+    let ultimaGeral: number | null = null;
     while (paraGeral > 0) {
       const m = maisAbaixo(geral.map((_, i) => i), geral.map((g) => g.minutos), valores, ultimaGeral);
       revisarNoGeral(m, Math.min(blocoGeral, paraGeral));
@@ -236,7 +218,7 @@ export function montarDias(estado: Estado, valores: Valor[], ids: string[], livr
 
     pendentes = pendentes.filter((i) => !(revistas[i.indice] as Set<number>).has(REVISOES.at(-1) as number));
     for (const item of [...tocados].sort((a, b) => a.indice - b.indice)) (esperando[item.materia] as unknown[]).push({ item, dia });
-    return tarefas.sort((a, b) => ORDEM[a.tipo] - ORDEM[b.tipo]);
+    return deslocamento === 0 && deHoje ? deHoje : tarefas.sort((a, b) => ORDEM[a.tipo] - ORDEM[b.tipo]);
   });
   // O total de partes só é conhecido no fim, contando as que a pessoa já fez.
   for (const [tarefa, item] of partes) {

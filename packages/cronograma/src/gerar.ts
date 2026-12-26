@@ -1,26 +1,58 @@
 import { dataDoNumero, diaDaSemana } from "./datas.ts";
 import { lerEntrada, type Entrada } from "./esquema.ts";
-import { lerEstado, passosLivres } from "./estado.ts";
+import { chaveDe, lerEstado, numeroDe, passosLivres } from "./estado.ts";
 import { montarDias } from "./montar.ts";
 import { orcar, semanaNecessaria } from "./orcamento.ts";
 import { PARAMETROS, PASSO } from "./parametros.ts";
 import type { Assunto, Aviso, Dia, Falta, Plano, Semana, Tarefa } from "./plano.ts";
 import { valorDasMaterias, type Valor } from "./valor.ts";
 
-/** O que hoje tinha antes de a pessoa começar, menos o que ela já fez: marcar uma tarefa não troca as outras. */
-function restoDeHoje(entrada: Entrada, valores: Valor[], ids: string[]): Tarefa[] {
-  const feitas = new Set(entrada.progresso.filter((p) => p.data === entrada.hoje && p.minutos > 0).map((p) => p.tarefa));
-  if (!feitas.size) return [];
+/**
+ * O que falta do dia de quem já fez algo hoje. O dia é decidido só com o que foi feito até ontem, e marcar apenas
+ * tira a tarefa da lista: nenhuma conta é refeita com o dia pela metade, e por isso nada troca sob o dedo.
+ */
+function restoDeHoje(entrada: Entrada, valores: Valor[], ids: string[]): Tarefa[] | null {
+  const feitas = new Map<string, number>();
+  for (const p of entrada.progresso) if (p.data === entrada.hoje && p.minutos > 0) feitas.set(p.tarefa, (feitas.get(p.tarefa) ?? 0) + p.minutos);
+  if (!feitas.size) return null;
   const estado = lerEstado({ ...entrada, progresso: entrada.progresso.filter((p) => p.data < entrada.hoje) }, valores);
   const livres = passosLivres(estado, entrada.minutosPorDia);
-  const [hoje = []] = montarDias(estado, valores, ids, livres.slice(0, 1), orcar(estado, valores, livres));
-  return hoje.filter((t) => !feitas.has(t.id));
+  const [manha = []] = montarDias(estado, valores, ids, livres.slice(0, 1), orcar(estado, valores, livres));
+
+  // O tempo de tarefa que não era de hoje (adiantada, ou de antes de mudar as horas) sai do dia. As de hoje contam
+  // pelo previsto: fazer uma em mais ou menos tempo não mexe nas outras.
+  let sobra = entrada.minutosPorDia[diaDaSemana(estado.hoje)];
+  const naoFeitos = new Map<string, number>();
+  const minutosDeHoje = new Map(feitas);
+  for (const t of manha) {
+    const minutos = feitas.get(t.id);
+    if (minutos === undefined) continue;
+    minutosDeHoje.set(t.id, t.minutos);
+    if (t.tipo === "estudo") naoFeitos.set(chaveDe(t), (naoFeitos.get(chaveDe(t)) ?? 0) + Math.max(0, t.minutos - minutos));
+  }
+  for (const minutos of minutosDeHoje.values()) sobra -= minutos;
+  return manha.flatMap((t) => {
+    if (feitas.has(t.id) || t.minutos > sobra) return [];
+    sobra -= t.minutos;
+    // Se faltou tempo numa parte de hoje, a última já não termina o assunto: o que faltou vira outra parte, amanhã.
+    const termina = t.terminaAssunto && (naoFeitos.get(chaveDe(t)) ?? 0) < PASSO;
+    return [{ ...t, terminaAssunto: termina, parte: t.tipo === "estudo" ? { numero: numeroDe(t), total: 0 } : null }];
+  });
 }
 
+/**
+ * Lê a entrada. Se a pessoa já fez algo hoje, `deHoje` é o que falta do dia, e `estado` o conta como feito: os
+ * próximos dias, as contas e os avisos saem iguais, qualquer que seja a ordem em que ela marca.
+ */
 function preparar(bruta: unknown) {
   const entrada = lerEntrada(bruta);
   const { valores, avisos } = valorDasMaterias(entrada.materias);
-  return { entrada, valores, avisos, estado: lerEstado(entrada, valores) };
+  const ids = entrada.materias.map((m) => m.id);
+  const deHoje = restoDeHoje(entrada, valores, ids);
+  const previstas = (deHoje ?? []).map((t) => ({ tarefa: t.id, data: entrada.hoje, minutos: t.minutos, terminouAssunto: t.terminaAssunto }));
+  const estado = lerEstado({ ...entrada, progresso: [...entrada.progresso, ...previstas] }, valores);
+  if (deHoje) estado.hojeTotal = Math.max(estado.hojeTotal, entrada.minutosPorDia[diaDaSemana(estado.hoje)]);
+  return { entrada, valores, avisos, ids, estado, deHoje };
 }
 
 /**
@@ -29,11 +61,14 @@ function preparar(bruta: unknown) {
  * Lança `EntradaInvalida` se a entrada não passar no esquema.
  */
 export function gerarPlano(bruta: Entrada): Plano {
-  const { entrada, valores, avisos: deValor, estado } = preparar(bruta);
-  const ids = entrada.materias.map((m) => m.id);
+  const { entrada, valores, avisos: deValor, ids, estado, deHoje } = preparar(bruta);
   const livres = passosLivres(estado, entrada.minutosPorDia);
   const o = orcar(estado, valores, livres);
-  const tarefas = montarDias(estado, valores, ids, livres, o, restoDeHoje(entrada, valores, ids));
+  // Estudo de hoje que ainda falta: o último de um assunto que acaba hoje é o que o termina.
+  const aEstudar = new Map<string, { minutos: number; ultima: Tarefa }>();
+  for (const t of deHoje ?? []) if (t.tipo === "estudo") aEstudar.set(chaveDe(t), { minutos: (aEstudar.get(chaveDe(t))?.minutos ?? 0) + t.minutos, ultima: t });
+  for (const [chave, { ultima }] of aEstudar) ultima.terminaAssunto = estado.itemPorChave.get(chave)?.terminado === true;
+  const tarefas = montarDias(estado, valores, ids, livres, o, deHoje);
 
   const dias: Dia[] = tarefas.map((lista, i) => ({
     data: dataDoNumero(estado.hoje + i),
@@ -48,8 +83,8 @@ export function gerarPlano(bruta: Entrada): Plano {
     materia: nome(i.materia),
     topico: i.topico,
     minutosPrevistos: (o.previsto[i.indice] as number) * PASSO,
-    minutosFeitos: i.estudados,
-    situacao: i.terminado ? "feito" : encerrado || deFora.has(i) ? "para_o_fim" : "no_plano",
+    minutosFeitos: i.estudados - (aEstudar.get(i.chave)?.minutos ?? 0),
+    situacao: i.terminado && !aEstudar.has(i.chave) ? "feito" : encerrado || deFora.has(i) ? "para_o_fim" : "no_plano",
   }));
   const falta: Falta | null = o.cabe || encerrado
     ? null
@@ -68,7 +103,7 @@ export function gerarPlano(bruta: Entrada): Plano {
   avisos.push(...deValor);
   const semAssuntos = entrada.materias.filter((m) => m.topicos.length === 0).map((m) => m.id);
   if (semAssuntos.length) avisos.push({ codigo: "materias_sem_assuntos", materias: semAssuntos });
-  if (o.resto.some((r) => r > 0) && o.revisoesPorAssunto < PARAMETROS.revisoes.length) avisos.push({ codigo: "revisoes_reduzidas", porAssunto: o.revisoesPorAssunto });
+  if ((aEstudar.size > 0 || o.resto.some((r) => r > 0)) && o.revisoesPorAssunto < PARAMETROS.revisoes.length) avisos.push({ codigo: "revisoes_reduzidas", porAssunto: o.revisoesPorAssunto });
   const semEstudo = estado.porMateria.flatMap((itens, m) => (itens.every((i) => i.estudados === 0 && o.resto[i.indice] === 0 && !i.terminado) ? [nome(m)] : []));
   if (semEstudo.length && !encerrado) avisos.push({ codigo: "materias_sem_estudo", materias: semEstudo });
   if (o.noMaximo) {

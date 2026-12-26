@@ -100,6 +100,7 @@ Todos ficam em `packages/cronograma/src/parametros.ts`.
 - **Sugestão de horas:** até 4h por dia antes de usar as folgas.
 - **Dado ausente só em algumas matérias:** vale a média das outras, tanto em questões quanto em peso, com aviso.
 - **Limite conhecido:** com muito tempo livre e uma matéria valendo quase tudo, ela recebe menos que a sua parte dos pontos, para os dias não ficarem com uma matéria só. Na ficha da Cetesb, com 4h por dia e 180 dias, são 45% do tempo para 67% dos pontos.
+- **Marcar hoje:** o dia é decidido com o que foi feito até ontem. Marcar só tira a tarefa da lista, e o que faltar de uma tarefa feita em parte vai para os próximos dias. Tarefa adiantada gasta o tempo do dia.
 - **Retificação:** o progresso só se mantém se o assunto conservar o mesmo id. Casar o edital novo com o antigo ainda não existe.
 
 **D30. Telas com dados de exemplo até existir banco e IA.** *(equipe)*

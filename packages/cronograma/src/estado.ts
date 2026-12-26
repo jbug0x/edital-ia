@@ -1,6 +1,7 @@
 import { diaDaSemana, numeroDoDia } from "./datas.ts";
 import type { Disponibilidade, Entrada } from "./esquema.ts";
 import { PARAMETROS, PASSO } from "./parametros.ts";
+import type { Tarefa } from "./plano.ts";
 import type { Valor } from "./valor.ts";
 
 /** Um assunto do edital com o que já foi feito dele. Matéria sem assuntos vira um só, com `topico: null`. */
@@ -38,11 +39,13 @@ export type Estado = {
   minutosFeitos: number;
   /** Feito hoje, inclusive em tarefa que não existe mais: o tempo do dia já foi gasto. */
   hojeTotal: number;
-  hojeRevisao: number;
-  hojeUltimaMateria: { estudo: number | null; geral: number | null };
   ignoradas: string[];
 };
 
+/** A chave do assunto da tarefa, ou da matéria sem assuntos. */
+export const chaveDe = (t: Tarefa) => (t.topico === null ? `m:${t.materia}` : `t:${t.topico}`);
+/** O número no fim do id. */
+export const numeroDe = (t: Tarefa) => Number(t.id.slice(t.id.lastIndexOf(":") + 1));
 export const emPassos = (minutos: number) => Math.round(minutos / PASSO);
 
 // "estudo:t:<assunto>:2", "revisao:t:<assunto>:7", "revisao:t:<assunto>:r1", "geral:m:<matéria>:3".
@@ -88,8 +91,6 @@ export function lerEstado(e: Entrada, valores: Valor[]): Estado {
     geral: e.materias.map(() => ({ minutos: 0, numeros: new Set() })),
     minutosFeitos: 0,
     hojeTotal: 0,
-    hojeRevisao: 0,
-    hojeUltimaMateria: { estudo: null, geral: null },
     ignoradas: [],
   };
 
@@ -102,8 +103,7 @@ export function lerEstado(e: Entrada, valores: Valor[]): Estado {
     if (p.minutos === 0) continue;
     const dia = numeroDoDia(p.data);
     estado.inicio = Math.min(estado.inicio ?? dia, dia);
-    const ehHoje = dia === estado.hoje;
-    if (ehHoje) estado.hojeTotal += p.minutos;
+    if (dia === estado.hoje) estado.hojeTotal += p.minutos;
 
     const [, tipo, chave = "", reforco, numeroLido] = FORMATO.exec(p.tarefa) ?? [];
     const numero = Number(numeroLido);
@@ -113,7 +113,6 @@ export function lerEstado(e: Entrada, valores: Valor[]): Estado {
       const g = estado.geral[materia] as Estado["geral"][number];
       g.minutos += p.minutos;
       g.numeros.add(numero);
-      if (ehHoje) estado.hojeUltimaMateria.geral = materia;
     } else if (tipo === "estudo" && item && !reforco) {
       item.estudados += p.minutos;
       item.numerosDeEstudo.add(numero);
@@ -123,7 +122,6 @@ export function lerEstado(e: Entrada, valores: Valor[]): Estado {
       if (p.terminouAssunto) doItem.finais.push({ numero, dia });
       item.ultimoEstudo = Math.max(item.ultimoEstudo ?? dia, dia);
       item.ultimoContato = Math.max(item.ultimoContato ?? dia, dia);
-      if (ehHoje) estado.hojeUltimaMateria.estudo = item.materia;
     } else if (tipo === "revisao" && item && (reforco || (PARAMETROS.revisoes as readonly number[]).includes(numero))) {
       if (reforco) {
         item.numerosDeReforco.add(numero);
@@ -133,7 +131,6 @@ export function lerEstado(e: Entrada, valores: Valor[]): Estado {
         item.minutosRevisados += p.minutos;
       }
       item.ultimoContato = Math.max(item.ultimoContato ?? dia, dia);
-      if (ehHoje) estado.hojeRevisao += p.minutos;
     } else if (tipo === "estudo" && materia !== undefined && !reforco) {
       const s = semAssunto[materia] as (typeof semAssunto)[number];
       s.minutos += p.minutos;

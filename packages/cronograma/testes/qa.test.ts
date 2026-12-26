@@ -181,8 +181,7 @@ test("M4: marcar uma tarefa fora de ordem não muda as outras de hoje", () => {
     }
   }
   expect(casos).toBeGreaterThan(900);
-  // Sobra um caso raro: num plano que não cabe, começar o assunto que ficaria de fora o traz para a frente.
-  expect(mudou / casos).toBeLessThan(0.005);
+  expect(mudou).toBe(0);
 });
 
 test("M5: a matéria sem assuntos que ganha assuntos na retificação mantém o que foi feito", () => {

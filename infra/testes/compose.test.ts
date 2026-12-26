@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Compose, ehMigracao, lerCompose, portasAbertas, problemasEmProducao, variaveis } from "./regras.ts";
+import { type Compose, ehMigracao, lerCompose, lerTexto, portasAbertas, problemasEmProducao, variaveis } from "./regras.ts";
 
 /** Um Compose correto e pequeno, para estragar de propósito. Independe do arquivo real. */
 function exemplo(): Compose {
@@ -16,7 +16,7 @@ function exemplo(): Compose {
       cloudflared: { ...comum, environment: { TUNNEL_TOKEN: "x" }, networks: ["borda"] },
       app: { ...comum, environment: { URL_BANCO_APP: "x" }, networks: ["borda", "dados"] },
       worker: { ...comum, environment: ["URL_BANCO_WORKER=x"], networks: ["dados", "leitura", "saida"] },
-      leitor: { ...comum, environment: { PORTA: 4000 }, networks: ["leitura"] },
+      leitor: { ...comum, ipc: "none", environment: { PORTA: 4000 }, networks: ["leitura"] },
       postgres: { ...comum, environment: { POSTGRES_PASSWORD: "x" }, networks: { dados: {} } },
       migracao: { ...comum, environment: { URL_BANCO_ADMIN: "x", URL_BANCO_DONO: "x" }, networks: ["dados"], restart: "no" },
     },
@@ -71,6 +71,8 @@ describe("a conferência de produção acusa cada estrago", () => {
     ["leitor: recebe variável de banco", (c) => (servico(c, "leitor").environment = { X: "postgresql://a:b@postgres/c" })],
     ["leitor: recebe segredo", (c) => (servico(c, "leitor").environment = { ANTHROPIC_API_KEY: "x" })],
     ["cloudflared: recebe variável de banco", (c) => (servico(c, "cloudflared").environment = { PGPASSWORD: "x" })],
+    ["leitor: usa o init do Docker em vez do tini da imagem", (c) => (servico(c, "leitor")["init"] = true)],
+    ["leitor: tem memória compartilhada", (c) => delete servico(c, "leitor")["ipc"]],
     ["leitor: rede saida tem internet", (c) => (servico(c, "leitor").networks = ["leitura", "saida"])],
     ["leitor: rede default tem internet", (c) => delete servico(c, "leitor").networks],
     ["leitor: rede leitura tem internet", (c) => (c.networks = { ...c.networks, leitura: null })],
@@ -99,4 +101,21 @@ describe("compose.yaml", () => {
       expect(portasAbertas({ services: { postgres: { ports: [porta] } } })).toHaveLength(1);
     },
   );
+});
+
+/** Trecho da imagem de um serviço, do seu FROM até o próximo. */
+const etapa = (nome: string) => new RegExp(`^FROM \\S+ AS ${nome}$[\\s\\S]*?(?=^FROM )`, "m").exec(lerTexto("infra/docker/Dockerfile"))?.[0] ?? "";
+
+describe("imagem do leitor", () => {
+  it("fecha a memória do Node e do tini, e liga a limpeza entre um PDF e outro", () => {
+    expect(etapa("leitor-programas")).toMatch(/chmod 0711 \/usr\/local\/bin\/node .*tini/);
+    expect(etapa("leitor")).toContain("LEITOR_ISOLADO=1");
+    expect(etapa("leitor")).toContain('ENTRYPOINT ["/sbin/tini", "--"]');
+  });
+
+  it("não abre o depurador por sinal e não roda o tsx, que tem processo e cache próprios", () => {
+    const comando = /^CMD .+$/m.exec(etapa("leitor"))?.[0];
+    expect(comando).toContain("--disable-sigusr1");
+    expect(comando).not.toContain("tsx");
+  });
 });

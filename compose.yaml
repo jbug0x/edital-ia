@@ -1,5 +1,6 @@
 # Desenvolvimento local. Ver docs/desenvolvimento.md.
 #   docker compose up -d --wait            só o Postgres
+#   docker compose --profile leitor up -d --build --wait   o Postgres e o leitor de PDF
 #   docker compose --profile completo up   tudo em container
 # As senhas daqui são fictícias e só servem no seu computador.
 name: edital
@@ -81,17 +82,31 @@ services:
 
   leitor:
     <<: *servico
+    # Precisa de poppler e tesseract, que não existem no Windows. Por isso tem perfil próprio.
+    profiles: [completo, leitor]
     build: { context: ., dockerfile: infra/docker/Dockerfile, target: leitor }
+    # A imagem traz o próprio tini, protegido contra os programas que abrem o PDF.
+    init: false
+    # Sem memória compartilhada, que seria mais um lugar para um PDF deixar algo.
+    ipc: none
     environment:
       PORTA: "4000"
-    tmpfs: [/tmp]
+      LIMITE_MB: ${LIMITE_MB:-50}
+      LIMITE_PAGINAS: ${LIMITE_PAGINAS:-300}
+      LIMITE_PAGINAS_OCR: ${LIMITE_PAGINAS_OCR:-40}
+      TEMPO_LIMITE_S: ${TEMPO_LIMITE_S:-600}
+    ports:
+      - "127.0.0.1:${PORTA_LEITOR:-4000}:4000"
+    tmpfs: ["/tmp:size=256m,mode=1777,noexec,nosuid,nodev"]
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4000/saude"]
       interval: 10s
       timeout: 5s
       retries: 6
       start_period: 20s
-    mem_limit: 256m
+    # O /tmp conta nesta memória.
+    mem_limit: 1536m
+    pids_limit: 200
 
 volumes:
   postgres:

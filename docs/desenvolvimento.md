@@ -29,12 +29,28 @@ npm.cmd run dev                 # site em http://localhost:3000
 docker compose stop             # para o Postgres e guarda os dados
 ```
 
-O worker e o leitor só são necessários para mexer na fila. Cada um roda em uma janela, com o leitor primeiro:
+O worker e o leitor só são necessários para mexer na fila. O leitor usa programas que não existem no Windows (poppler e tesseract), por isso roda em container. O worker roda em uma janela, com o leitor já no ar:
 
 ```powershell
-npm.cmd run dev -w "@edital/leitor"
+docker compose --profile leitor up -d --build --wait   # Postgres e leitor, em http://localhost:4000
 npm.cmd run dev -w "@edital/worker"
+docker compose logs -f leitor                          # mensagens do leitor
+docker compose stop leitor                             # para só o leitor
 ```
+
+Depois de mudar o código do leitor, repita o primeiro comando. Só a primeira vez baixa os programas.
+
+O leitor pode usar até 1,5 GB enquanto lê um PDF. Pare-o quando não precisar dele.
+
+Para testar com um PDF seu:
+
+```powershell
+curl.exe -H "Content-Type: application/pdf" --data-binary "@C:\caminho\edital.pdf" http://localhost:4000/extrair -o resultado.json
+```
+
+Para conferir se o leitor do container funciona, inclusive o OCR: `node infra\scripts\conferir-leitor.ts`.
+
+Os limites do leitor (`LIMITE_MB`, `LIMITE_PAGINAS`, `LIMITE_PAGINAS_OCR` e `TEMPO_LIMITE_S`) ficam no `.env`. Mudou o valor, repita o comando que sobe o leitor.
 
 Antes de um commit:
 
@@ -42,6 +58,8 @@ Antes de um commit:
 powershell -ExecutionPolicy Bypass -File infra\scripts\verificar.ps1          # lint, tipos e testes de unidade
 powershell -ExecutionPolicy Bypass -File infra\scripts\verificar.ps1 -Banco   # inclui os testes de banco
 ```
+
+Os testes que usam poppler e tesseract (`npm.cmd run teste:binario`) não rodam no Windows. O CI roda a cada envio.
 
 Testes de ponta a ponta, com o Postgres no ar (usam as portas 3300 a 3303):
 
@@ -69,6 +87,7 @@ O `compose.prod.yaml` é preparação para a VPS. Não o use no dia a dia.
 | "Conferir se o Docker está aberto" falha | Abra o Docker Desktop e espere ele terminar de iniciar |
 | Porta 5432 ocupada | Ponha `PORTA_POSTGRES=5433` no `.env` e troque a porta nas quatro `URL_BANCO_*` |
 | Porta 3000 ocupada no perfil completo | Ponha `PORTA_APP=3001` no `.env` |
+| Porta 4000 ocupada | Ponha `PORTA_LEITOR=4001` no `.env` e troque a porta em `URL_LEITOR` |
 | Senha recusada pelo Postgres | O volume guarda a senha da primeira subida. Volte aos valores do `.env.example` ou recomece o banco |
 | PC lento ou build encerrado sem explicação | Falta memória. Rode só o Postgres no Docker e confira o `.wslconfig` |
 

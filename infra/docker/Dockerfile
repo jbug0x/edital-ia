@@ -12,6 +12,7 @@ COPY apps/worker/package.json apps/worker/
 COPY apps/leitor/package.json apps/leitor/
 COPY packages/banco/package.json packages/banco/
 COPY packages/config/package.json packages/config/
+COPY packages/extracao/package.json packages/extracao/
 COPY e2e/package.json e2e/
 
 # Todas as dependências, inclusive as de desenvolvimento. Não vai para a imagem final.
@@ -50,13 +51,28 @@ COPY tsconfig.base.json package.json ./
 FROM manifestos AS leitor-deps
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund -w @edital/leitor
 
-FROM servico AS leitor
+# Os programas ficam em uma etapa própria, para mudança no projeto não baixar tudo de novo.
+# A fonte é obrigatória: sem ela, o texto de PDF que não embute as fontes some da imagem.
+# Sem versão fixa: o Alpine apaga as antigas. Quem define a série é a imagem base.
+FROM node:24.24.0-alpine AS leitor-programas
+# Sem leitura (0711), o Linux fecha a memória do Node e do tini a outros processos do mesmo usuário.
+# É a barreira contra um PDF que tome conta do poppler (ver apps/leitor/src/isolamento.ts).
+RUN apk add --no-cache poppler-utils tesseract-ocr tesseract-ocr-data-por font-liberation tini \
+  && chmod 0711 /usr/local/bin/node "$(readlink -f /sbin/tini)"
+
+FROM leitor-programas AS leitor
+WORKDIR /srv
+ENV NODE_ENV=production LEITOR_ISOLADO=1
+# O próprio Node lê o TypeScript. Sem tsx, não há processo nem cache em /tmp que um PDF possa alterar.
+COPY package.json ./
 COPY --from=leitor-deps /src/node_modules node_modules
 COPY apps/leitor apps/leitor
 WORKDIR /srv/apps/leitor
 USER node
 EXPOSE 4000
-CMD ["node", "--import", "tsx", "src/index.ts"]
+# O tini da imagem no lugar do "init" do Docker, que seria um processo 1 com a memória aberta.
+ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["node", "--disable-sigusr1", "src/index.ts"]
 
 # --- worker ---
 FROM manifestos AS worker-deps
@@ -66,6 +82,7 @@ FROM servico AS worker
 COPY --from=worker-deps /src/node_modules node_modules
 COPY packages/config packages/config
 COPY packages/banco packages/banco
+COPY packages/extracao packages/extracao
 COPY apps/worker apps/worker
 WORKDIR /srv/apps/worker
 USER node

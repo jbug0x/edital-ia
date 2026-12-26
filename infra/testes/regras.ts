@@ -114,6 +114,9 @@ export function problemasEmProducao(compose: Compose): string[] {
     if (nome === "leitor") {
       if (conteudo.some((linha) => /senha|secret|segredo|token|chave|api_?key|password/i.test(linha))) acusar("recebe segredo");
       if (volumes.length > 0) acusar("tem volume, segredo ou config montado");
+      // O processo 1 do Docker tem a memória aberta aos outros. O tini da imagem não tem.
+      if (servico["init"]) acusar("usa o init do Docker em vez do tini da imagem");
+      if (servico["ipc"] !== "none") acusar("tem memória compartilhada");
     }
 
     if (nome === "leitor" || nome === "postgres") {

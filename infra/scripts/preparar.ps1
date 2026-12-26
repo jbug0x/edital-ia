@@ -8,7 +8,7 @@ try {
     Assert-Programa docker 'Instale o Docker Desktop e abra o programa.'
 
     $versao = [version]((node --version) -replace '^v', '')
-    if ($versao -lt [version]'22.12.0') {
+    if ($versao -lt [version]'22.18.0') {
         throw "O Node $versao é antigo. Instale o Node.js 24 LTS: https://nodejs.org"
     }
     Invoke-Passo 'Conferir se o Docker está aberto' { docker version --format '{{.Server.Version}}' }

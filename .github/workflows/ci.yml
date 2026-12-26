@@ -66,6 +66,26 @@ jobs:
       - run: npm run banco:migrar
       - run: npm run teste:banco
 
+  leitor:
+    name: Testes do leitor com poppler e tesseract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      # Versões do Ubuntu, um pouco diferentes das da imagem. O job "imagens" confere a imagem.
+      - name: Instalar poppler, tesseract e uma fonte
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-por fonts-liberation
+      - run: npm ci
+      - run: npm run teste:binario
+
   e2e:
     name: Build e testes de ponta a ponta
     runs-on: ubuntu-24.04
@@ -131,6 +151,19 @@ jobs:
       - name: Subir tudo e esperar os healthchecks
         run: docker compose --profile completo up -d --wait --wait-timeout 120
       - run: curl --fail --silent --show-error http://127.0.0.1:3000/api/saude
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Extrair um PDF com texto e um só com imagem
+        run: node infra/scripts/conferir-leitor.ts http://127.0.0.1:4000
+      # Nada pode passar de um PDF para o seguinte.
+      - name: Conferir se o leitor limpa processos e arquivos entre dois PDFs
+        run: |
+          docker compose --profile completo exec -d leitor sleep 300
+          docker compose --profile completo exec -T leitor touch /tmp/sobra
+          docker compose --profile completo exec -T leitor sh -c 'pgrep sleep && test -e /tmp/sobra'
+          node infra/scripts/conferir-leitor.ts http://127.0.0.1:4000
+          docker compose --profile completo exec -T leitor sh -c '! pgrep sleep && ! test -e /tmp/sobra'
       - name: Mostrar os logs se falhar
         if: failure()
         run: docker compose --profile completo logs --no-color

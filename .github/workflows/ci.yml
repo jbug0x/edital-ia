@@ -78,7 +78,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      # Versões do Ubuntu, um pouco diferentes das da imagem. O job "imagens" confere a imagem.
+      # Versões do Ubuntu, um pouco diferentes das da imagem (Debian). O job "imagens" confere a imagem.
       - name: Instalar poppler, tesseract e uma fonte
         run: |
           sudo apt-get update
@@ -156,14 +156,14 @@ jobs:
           node-version: 24
       - name: Extrair um PDF com texto e um só com imagem
         run: node infra/scripts/conferir-leitor.ts http://127.0.0.1:4000
-      # Nada pode passar de um PDF para o seguinte.
+      # Nada pode passar de um PDF para o seguinte. A imagem não tem pgrep, por isso a busca em /proc.
       - name: Conferir se o leitor limpa processos e arquivos entre dois PDFs
         run: |
           docker compose --profile completo exec -d leitor sleep 300
           docker compose --profile completo exec -T leitor touch /tmp/sobra
-          docker compose --profile completo exec -T leitor sh -c 'pgrep sleep && test -e /tmp/sobra'
+          docker compose --profile completo exec -T leitor sh -c 'grep -lx sleep /proc/[0-9]*/comm && test -e /tmp/sobra'
           node infra/scripts/conferir-leitor.ts http://127.0.0.1:4000
-          docker compose --profile completo exec -T leitor sh -c '! pgrep sleep && ! test -e /tmp/sobra'
+          docker compose --profile completo exec -T leitor sh -c '! grep -slx sleep /proc/[0-9]*/comm && ! test -e /tmp/sobra'
       - name: Mostrar os logs se falhar
         if: failure()
         run: docker compose --profile completo logs --no-color

@@ -80,6 +80,21 @@ docker compose --profile completo down
 
 O `compose.prod.yaml` é preparação para a VPS. Não o use no dia a dia.
 
+### Atualizar o sistema das imagens
+As correções do Alpine e do Debian entram no build. No início de cada etapa, e antes de cada deploy:
+
+1. Mude a data em `ATUALIZADO_EM`, no `infra/docker/Dockerfile`. Sem isso, o cache guarda os pacotes antigos.
+2. Construa de novo e confira o leitor com `node infra\scripts\conferir-leitor.ts`.
+3. Faça a varredura abaixo.
+
+```powershell
+docker save -o "$env:TEMP\imagem.tar" edital-leitor
+docker run --rm -v "$env:TEMP\imagem.tar:/imagem.tar:ro" -v trivy:/root/.cache aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 image --input /imagem.tar --scanners vuln --pkg-types os --ignore-unfixed --exit-code 1
+Remove-Item "$env:TEMP\imagem.tar"
+```
+
+O comando mostra só o que já tem correção publicada: o esperado é nenhuma linha. Repita com `edital-app`, `edital-worker` e `edital-migracao`. A varredura é manual porque o log do CI é público. Não cole o resultado no repositório.
+
 ## Problemas comuns
 | Sintoma | O que fazer |
 |---|---|

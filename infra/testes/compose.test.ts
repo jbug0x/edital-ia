@@ -110,7 +110,7 @@ describe("imagem do leitor", () => {
   it("fecha a memória do Node e do tini, e liga a limpeza entre um PDF e outro", () => {
     expect(etapa("leitor-programas")).toMatch(/chmod 0711 \/usr\/local\/bin\/node .*tini/);
     expect(etapa("leitor")).toContain("LEITOR_ISOLADO=1");
-    expect(etapa("leitor")).toContain('ENTRYPOINT ["/sbin/tini", "--"]');
+    expect(etapa("leitor")).toContain('ENTRYPOINT ["/usr/bin/tini", "--"]');
   });
 
   it("não abre o depurador por sinal e não roda o tsx, que tem processo e cache próprios", () => {

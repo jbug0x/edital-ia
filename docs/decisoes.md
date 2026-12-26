@@ -78,6 +78,9 @@ Site: 40 conexões e 15 s por consulta. Worker: 40 e 60 s. Dono: 11 conexões. `
 **D24. Nada passa de um PDF para o seguinte.**
 Entre dois PDFs, o leitor encerra os outros processos do container e esvazia a pasta temporária. Se não conseguir, ele sai e o Docker sobe outro. O Node e o tini ficam com a memória fechada a outros processos. Sem essas barreiras, o leitor da imagem não sobe.
 
+**D25. O leitor usa Debian; os outros serviços, Alpine.**
+A equipe do Debian leva as correções de segurança do poppler para a versão que já está instalada. A imagem passou de 533 para 700 MB. O texto digital dos 22 editais ficou idêntico, e o OCR ficou cerca de duas vezes mais rápido, com um modelo de português menor. O limite de 40 páginas (D18) fica até medir na VPS. As imagens finais não levam npm.
+
 ## Em aberto
 | Questão | Resolver até |
 |---|---|

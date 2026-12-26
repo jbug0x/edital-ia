@@ -19,7 +19,7 @@ const MATERIAS = PLANO?.materias ?? [];
 const PAGINA = paginaDoExemplo(EDITAL, "prova", true);
 
 /** Página inicial de quando o envio existe. Por enquanto, só no modo de exemplo. */
-export function InicioCompleto() {
+export function InicioCompleto({ entrar }: { entrar: boolean }) {
   const [dia, setDia] = useState(COMECO);
   const escolhido = DIAS.find((d) => d.data === dia);
   return (
@@ -29,7 +29,7 @@ export function InicioCompleto() {
           <strong>Dados de exemplo.</strong> Nada aqui é real, e nenhum arquivo é enviado.
         </p>
       </div>
-      <Tela larga>
+      <Tela larga entrar={entrar}>
         <section className="abre">
           <div className="abre-texto">
             <Titulo>O edital vira um plano, dia por dia, até a prova</Titulo>
@@ -39,7 +39,6 @@ export function InicioCompleto() {
                 <Link href="/enviar">Enviar meu edital</Link>
               </Button>
             </div>
-            <p className="suave pequeno">Grátis: o edital organizado e a primeira semana.</p>
           </div>
           <div className="abre-lado">
             <div className="abre-mapa">

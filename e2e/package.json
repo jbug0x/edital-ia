@@ -1,1 +1,1 @@
-{"name":"@edital/e2e","version":"0.0.0","private":true,"type":"module","scripts":{"tipos":"tsc --noEmit","teste":"playwright test"},"devDependencies":{"@axe-core/playwright":"^4.14.1","@edital/config":"^0.0.0","@playwright/test":"^1.66.1"}}
+{"name":"@edital/e2e","version":"0.0.0","private":true,"type":"module","scripts":{"tipos":"tsc --noEmit","teste":"playwright test"},"devDependencies":{"@axe-core/playwright":"^4.14.1","@edital/banco":"^0.0.0","@edital/config":"^0.0.0","@playwright/test":"^1.66.1"}}

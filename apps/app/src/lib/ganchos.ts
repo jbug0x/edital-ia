@@ -3,7 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
+import { NOME_DO_APP } from "@edital/config";
+
 import type { Resultado } from "@/dados/tipos";
+import { lerToken } from "@/lib/conta";
 
 /** Leva o foco a um elemento que só existe depois da próxima atualização da tela. */
 export function useFoco() {
@@ -31,4 +34,34 @@ export function useExigir(pode: boolean, destino: string) {
   useEffect(() => {
     if (!pode) router.replace(destino);
   }, [pode, destino, router]);
+}
+
+/** Para uma etapa que troca a tela sem trocar o endereço: o foco vai para o h1, e a aba muda de nome. */
+export function useOutraTela(titulo: string) {
+  useEffect(() => {
+    const anterior = document.title;
+    document.title = `${titulo} | ${NOME_DO_APP}`;
+    document.getElementById("titulo")?.focus();
+    return () => void (document.title = anterior);
+  }, [titulo]);
+}
+
+/**
+ * Tira o token do endereço assim que a página abre e o guarda só na memória. undefined: ainda não leu.
+ * null: não há token que sirva. `vez` muda quando outro link é aberto na mesma aba, que não recarrega a página.
+ */
+export function useTokenDoLink() {
+  const [lido, setLido] = useState<{ token: string | null; vez: number }>();
+  useEffect(() => {
+    const ler = () => {
+      const token = lerToken(location.hash);
+      if (location.hash) history.replaceState(null, "", location.pathname);
+      // Sem token agora, fica o que já foi lido: no desenvolvimento, o React roda o efeito duas vezes.
+      setLido((antes) => (token || !antes ? { token, vez: (antes?.vez ?? 0) + 1 } : antes));
+    };
+    ler();
+    addEventListener("hashchange", ler);
+    return () => removeEventListener("hashchange", ler);
+  }, []);
+  return lido;
 }

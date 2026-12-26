@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { esquemaEntrada } from "@edital/cronograma";
+import { esquemaEntrada, LIMITES } from "@edital/cronograma";
 
-import { dataInteira, diaEMes, diasEntre, lerData, porExtenso, quandoEstudou, somarDias, tempo, tempoCurto } from "./tempo";
+import { lerData } from "./data-da-prova";
+import { dataInteira, diaEMes, diasEntre, porExtenso, quandoEstudou, somarDias, tempo, tempoCurto } from "./tempo";
 
 const HOJE = "2027-01-12";
 const ler = (dia: string, mes: string, ano: string) => lerData({ dia, mes, ano }, HOJE);
@@ -55,7 +56,7 @@ describe("data da prova digitada", () => {
         hoje: HOJE, prova: { data, estimativa: false }, progresso: [], minutosPorDia: { dom: 0, seg: 0, ter: 0, qua: 0, qui: 0, sex: 0, sab: 0 },
         materias: [{ id: "a", nome: "A", questoes: null, peso: null, nivel: null, topicos: [] }],
       }).success;
-    const ultima = somarDias(HOJE, 1_830);
+    const ultima = somarDias(HOJE, LIMITES.diasAteAProva);
     expect([aceita(ultima), aceita(somarDias(ultima, 1))]).toEqual([true, false]);
     expect(ultima).toBe("2032-01-16");
     expect(ler("16", "1", "2032")).toEqual({ data: ultima });

@@ -67,6 +67,10 @@ main > * + *, .pilha > * + * { margin-top: 1.5rem; }
 .campo input, .campo textarea { display: block; margin-top: 0.375rem; min-height: 3rem; padding: 0.5rem 0.875rem; background: var(--card); border: 1.5px solid var(--input); border-radius: var(--radius); width: 100%; }
 .campo input.curto { width: 6rem; }
 .campo[data-erro] input { border: 2.5px solid var(--destructive); }
+.campo-senha { display: flex; gap: 0.5rem; margin-top: 0.375rem; }
+.campo-senha + .dica { margin-top: 0.5rem; }
+.campo-senha input { flex: 1; min-width: 0; margin: 0; }
+.campo-senha .botao { flex: none; min-width: 6.5rem; padding-inline: 0.75rem; }
 .erro-campo { color: var(--destructive); font-weight: 650; margin-top: 0.375rem; }
 .campos-lado { display: flex; flex-wrap: wrap; gap: 1rem; }
 .pilha > .campos-lado + p { margin-top: 0.5rem; }
@@ -351,6 +355,7 @@ main > .conta-como { margin-top: 4rem; }
 .suave { color: var(--muted-foreground); }
 .pequeno { font-size: var(--texto-p); line-height: 1.4; }
 .lead { font-size: 1.25rem; line-height: 1.4; }
+.quebra { overflow-wrap: anywhere; }
 .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Espera só aparece se passar de 300 ms. */
 .espera-tela { animation: aparecer 1ms 300ms both; }

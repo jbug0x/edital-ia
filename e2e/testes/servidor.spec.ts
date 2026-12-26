@@ -46,7 +46,7 @@ test("/api/saude só aceita leitura", async ({ request }) => {
   expect((await request.post("/api/saude")).status()).toBe(405);
 });
 
-for (const caminho of ["/", "/api/saude"]) {
+for (const caminho of ["/", "/entrar", "/api/saude"]) {
   test(`TRACE em ${caminho} é recusado sem erro do servidor`, async ({ baseURL }) => {
     // O navegador e o fetch não enviam TRACE.
     const status = await new Promise<number | undefined>((resolver, rejeitar) => {

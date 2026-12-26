@@ -5,7 +5,8 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { lerCampo } from "@/components/campo";
 import type { Prova } from "@/dados/tipos";
-import { lerData, type DataISO } from "@/lib/tempo";
+import { lerData } from "@/lib/data-da-prova";
+import type { DataISO } from "@/lib/tempo";
 
 const CAMPOS = [
   ["dia", "Dia", 2],

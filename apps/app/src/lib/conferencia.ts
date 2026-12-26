@@ -1,8 +1,8 @@
+import { LIMITES } from "@edital/cronograma";
+
 import type { Assunto, MateriaConferida } from "@/dados/tipos";
 
-/** O maior valor que o motor do plano aceita. O teste confere se os dois continuam iguais. */
-export const MAXIMO = 1_000;
-const GRANDE = `Use um número até ${MAXIMO.toLocaleString("pt-BR")}.`;
+const grande = (maximo: number) => `Use um número até ${maximo.toLocaleString("pt-BR")}.`;
 
 /** Aceita vírgula ou ponto: "1,5" vira 1.5. Outra coisa vira NaN. */
 export const lerNumero = (texto: string) =>
@@ -12,7 +12,7 @@ export const escreverNumero = (n: number | null) => (n === null ? "" : String(n)
 export const lerPeso = (texto: string): { peso: number } | { erro: string } => {
   if (!texto.trim()) return { erro: "Informe o peso." };
   const peso = lerNumero(texto);
-  if (peso > MAXIMO) return { erro: GRANDE };
+  if (peso > LIMITES.peso) return { erro: grande(LIMITES.peso) };
   return peso > 0 ? { peso } : { erro: "Use um número, como 2 ou 1,5." };
 };
 
@@ -46,8 +46,8 @@ export function lerMateria(campos: { nome: string; questoes: string; peso: strin
   if (!nome) erros.nome = "Informe o nome da matéria.";
   if (questoes !== null && !(questoes > 0 && Number.isInteger(questoes))) erros.questoes = "Use um número inteiro, como 10.";
   if (peso !== null && !(peso > 0)) erros.peso = "Use um número, como 2 ou 1,5.";
-  if (questoes !== null && questoes > MAXIMO) erros.questoes = GRANDE;
-  if (peso !== null && peso > MAXIMO) erros.peso = GRANDE;
+  if (questoes !== null && questoes > LIMITES.questoes) erros.questoes = grande(LIMITES.questoes);
+  if (peso !== null && peso > LIMITES.peso) erros.peso = grande(LIMITES.peso);
   if (Object.keys(erros).length) return { erros };
   return { valor: { nome, questoes, peso, pesoDispensado: peso === null } };
 }

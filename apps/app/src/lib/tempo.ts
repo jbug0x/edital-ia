@@ -19,8 +19,8 @@ const MESES = [
 ];
 const UM_DIA = 86_400_000;
 
-const dois = (n: number) => String(n).padStart(2, "0");
-const emUtc = (data: DataISO) => new Date(`${data}T00:00:00Z`);
+export const dois = (n: number) => String(n).padStart(2, "0");
+export const emUtc = (data: DataISO) => new Date(`${data}T00:00:00Z`);
 
 /** 90 vira "1h30"; 45, "45 min"; 240, "4h". */
 export function tempo(minutos: number): string {
@@ -55,25 +55,4 @@ export function quandoEstudou(estudadoEm: DataISO, dia: DataISO): string {
   if (dias < 1 || dias > 6) return `em ${diaEMes(estudadoEm)}`;
   const nome = diaDaSemana(estudadoEm);
   return `${nome === "sab" || nome === "dom" ? "no" : "na"} ${NOME_DO_DIA[nome].toLowerCase()}`;
-}
-
-/** O mais longe que o motor do plano aceita. */
-const MAXIMO_DE_DIAS = 1_830;
-
-/** Lê os três campos da data da prova. O erro diz o que fazer. */
-export function lerData(
-  campos: { dia: string; mes: string; ano: string },
-  hoje: DataISO,
-): { data: DataISO } | { erro: string } {
-  const [dia, mes, ano] = [campos.dia, campos.mes, campos.ano].map((c) => c.trim()) as [string, string, string];
-  if (!dia || !mes || !ano) return { erro: "Preencha dia, mês e ano." };
-  const naoExiste = { erro: "Essa data não existe. Confira dia, mês e ano." };
-  if (![dia, mes].every((c) => /^\d{1,2}$/.test(c)) || !/^2\d{3}$/.test(ano)) return naoExiste;
-  const data = `${ano}-${dois(Number(mes))}-${dois(Number(dia))}`;
-  const lida = emUtc(data);
-  // 31/02 vira 03/03: se a volta não bate, a data não existe.
-  if (Number.isNaN(lida.getTime()) || lida.toISOString().slice(0, 10) !== data) return naoExiste;
-  if (data <= hoje) return { erro: "A prova precisa ser depois de hoje." };
-  if (diasEntre(hoje, data) > MAXIMO_DE_DIAS) return { erro: "A prova precisa ser nos próximos 5 anos." };
-  return { data };
 }

@@ -114,7 +114,7 @@ O Better Auth guarda o token da sessão sem hash e limita tentativas só por IP.
 - **IPv6:** o limite de IP vale por /64, e o /48 inteiro pode o triplo.
 - **Por conta:** 10 sessões e 10 aparelhos, os mais novos. Excluir a conta apaga os editais.
 - **Sessão:** 30 dias, ou 7 sem uso. Link de cadastro vale 24 h, e o de nova senha, 30 min.
-- **CSP (D11):** nonce nas telas de conta e da área logada, quando elas existirem. `'unsafe-inline'` fica só nas páginas públicas.
+- **CSP (D11):** nonce nas telas de conta, gerado em `apps/app/src/proxy.ts`. Página logada nova entra na lista desse arquivo. `'unsafe-inline'` fica só nas páginas públicas.
 
 ## Em aberto
 | Questão | Resolver até |

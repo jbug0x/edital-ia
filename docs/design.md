@@ -146,6 +146,7 @@ Todos têm foco de 3 px em `ring`, com 3 de distância.
 | **Página do edital** | Trecho com o número da página. Abre inteira, com zoom. Sem coordenada do trecho: página inteira, sem destaque. Depois de 7 dias: só o número da página e o trecho |
 | **Bolha de escolha** | Rádio nativo com `appearance: none`. Caixa de seleção só vira bolha para “fiz esta”. Consentimento usa a caixa comum |
 | **Campo** | Rótulo acima, 48 px, `inputmode` numérico, largura do conteúdo. Erro: borda de 2,5 px, mensagem ligada por `aria-describedby`, valor mantido, foco no primeiro erro |
+| **Senha** | Rótulo, dica, campo e botão “Mostrar” ou “Ocultar” ao lado. Senha nova mostra só o tamanho: “12 de 15 caracteres”. Nunca diz se é forte. Colar funciona. Os limites vêm do servidor |
 | **Data** | Três campos (dia, mês, ano) e a caixa “É uma estimativa minha” |
 | **Horas** | Menos e mais, de 30 em 30 minutos, de 0 (“Folga”) a 12h. No app começa tudo em folga |
 | **Nível** | Três bolhas por matéria, nenhuma marcada. Pular conta como “Nunca estudei”, e a tela avisa |
@@ -163,6 +164,43 @@ Todos têm foco de 3 px em `ring`, com 3 de distância.
 - Data confirmada é seca. Data da pessoa leva o selo **estimativa sua** em toda tela onde aparece.
 - Sem peso: “O edital não informa pesos. No plano, todas as matérias contam igual.”
 - Fora do mapa, sempre 1h30, 45 min, 25/04, R$ 29,90 (com espaço que não quebra). No mapa, só minutos, com legenda. O preço equivalente por mês nunca aparece sem o valor cobrado.
+
+### Telas do plano
+Aprovados pelo líder. O texto completo está em `apps/app/src/telas` e `apps/app/src/dados/plano/avisos.ts`.
+
+| Onde | Texto |
+|---|---|
+| Faixa do exemplo | “Dados de exemplo. Nada aqui é real. O plano é calculado com as suas respostas, e o dia só passa quando você avança.” |
+| Hoje, depois do atraso | “Terça ficou aberta, e o plano já foi refeito. A prova continua em 25/04.” Com mais de dois dias: “5 dias ficaram abertos, e o plano já foi refeito.” |
+| Hoje, outros dias | “Por hoje é só”, “Hoje é folga”, “Hoje é a prova”, “A prova já passou” |
+| O que mudou | Título “O plano foi refeito”. “As tarefas de quinta, 2h, voltaram para o plano. A prova continua em 25/04. O que você já fez está salvo.” |
+| O que mudou, tarefas abertas | “Fez alguma e não marcou?”, “Marcar as que fiz”. Com mais de um dia, “Ver as tarefas dos dias abertos” |
+| Não cabe | “Não cabe tudo até 25/04”, “Com 4h por semana, faltam 16h30. Dá para resolver de dois jeitos.” Saídas: “Estudar 1h30 a mais por semana” e “Ficar com o mais importante” |
+| Não cabe, por atraso | “O que falta não cabe mais até 25/04” |
+| Plano | “Semana 1 de 15”, “Próximas semanas”, “Onde vai o seu tempo” |
+| Plano, sobra de tempo | “Sobram 3h depois de todos os assuntos. Esse tempo virou reforço do que você já estudou.” |
+| Limites | “A prova precisa ser nos próximos 5 anos.” e “Use um número até 1.000.” Os números vêm de `LIMITES`, em `packages/cronograma` |
+| Sem plano | “Você ainda não tem um plano. Envie o edital do seu concurso para montar o seu.” *(novo, a aprovar)* |
+
+Enquanto não existir assinatura, nenhuma tela promete parte grátis nem primeira semana.
+
+### Erros de conta
+*(A aprovar.)* Ficam em `apps/app/src/lib/conta.ts`. Nenhum diz se o e-mail tem conta.
+
+| Código do servidor | Título | O que fazer |
+|---|---|---|
+| `credenciais_invalidas` | E-mail e senha não conferem | Conferir os dois. Quem acabou de se cadastrar abre antes o link do e-mail |
+| `link_invalido` | Este link não vale mais | Entrar, criar a conta de novo ou pedir outro link |
+| `sem_sessao` | Você saiu da conta | Entrar de novo |
+| `muitas_tentativas` | Foram muitas tentativas seguidas | “Espere 12 minutos e tente de novo.” O tempo vem do servidor |
+| `conta_indisponivel` | As contas estão fora do ar | Tentar mais tarde |
+| `envio_indisponivel` | Não conseguimos enviar e-mails agora | Tentar mais tarde |
+| `ocupado` | Tem muita gente usando agora | Esperar um minuto |
+| `origem_recusada` | Este não é o endereço do site | Abrir pelo endereço oficial |
+| `erro_interno`, `corpo_grande`, `formato_recusado` | Não deu certo agora | A falha é nossa. Tentar em alguns minutos |
+| *(app)* sem conexão | Não deu para enviar | Conferir a internet |
+
+No campo: “Use pelo menos 15 caracteres.”, “Essa senha é fácil de adivinhar. Use uma frase sua, que não seja o e-mail.”, “Confira o e-mail. Ele tem a forma nome@exemplo.com.”, “Esta não é a sua senha atual.” e “Esta não é a senha do cadastro.”
 
 ### Erros de PDF
 
@@ -193,20 +231,23 @@ Os limites saem da configuração, nunca fixos no texto. Envio que falha não ga
 ## Mapa de telas
 Entre parênteses, os estados. Todos estão no protótipo, em “Todas as telas”.
 
-1. **Entrada:** início, entrar (só o passo).
+1. **Entrada:** início (com “Já tenho conta” se as contas estiverem ligadas), criar conta, veja seu e-mail, confirmar e-mail, entrar, esqueci a senha, nova senha, link que não vale mais.
 2. **Enviar** (enviando, 8 erros, limite grátis, limite do mês) → **Lendo** (escaneado, fila, matérias do cargo, pronto).
 3. **Cargo** (não está na lista) → **Conferir** (falta data e um peso, sem data, sem pesos e 14 matérias, imagens apagadas).
 4. **Horas** → **Quanto já sabe** → **Plano pronto** ou **Não cabe**.
 5. **Hoje** (revisão, terminou, depois do atraso, data estimada, assunto longo, falha ao salvar, folga, semana grátis acabou, dia da prova, sem plano, carregando, erro) → **O que mudou**.
 6. **Plano** (grátis, inteiro, refeito, revisão geral, 14 matérias, carregando, erro). **Edital** (data estimada) → **Retificação** (mudanças, nada muda).
 7. **Assinar** → **Pagar** (Pix, Pix vencido, cartão, recusado, confirmado).
-8. **Conta** (grátis, cartão, Pix a vencer, Pix vencido, renovação recusada, cancelada, encerrada, valor devolvido) → **Cancelar**, **Desistir em 7 dias**, **Excluir conta**.
+8. **Conta** (grátis, cartão, Pix a vencer, Pix vencido, renovação recusada, cancelada, encerrada, valor devolvido) → **Cancelar**, **Desistir em 7 dias**, **Excluir conta**. Hoje existe só: e-mail, trocar a senha, sair deste aparelho e sair de todos.
 
 ## Regras de comportamento
 - **Data da prova (D21):** sempre confirmada pela pessoa, mesmo quando foi lida. Vale também para a data nova de uma retificação. Sem a resposta, o plano não é montado nem atualizado.
 - **Peso não encontrado (D26):** a pessoa informa ou toca em “O edital não diz o peso”. A matéria conta igual às outras, e o plano avisa. Se nenhuma tem peso, não há pergunta por matéria: um aviso só.
 - **Vagas (D21):** só informação. Não entram no plano nem pedem confirmação.
 - **Conferir:** perguntas abertas no topo, lista do que já veio embaixo (ao lado no computador). O esforço vai para o que falta *(Hipótese)*. Não mostra um dado por vez, porque com muitas matérias vira toque no automático.
-- **Atraso:** o plano se refaz antes de a pessoa abrir o app. Hoje já vem certo, com uma linha de aviso. “Fez alguma e não marcou?” corrige depois.
+- **Atraso:** o plano se refaz antes de a pessoa abrir o app. Hoje já vem certo, com uma linha de aviso. “Fez alguma e não marcou?” corrige depois. Em O que mudou, a explicação e “Ir para hoje” vêm primeiro. Com mais de um dia aberto, a lista começa fechada. A tela não conta quantas tarefas mudaram.
+- **Veja seu e-mail:** a mesma tela para criar conta e para esqueci a senha, com ou sem conta. Diz o endereço usado e deixa corrigir.
+- **Link do e-mail:** o token sai do endereço assim que a página abre. Confirmar pede a senha do cadastro: “Assim, ninguém abre uma conta no seu lugar.”
+- **Entrar e sair** carregam a página inteira, para o que é da conta não ficar na memória.
 - **Não cabe:** duas saídas, mais horas ou prioridades. Nenhuma matéria sai inteira, porque pode haver mínimo de pontos por matéria.
 - **Retificação:** mostra as mudanças antes de aplicar.

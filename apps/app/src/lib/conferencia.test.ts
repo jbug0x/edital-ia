@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { esquemaEntrada } from "@edital/cronograma";
+import { esquemaEntrada, LIMITES } from "@edital/cronograma";
 
-import { avisoDePeso, escreverNumero, lerAssuntos, lerMateria, lerPeso, MAXIMO } from "./conferencia";
+import { avisoDePeso, escreverNumero, lerAssuntos, lerMateria, lerPeso } from "./conferencia";
 import { recusarArquivo } from "./erros-de-pdf";
 
 it("lê e escreve peso com vírgula", () => {
@@ -13,6 +13,8 @@ it("lê e escreve peso com vírgula", () => {
 });
 
 it("aceita até o que o motor aceita", () => {
+  const MAXIMO = LIMITES.peso;
+  expect(LIMITES.questoes).toBe(MAXIMO);
   const aceita = (n: number) => esquemaEntrada.shape.materias.element.safeParse({ id: "a", nome: "A", questoes: n, peso: n, nivel: null, topicos: [] }).success;
   expect([aceita(MAXIMO), aceita(MAXIMO + 1)]).toEqual([true, false]);
   expect(lerPeso(String(MAXIMO))).toEqual({ peso: MAXIMO });

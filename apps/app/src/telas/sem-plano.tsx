@@ -10,7 +10,7 @@ export const SemPlano = ({ titulo }: { titulo: string }) => (
     <Titulo>{titulo}</Titulo>
     <section className="agora fixa" aria-labelledby="agora">
       <h2 id="agora">Você ainda não tem um plano</h2>
-      <p>Envie o edital do seu concurso e veja a primeira semana de estudo.</p>
+      <p>Envie o edital do seu concurso para montar o seu.</p>
       <Button asChild>
         <Link href="/enviar">Enviar edital</Link>
       </Button>

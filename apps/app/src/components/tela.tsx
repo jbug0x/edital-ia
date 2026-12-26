@@ -3,10 +3,11 @@ import type { ReactNode } from "react";
 
 import { NOME_DO_APP } from "@edital/config";
 
+import { LinkComRecarga } from "@/components/link-com-recarga";
 import { Marca, Simbolo } from "@/components/sinais";
 import { cn } from "@/lib/utils";
 
-// Conta entra aqui quando a tela existir.
+// Conta entra aqui quando o plano for guardado na conta. Até lá, estas abas só existem no modo de exemplo.
 const ABAS = [
   ["/hoje", "Hoje"],
   ["/plano", "Plano"],
@@ -22,10 +23,12 @@ type Props = {
   passo?: { numero: 1 | 2 | 3 | 4; nome: string } | undefined;
   /** Início, Conferir, Hoje e Plano usam a largura toda. */
   larga?: boolean;
+  /** Mostra "Já tenho conta", quando as contas estão ligadas. */
+  entrar?: boolean;
 };
 
 /** Topo e área principal, iguais em toda página. */
-export function Tela({ children, aba, passo, larga = false }: Props) {
+export function Tela({ children, aba, passo, larga = false, entrar = false }: Props) {
   return (
     <>
       <header className="topo">
@@ -52,6 +55,11 @@ export function Tela({ children, aba, passo, larga = false }: Props) {
             Passo {passo.numero} de 4<br />
             {passo.nome}
           </p>
+        )}
+        {entrar && (
+          <LinkComRecarga className="texto-acao" href="/entrar">
+            Já tenho conta
+          </LinkComRecarga>
         )}
       </header>
       <main id="conteudo" tabIndex={-1} className={cn(larga && "largo")}>

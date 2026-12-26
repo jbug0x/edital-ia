@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, request, test, type Browser, type Page } from "@playwright/test";
 import { APP } from "../ambiente.ts";
+import { lerLink, novoEmail, SENHA } from "../contas.ts";
 
 /*
  * As telas do fluxo, com os dados de exemplo. Eles só ligam no `next dev`, então este arquivo sobe o seu.
@@ -13,6 +14,7 @@ test.skip(({ isMobile }) => isMobile, "o arquivo já cobre celular e computador 
 
 const porta = Number(new URL(APP).port);
 const APP_DEV = `http://127.0.0.1:${porta + 4}`;
+const DEV_COM_CONTAS = `http://localhost:${porta + 4}`;
 const APP_FORCADO = `http://127.0.0.1:${porta + 5}`;
 const ROTAS = ["enviar", "lendo", "cargo", "conferir", "horas", "quanto-ja-sabe", "plano-pronto", "nao-cabe", "hoje", "plano", "o-que-mudou", "edital"].map((r) => `/${r}`);
 const APARELHOS = { celular: devices["Pixel 7"], computador: devices["Desktop Chrome"] };
@@ -48,6 +50,8 @@ const subirDev = (exemplo: string | undefined) =>
   subir([fileURLToPath(new URL("../../node_modules/next/dist/bin/next", import.meta.url)), "dev", "-H", "127.0.0.1", "-p", String(porta + 4)], "../../apps/app", APP_DEV, {
     NODE_ENV: "development",
     DADOS_DE_EXEMPLO: exemplo,
+    URL_DO_SITE: DEV_COM_CONTAS,
+    ENVIO_DE_EMAIL: "arquivo",
   });
 test.afterAll(descer);
 
@@ -352,6 +356,49 @@ test.describe("com os dados de exemplo", () => {
     await expect(main.getByText(/^6 dias ficaram abertos/)).toBeVisible();
     for (let i = 0; i < 14; i++) await avancar(page, "uma semana");
     await expect(page.locator("#agora")).toHaveText("A prova já passou");
+    expect(erros).toEqual([]);
+    await contexto.close();
+  });
+
+  test("vários dias sem marcar: o caminho para hoje vem antes, e a lista fica fechada", async ({ browser }) => {
+    const { page, erros, contexto } = await abrir(browser, APARELHOS.celular);
+    const main = page.getByRole("main");
+    await page.goto("/o-que-mudou?exemplo=semana-parada");
+    await expect(elo(page, "Ir para hoje")).toBeInViewport({ ratio: 1 });
+    await expect(main.getByRole("checkbox")).toHaveCount(0);
+    await expect(main).not.toContainText(/\d+ (assuntos?|tarefas?)/);
+    await main.getByText("Ver as tarefas dos dias abertos").click();
+    await main.getByRole("checkbox").first().check();
+    await botao(page, "Marcar as que fiz").click();
+    await expect(page).toHaveURL(/hoje$/);
+    await expect(page.locator("#aviso-vivo")).toHaveText("1 marcada como feita. O plano foi ajustado.");
+    expect(erros).toEqual([]);
+    await contexto.close();
+  });
+
+  test("nada promete semana grátis enquanto não há assinatura", async ({ browser }) => {
+    const { page, contexto } = await abrir(browser, APARELHOS.celular);
+    for (const rota of ["/", "/hoje?exemplo=sem-plano", "/plano?exemplo=sem-plano"]) {
+      await page.goto(rota);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.getByRole("main")).not.toContainText(/gr[áa]tis|primeira semana/i);
+    }
+    await contexto.close();
+  });
+
+  test("no desenvolvimento, a tela diz onde está o e-mail, e o link abre", async ({ browser }) => {
+    const { page, erros, contexto } = await abrir(browser, APARELHOS.celular);
+    const email = novoEmail();
+    await page.goto(`${DEV_COM_CONTAS}/cadastrar`);
+    await page.getByLabel("E-mail").fill(email);
+    await page.getByRole("textbox", { name: "Senha", exact: true }).fill(SENHA);
+    await botao(page, "Criar conta").click();
+    await expect(page.getByText(/A mensagem está na pasta apps\/app\/emails-locais/)).toBeVisible();
+    await semViolacao(page, "aviso do desenvolvimento");
+    await page.goto(await lerLink(email));
+    await page.getByRole("textbox", { name: "Senha do cadastro" }).fill(SENHA);
+    await botao(page, "Confirmar e entrar").click();
+    await expect(page).toHaveURL(`${DEV_COM_CONTAS}/conta`);
     expect(erros).toEqual([]);
     await contexto.close();
   });

@@ -48,6 +48,17 @@ function Resumo({ dados, plano, mudanca }: { dados: Dados; plano: Plano; mudanca
           {explicarMudanca(mudanca, hoje)} {!mudanca.prova && `A prova continua em ${diaEMes(plano.prova.data)}. `}O que você já fez está salvo.
         </p>
       </div>
+      <div className="acoes">
+        <Button asChild>
+          <Link href="/hoje">Ir para hoje</Link>
+        </Button>
+        <Link className="texto-acao" href="/plano">
+          Ver a semana refeita
+        </Link>
+        <Link className="texto-acao" href="/horas">
+          Mudar minhas horas
+        </Link>
+      </div>
       {plano.falta && (
         <Aviso tipo="atencao">
           <p>Não cabe tudo até {diaEMes(plano.prova.data)}.</p>
@@ -97,17 +108,6 @@ function Resumo({ dados, plano, mudanca }: { dados: Dados; plano: Plano; mudanca
           )}
         </section>
       )}
-      <div className="acoes">
-        <Button asChild>
-          <Link href="/hoje">Ir para hoje</Link>
-        </Button>
-        <Link className="texto-acao" href="/plano">
-          Ver a semana refeita
-        </Link>
-        <Link className="texto-acao" href="/horas">
-          Mudar minhas horas
-        </Link>
-      </div>
     </Tela>
   );
 }
@@ -138,7 +138,7 @@ function Assuntos({ titulo, lista }: { titulo: string; lista: { materia: string;
         <li>
           <details open={lista.length <= 5}>
             <summary>
-              <span>{lista.length === 1 ? "1 assunto" : `${lista.length} assuntos`}</span>
+              <span>Ver quais</span>
               <Seta />
             </summary>
             <ul className="dentro">
@@ -167,41 +167,59 @@ function FezENaoMarcou({ dados, dias, nomeDa }: { dados: Dados; dias: { data: Da
     router.push("/hoje");
     anunciar(`${ids.length === 1 ? "1 marcada como feita" : `${ids.length} marcadas como feitas`}. O plano foi ajustado.`);
   }
+  const formulario = (
+    <form onSubmit={(e) => void marcar(e)} className="junto">
+      {dias.map(({ data, tarefas }) => (
+        <fieldset key={data}>
+          <legend className="suave pequeno">
+            Tarefas de {nomeDoDia(data).toLowerCase()}, {diaEMes(data)}
+          </legend>
+          <div className="escolhas">
+            {tarefas.map((t) => (
+              <label key={t.id} className="escolha">
+                <input type="checkbox" className="bolha-campo" name="fiz" value={t.id} onChange={() => setNenhuma(false)} />
+                <span>
+                  {t.assunto}
+                  <br />
+                  <span className="suave pequeno">
+                    {nomeDa(t)}, {tempo(t.minutos)}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+      {nenhuma && (
+        <p className="erro-campo" role="alert">
+          Toque nas que você fez.
+        </p>
+      )}
+      {falhou && <FalhaAoSalvar />}
+      <Button type="submit" variante="contorno" className="respiro">
+        Marcar as que fiz
+      </Button>
+    </form>
+  );
   return (
     <section>
       <h2>Fez alguma e não marcou?</h2>
-      <form onSubmit={(e) => void marcar(e)} className="junto">
-        {dias.map(({ data, tarefas }) => (
-          <fieldset key={data}>
-            <legend className="suave pequeno">
-              Tarefas de {nomeDoDia(data).toLowerCase()}, {diaEMes(data)}
-            </legend>
-            <div className="escolhas">
-              {tarefas.map((t) => (
-                <label key={t.id} className="escolha">
-                  <input type="checkbox" className="bolha-campo" name="fiz" value={t.id} onChange={() => setNenhuma(false)} />
-                  <span>
-                    {t.assunto}
-                    <br />
-                    <span className="suave pequeno">
-                      {nomeDa(t)}, {tempo(t.minutos)}
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        ))}
-        {nenhuma && (
-          <p className="erro-campo" role="alert">
-            Toque nas que você fez.
-          </p>
-        )}
-        {falhou && <FalhaAoSalvar />}
-        <Button type="submit" variante="contorno" className="respiro">
-          Marcar as que fiz
-        </Button>
-      </form>
+      {dias.length === 1 ? (
+        formulario
+      ) : (
+        // Depois de vários dias, a lista é longa: fica fechada, para não esconder o resto.
+        <ul className="linhas">
+          <li>
+            <details>
+              <summary>
+                <span>Ver as tarefas dos dias abertos</span>
+                <Seta />
+              </summary>
+              <div className="dentro">{formulario}</div>
+            </details>
+          </li>
+        </ul>
+      )}
     </section>
   );
 }

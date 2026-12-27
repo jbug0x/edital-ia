@@ -3,27 +3,34 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { FalhaAoSalvar } from "@/components/aviso";
 import { Campo, lerCampo } from "@/components/campo";
 import { ComDados } from "@/components/com-dados";
+import { AvisoDeFalha } from "@/components/falha";
 import { Tela } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
-import type { Dados } from "@/dados/tipos";
+import type { Dados, EditaisDaConta } from "@/dados/tipos";
 import { anunciar } from "@/lib/anunciar";
-import { useFoco, useSalvar } from "@/lib/ganchos";
+import { useExigir, useFoco, useSalvar } from "@/lib/ganchos";
+import { CorrigirCargo } from "@/telas/digitar-edital";
 
 const PASSO = { numero: 1, nome: "cargo" } as const;
 const TITULO = "Para qual cargo você vai estudar?";
 const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-export const TelaCargo = () => <ComDados titulo={TITULO}>{(dados) => <Cargo dados={dados} />}</ComDados>;
+export const TelaCargo = () => <ComDados titulo={TITULO}>{(dados) => (dados.conta ? <CargoDaConta dados={dados} conta={dados.conta} /> : <Cargo dados={dados} />)}</ComDados>;
+
+/** Sem a lista que sai do PDF, a pessoa escreve o cargo. */
+function CargoDaConta({ dados: { edital, respostas }, conta }: { dados: Dados; conta: EditaisDaConta }) {
+  useExigir(conta.aberto !== null, "/enviar");
+  return conta.aberto && <CorrigirCargo conta={conta} cargo={respostas.cargo} orgao={edital.orgao} />;
+}
 
 function Cargo({ dados }: { dados: Dados }) {
   const { edital, respostas, responder } = dados;
   const router = useRouter();
   const focar = useFoco();
-  const { falhou, salvar } = useSalvar();
+  const { falha, salvar } = useSalvar();
   const [busca, setBusca] = useState("");
   const [erro, setErro] = useState<string>();
   const [foraDaLista, setForaDaLista] = useState(false);
@@ -57,7 +64,7 @@ function Cargo({ dados }: { dados: Dados }) {
       <Tela passo={PASSO}>
         <Titulo>Seu cargo não está na lista?</Titulo>
         <p>Escreva o nome como está no edital, e procuramos de novo.</p>
-        {falhou && <FalhaAoSalvar />}
+        <AvisoDeFalha falha={falha} aoSalvar />
         <form onSubmit={usar} noValidate className="pilha">
           <Campo id="cargo" rotulo="Nome do cargo" erro={erro} />
           <Button type="submit">Procurar</Button>
@@ -114,7 +121,7 @@ function Cargo({ dados }: { dados: Dados }) {
             Não achei meu cargo
           </button>
         </p>
-        {falhou && <FalhaAoSalvar />}
+        <AvisoDeFalha falha={falha} aoSalvar />
         <div className="fixo">
           <Button type="submit" largo>
             Usar este cargo

@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 
-import { Tela } from "@/components/tela";
 import { examinarConfiguracao } from "@/servidor/conta/configuracao";
 
 /**
@@ -12,5 +11,5 @@ import { examinarConfiguracao } from "@/servidor/conta/configuracao";
 export default async function LayoutDaConta({ children }: { children: ReactNode }) {
   await connection();
   if (!examinarConfiguracao().configuracao) notFound();
-  return <Tela>{children}</Tela>;
+  return children;
 }

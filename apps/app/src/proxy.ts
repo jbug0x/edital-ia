@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { CABECALHO_DO_CAMINHO } from "./lib/conta";
 import { montarCsp } from "./lib/csp";
 
 /**
@@ -14,10 +15,14 @@ export function proxy(pedido: NextRequest) {
   const csp = montarCsp(randomBytes(16).toString("base64"));
   const headers = new Headers(pedido.headers);
   headers.set("Content-Security-Policy", csp);
+  headers.set(CABECALHO_DO_CAMINHO, pedido.nextUrl.pathname);
   return NextResponse.next({ request: { headers }, headers: { "Content-Security-Policy": csp } });
 }
 
-/** O Next exige a lista escrita aqui. O teste confere se nenhuma página de (conta) ficou de fora. A inicial entra só pelo método. */
+/** O Next exige a lista escrita aqui. O teste confere se nenhuma página de (conta) ou (fluxo) ficou de fora. A inicial entra só pelo método. */
 export const config = {
-  matcher: ["/", "/cadastrar", "/confirmar", "/conta", "/entrar", "/esqueci-a-senha", "/redefinir-senha"],
+  matcher: [
+    "/", "/cadastrar", "/confirmar", "/conta", "/entrar", "/esqueci-a-senha", "/redefinir-senha",
+    "/cargo", "/conferir", "/edital", "/enviar", "/hoje", "/horas", "/lendo", "/nao-cabe", "/o-que-mudou", "/plano", "/plano-pronto", "/quanto-ja-sabe",
+  ],
 };

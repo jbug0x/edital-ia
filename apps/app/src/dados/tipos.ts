@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 
+import type { Falha } from "@/lib/conta";
 import type { DataISO, DiaDaSemana } from "@/lib/tempo";
 
 /*
- * O que as telas leem e gravam. Hoje só existe a implementação de exemplo (dados/exemplo). A do banco entra no
- * lugar dela, em dados/provedor.tsx, sem mexer nas telas. Texto que vem do edital é dado, nunca HTML.
+ * O que as telas leem e gravam. Há duas implementações, escolhidas em dados/provedor.tsx: a da conta (dados/conta),
+ * que usa as rotas da API, e a de exemplo (dados/exemplo). Texto do edital e da pessoa é dado, nunca HTML.
  */
 
 export type Limites = { megabytes: number; paginas: number };
@@ -58,10 +59,12 @@ export type MateriaConferida = Materia & {
 };
 
 export type Edital = {
-  orgao: string;
-  banca: string;
-  totalDePaginas: number;
-  paginas: { banca: number; cargos: number; data: number };
+  /** `null`: não informado. */
+  orgao: string | null;
+  banca: string | null;
+  /** `null`: não houve PDF, e quem digitou tudo foi a pessoa. */
+  totalDePaginas: number | null;
+  paginas: { banca: number | null; cargos: number | null; data: number | null };
   cargos: Cargo[];
   /** Lida, ainda não confirmada (D21). `null`: não encontrada. */
   prova: DataISO | null;
@@ -193,13 +196,15 @@ export type PaginaCitada = {
   imagem: { recorte: ReactNode; inteira: ReactNode } | null;
 };
 
-export type Resultado = { ok: boolean };
+/** Sem `falha`, o motivo comum: não deu para gravar. */
+export type Resultado = { ok: boolean; falha?: Falha };
+
+/** Um edital da conta, na lista. */
+export type EditalNaLista = { id: string; inicio: DataISO | null; orgao: string | null; cargo: string | null; prova: DataISO | null };
 
 type Conteudo = {
+  /** Na conta, é sempre o do servidor. */
   hoje: DataISO;
-  limites: Limites;
-  envio: Envio;
-  leitura: Leitura;
   edital: Edital;
   respostas: Respostas;
   /** `null` até a pessoa montar o plano. */
@@ -210,9 +215,8 @@ type Conteudo = {
 };
 
 type Acoes = {
-  /** Começa um edital novo. Se falhar, o motivo aparece em `envio`. */
-  enviar: (arquivo: File) => Promise<Resultado>;
-  responder: (parte: Partial<Respostas>) => Promise<Resultado>;
+  /** `visto`: as respostas quando a pessoa começou a mexer. Sem ele, valem as da tela de agora. */
+  responder: (parte: Partial<Respostas>, visto?: Respostas) => Promise<Resultado>;
   montarPlano: () => Promise<Resultado>;
   marcar: (tarefa: string) => Promise<Resultado>;
   desfazer: (tarefa: string) => Promise<Resultado>;
@@ -225,5 +229,27 @@ type Acoes = {
 /** Só no modo de exemplo. Fora dele não existe, e as telas não mostram nada disto. */
 export type AtalhosDoExemplo = { avisoDoEnvio: string; enviarSemArquivo: () => void; pularLeitura: () => void };
 
-export type Dados = Conteudo & Acoes & { exemplo?: AtalhosDoExemplo };
-export type EstadoDosDados = { situacao: "carregando" } | { situacao: "erro"; tentarDeNovo: () => void } | { situacao: "pronto"; dados: Dados };
+/** O envio e a leitura do PDF. Por enquanto, só o exemplo tem. */
+export type LeituraDoPdf = {
+  limites: Limites;
+  envio: Envio;
+  leitura: Leitura;
+  /** Começa um edital novo. Se falhar, o motivo aparece em `envio`. */
+  enviar: (arquivo: File) => Promise<Resultado>;
+};
+
+/** Os editais de quem está logado. */
+export type EditaisDaConta = {
+  lista: EditalNaLista[];
+  /** O que está aberto. `null`: ainda não há nenhum. */
+  aberto: string | null;
+  abrir: (id: string) => Promise<Resultado>;
+  apagar: (id: string) => Promise<Resultado>;
+  /** Cria um edital e o abre. */
+  criar: (cargo: string, orgao: string | null) => Promise<Resultado>;
+  /** Corrige o que está aberto. */
+  renomear: (cargo: string, orgao: string | null) => Promise<Resultado>;
+};
+
+export type Dados = Conteudo & Acoes & { exemplo?: AtalhosDoExemplo; pdf?: LeituraDoPdf; conta?: EditaisDaConta };
+export type EstadoDosDados = { situacao: "carregando" } | { situacao: "erro"; falha?: Falha; tentarDeNovo: () => void } | { situacao: "pronto"; dados: Dados };

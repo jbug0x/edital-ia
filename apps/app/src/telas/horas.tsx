@@ -3,15 +3,16 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
-import { Aviso, FalhaAoSalvar } from "@/components/aviso";
+import { Aviso } from "@/components/aviso";
 import { ComDados } from "@/components/com-dados";
+import { AvisoDeFalha } from "@/components/falha";
 import { HorasDoDia } from "@/components/horas";
 import { Tela } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
 import type { Dados } from "@/dados/tipos";
 import { anunciar } from "@/lib/anunciar";
-import { useExigir, useFoco, useSalvar } from "@/lib/ganchos";
+import { useExigir, useFoco, useSalvar, useVisto } from "@/lib/ganchos";
 import { NOME_DO_DIA, tempo, type DiaDaSemana } from "@/lib/tempo";
 
 const TITULO = "Quanto tempo você tem em cada dia?";
@@ -23,7 +24,8 @@ function Horas({ dados }: { dados: Dados }) {
   const { respostas, responder, plano } = dados;
   const router = useRouter();
   const focar = useFoco();
-  const { falhou, salvar } = useSalvar();
+  const { falha, ocupado, salvar } = useSalvar();
+  const { visto, rever } = useVisto(respostas);
   // Vem de "Não cabe": já mostra as horas que resolvem, para a pessoa ajustar antes de aceitar.
   const mais = useSearchParams().get("mais");
   const sugestao = plano?.falta?.sugestoes.find((s) => String(s.aMaisPorSemana) === mais);
@@ -38,7 +40,8 @@ function Horas({ dados }: { dados: Dados }) {
       focar("mais-seg");
       return;
     }
-    if (await salvar(responder({ minutosPorDia: minutos }))) router.push(plano ? "/plano" : "/quanto-ja-sabe");
+    if (await salvar(responder({ minutosPorDia: minutos }, visto))) router.push(plano ? "/plano" : "/quanto-ja-sabe");
+    else rever();
   }
   return (
     <Tela passo={{ numero: 3, nome: "seu tempo" }} aba={plano ? "/plano" : undefined}>
@@ -72,14 +75,19 @@ function Horas({ dados }: { dados: Dados }) {
           Ponha tempo em pelo menos um dia.
         </p>
       )}
-      {falhou && <FalhaAoSalvar />}
+      <AvisoDeFalha falha={falha} aoSalvar />
+      {falha?.codigo === "versao_antiga" && (
+        <button type="button" className="texto-acao" onClick={() => setMinutos(respostas.minutosPorDia)}>
+          Usar as horas do outro aparelho
+        </button>
+      )}
       <div className="fixo linha">
         <p>
           <strong>{total ? tempo(total) : "0h"}</strong>
           <br />
           <span className="suave pequeno">por semana</span>
         </p>
-        <Button onClick={() => void continuar()}>{plano ? "Refazer o plano" : "Continuar"}</Button>
+        <Button ocupado={ocupado} onClick={() => void continuar()}>{plano ? "Refazer o plano" : "Continuar"}</Button>
       </div>
     </Tela>
   );

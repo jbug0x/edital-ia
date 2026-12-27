@@ -46,7 +46,7 @@ function FolhaDasMaterias({ materias, marcada, inteira }: { materias: Materia[];
 /** `comImagem` falso: passaram 7 dias (D1). */
 export function paginaDoExemplo(edital: Edital, dado: string, comImagem: boolean): PaginaCitada | null {
   if (dado === "prova") {
-    if (!edital.prova) return null;
+    if (!edital.prova || !edital.paginas.data) return null;
     return {
       numero: edital.paginas.data,
       trecho: FRASE_DA_DATA,

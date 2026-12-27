@@ -30,16 +30,16 @@ export const TelaPlano = () => (
         <EsqueletoDoMapa />
       </>
     }
-    falhou={(tentarDeNovo) => (
+    falhou={(tentarDeNovo, oQueFazer) => (
       <Aviso tipo="erro" titulo="Não deu para abrir sua semana">
-        <p>Seu plano está salvo. Confira a internet e tente de novo.</p>
+        <p>Seu plano está salvo. {oQueFazer}</p>
         <Button variante="contorno" onClick={tentarDeNovo}>
           Tentar de novo
         </Button>
       </Aviso>
     )}
   >
-    {(dados) => (dados.plano ? <SemanaNoMapa dados={dados} plano={dados.plano} /> : <SemPlano titulo="Plano" />)}
+    {(dados) => (dados.plano ? <SemanaNoMapa dados={dados} plano={dados.plano} /> : <SemPlano titulo="Plano" conta={dados.conta} />)}
   </ComDados>
 );
 

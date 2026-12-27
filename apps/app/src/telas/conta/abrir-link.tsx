@@ -82,7 +82,7 @@ export const TelaConfirmar = () => (
           enviando="Confirmando…"
           errada={{ campo: "senha", texto: "Esta não é a senha do cadastro. Confira e tente de novo." }}
           aoFalhar={aoRecusar}
-          aoConseguir={() => location.replace("/conta")}
+          aoConseguir={() => location.replace("/hoje")}
         >
           {(erros) => <CampoDeSenha id="senha" rotulo="Senha do cadastro" erro={erros.senha} />}
         </FormularioDeConta>

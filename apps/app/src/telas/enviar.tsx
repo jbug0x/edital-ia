@@ -7,16 +7,21 @@ import { Aviso } from "@/components/aviso";
 import { ComDados } from "@/components/com-dados";
 import { Tela } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
-import type { Dados } from "@/dados/tipos";
+import type { Dados, LeituraDoPdf } from "@/dados/tipos";
 import { explicarErro } from "@/lib/erros-de-pdf";
+import { DigitarEdital } from "@/telas/digitar-edital";
 
 const PASSO = { numero: 1, nome: "enviar" } as const;
 
-export const TelaEnviar = () => <ComDados titulo="Envie o edital">{(dados) => <Enviar dados={dados} />}</ComDados>;
+export const TelaEnviar = () => (
+  <ComDados titulo="Seu edital">
+    {(dados) => (dados.pdf ? <Enviar dados={dados} pdf={dados.pdf} /> : dados.conta && <DigitarEdital conta={dados.conta} />)}
+  </ComDados>
+);
 
-function Enviar({ dados }: { dados: Dados }) {
+function Enviar({ dados: { exemplo }, pdf }: { dados: Dados; pdf: LeituraDoPdf }) {
   const router = useRouter();
-  const { envio, limites, exemplo } = dados;
+  const { envio, limites } = pdf;
 
   if (envio.situacao === "enviando") {
     return (
@@ -39,7 +44,7 @@ function Enviar({ dados }: { dados: Dados }) {
     const campo = evento.currentTarget;
     const arquivo = campo.files?.[0];
     if (!arquivo) return;
-    const { ok } = await dados.enviar(arquivo);
+    const { ok } = await pdf.enviar(arquivo);
     campo.value = ""; // deixa escolher o mesmo arquivo de novo
     if (ok) router.push("/lendo");
   }

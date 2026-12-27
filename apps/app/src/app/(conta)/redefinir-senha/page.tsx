@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { Tela } from "@/components/tela";
 import { TelaRedefinir } from "@/telas/conta/abrir-link";
 
 import { LIMITES_DE_SENHA } from "../limites";
@@ -7,5 +8,9 @@ import { LIMITES_DE_SENHA } from "../limites";
 export const metadata: Metadata = { title: "Nova senha" };
 
 export default function Pagina() {
-  return <TelaRedefinir limites={LIMITES_DE_SENHA} />;
+  return (
+    <Tela>
+      <TelaRedefinir limites={LIMITES_DE_SENHA} />
+    </Tela>
+  );
 }

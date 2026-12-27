@@ -11,3 +11,6 @@ export function useEstadoDosDados(): EstadoDosDados {
   if (!estado) throw new Error("A tela precisa estar dentro de <ProvedorDeDados>");
   return estado;
 }
+
+/** Verdadeiro nas telas de quem está logado: a navegação mostra Conta. */
+export const ContextoDaConta = createContext(false);

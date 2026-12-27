@@ -1,17 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
-import { FalhaAoSalvar } from "@/components/aviso";
 import { lerCampo } from "@/components/campo";
 import { ComDados } from "@/components/com-dados";
+import { AvisoDeFalha } from "@/components/falha";
 import { CampoNivel, NIVEIS } from "@/components/nivel";
 import { Tela } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
 import type { Dados, Respostas } from "@/dados/tipos";
-import { useExigir, useSalvar } from "@/lib/ganchos";
+import { useExigir, useSalvar, useVisto } from "@/lib/ganchos";
 
 const TITULO = "Quanto você já sabe de cada matéria?";
 
@@ -20,7 +20,10 @@ export const TelaQuantoJaSabe = () => <ComDados titulo={TITULO}>{(dados) => <Qua
 function QuantoJaSabe({ dados }: { dados: Dados }) {
   const { respostas, responder, montarPlano, plano } = dados;
   const router = useRouter();
-  const { falhou, salvar } = useSalvar();
+  const { falha, ocupado, salvar } = useSalvar();
+  const { visto, rever } = useVisto(respostas);
+  /** Muda para o formulário recomeçar com o que está guardado. */
+  const [vez, setVez] = useState(0);
   useExigir(Object.values(respostas.minutosPorDia).some(Boolean), "/horas");
 
   async function montar(evento: FormEvent<HTMLFormElement>) {
@@ -30,7 +33,8 @@ function QuantoJaSabe({ dados }: { dados: Dados }) {
       const nivel = NIVEIS.find((n) => n === lerCampo(evento.currentTarget, id));
       if (nivel) niveis[id] = nivel;
     }
-    if ((await salvar(responder({ niveis }))) && (await salvar(montarPlano()))) router.push(plano ? "/plano" : "/plano-pronto");
+    if (!(await salvar(responder({ niveis }, visto)))) return rever();
+    if (await salvar(montarPlano())) router.push(plano ? "/plano" : "/plano-pronto");
   }
   return (
     <Tela passo={{ numero: 3, nome: "o que já sabe" }} aba={plano ? "/plano" : undefined}>
@@ -41,14 +45,19 @@ function QuantoJaSabe({ dados }: { dados: Dados }) {
           estudei”.
         </p>
       </div>
-      <form onSubmit={montar} className="pilha">
+      <form key={vez} onSubmit={(e) => void montar(e)} className="pilha">
         <div className="dominios">
           {respostas.materias.map((m) => (
             <CampoNivel key={m.id} materia={m.id} nome={m.nome} inicial={respostas.niveis[m.id]} />
           ))}
         </div>
-        {falhou && <FalhaAoSalvar />}
-        <Button type="submit" largo>
+        <AvisoDeFalha falha={falha} aoSalvar />
+        {falha?.codigo === "versao_antiga" && (
+          <button type="button" className="texto-acao" onClick={() => setVez(vez + 1)}>
+            Usar as respostas do outro aparelho
+          </button>
+        )}
+        <Button type="submit" largo ocupado={ocupado}>
           {plano ? "Refazer o plano" : "Montar meu plano"}
         </Button>
       </form>

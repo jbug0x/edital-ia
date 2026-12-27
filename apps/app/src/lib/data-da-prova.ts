@@ -1,4 +1,4 @@
-import { LIMITES } from "@edital/cronograma";
+import { LIMITES } from "./limites";
 
 import { diasEntre, dois, emUtc, type DataISO } from "./tempo";
 

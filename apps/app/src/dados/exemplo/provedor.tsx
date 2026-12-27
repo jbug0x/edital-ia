@@ -21,7 +21,7 @@ const LIMITES: Limites = { megabytes: 50, paginas: 300 };
 
 function leituraDe(etapa: Leitura["etapa"], cena: Cena): Leitura {
   if (etapa !== "paginas") return { etapa };
-  return { etapa, lidas: cena.escaneado ? 9 : 42, total: cena.edital.totalDePaginas, escaneado: cena.escaneado };
+  return { etapa, lidas: cena.escaneado ? 9 : 42, total: cena.edital.totalDePaginas ?? 0, escaneado: cena.escaneado };
 }
 
 function montarEstado(loja: Loja, guardado: Guardado): EstadoDosDados {
@@ -33,20 +33,22 @@ function montarEstado(loja: Loja, guardado: Guardado): EstadoDosDados {
     situacao: "pronto",
     dados: {
       hoje: guardado.hoje,
-      limites: LIMITES,
       edital: cena.edital,
-      leitura: leituraDe(etapa, cena),
-      envio,
       respostas,
       plano: montarPlano(guardado),
       progresso: { feitas: guardado.registros.map((r) => r.tarefa.id), naFrente: guardado.naFrente },
       paginaDe: (dado) => paginaDoExemplo(cena.edital, dado, cena.comImagens),
-      // Só olha o nome e o tamanho. O arquivo não sobe, não é lido e não é guardado.
-      enviar: async (arquivo) => {
-        const codigo = recusarArquivo(arquivo, LIMITES);
-        if (!codigo) return mudar(comecar);
-        await mudar(() => ({ envio: { situacao: "erro", codigo } }));
-        return { ok: false };
+      pdf: {
+        limites: LIMITES,
+        leitura: leituraDe(etapa, cena),
+        envio,
+        // Só olha o nome e o tamanho. O arquivo não sobe, não é lido e não é guardado.
+        enviar: async (arquivo) => {
+          const codigo = recusarArquivo(arquivo, LIMITES);
+          if (!codigo) return mudar(comecar);
+          await mudar(() => ({ envio: { situacao: "erro", codigo } }));
+          return { ok: false };
+        },
       },
       responder: (parte) =>
         mudar((g) => ({

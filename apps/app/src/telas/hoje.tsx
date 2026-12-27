@@ -5,6 +5,7 @@ import { useRef, useState, type ReactNode } from "react";
 
 import { Aviso } from "@/components/aviso";
 import { ComDados } from "@/components/com-dados";
+import { SaidaDaFalha } from "@/components/falha";
 import { dizerTipo, LinhaDeTarefa, LinhaFeita } from "@/components/linha-de-tarefa";
 import { MapaDaSemana } from "@/components/mapa-da-semana";
 import { Bolha, Capsula, Selo } from "@/components/sinais";
@@ -13,6 +14,7 @@ import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
 import type { Dados, Dia, Plano, Resultado, Tarefa } from "@/dados/tipos";
 import { anunciar } from "@/lib/anunciar";
+import { dizerFalhaAoSalvar, SEM_INTERNET, type Falha } from "@/lib/conta";
 import { useFoco } from "@/lib/ganchos";
 import { dizerAbertos } from "@/lib/mudanca";
 import { ehRevisao, separarDia, somarMinutos } from "@/lib/progresso";
@@ -38,14 +40,14 @@ export const TelaHoje = () => (
         </div>
       </div>
     }
-    falhou={(tentarDeNovo) => (
+    falhou={(tentarDeNovo, oQueFazer) => (
       <Fixa titulo="Não deu para abrir seu dia" alerta>
-        <p>Seu plano e seu progresso estão salvos. Confira a internet e tente de novo.</p>
+        <p>Seu plano e seu progresso estão salvos. {oQueFazer}</p>
         <Button onClick={tentarDeNovo}>Tentar de novo</Button>
       </Fixa>
     )}
   >
-    {(dados) => (dados.plano ? <Hoje dados={dados} plano={dados.plano} /> : <SemPlano titulo="Hoje" />)}
+    {(dados) => (dados.plano ? <Hoje dados={dados} plano={dados.plano} /> : <SemPlano titulo="Hoje" conta={dados.conta} />)}
   </ComDados>
 );
 
@@ -138,14 +140,14 @@ function DiaDeEstudo({ dados, plano, dia, amanha }: { dados: Dados; plano: Plano
   const focar = useFoco();
   const [enchendo, setEnchendo] = useState(false);
   const [mexeu, setMexeu] = useState(false);
-  /** O que falhou ao salvar. */
-  const [falha, setFalha] = useState<"marcar" | "outra" | null>(null);
+  /** O que falhou ao salvar, e por quê. */
+  const [falha, setFalha] = useState<{ tipo: "marcar" | "outra"; motivo: Falha } | null>(null);
   const marcando = useRef(false);
   const nomeDa = (t: Tarefa) => plano.materias.find((m) => m.id === t.materia)?.nome ?? "";
 
   async function gravar(gravacao: Promise<Resultado>, tipo: "marcar" | "outra") {
-    const { ok } = await gravacao;
-    setFalha(ok ? null : tipo);
+    const { ok, falha: motivo = SEM_INTERNET } = await gravacao;
+    setFalha(ok ? null : { tipo, motivo });
     if (ok) {
       setMexeu(true);
       focar("agora");
@@ -197,13 +199,13 @@ function DiaDeEstudo({ dados, plano, dia, amanha }: { dados: Dados; plano: Plano
           </div>
           {falha && (
             <p role="alert" className="falhou">
-              <strong>Não deu para salvar.</strong> Confira a internet e toque de novo.
+              <strong>{dizerFalhaAoSalvar(falha.motivo).titulo}.</strong> {dizerFalhaAoSalvar(falha.motivo).texto} <SaidaDaFalha falha={falha.motivo} aoSalvar />
             </p>
           )}
           {agora && (
             <button type="button" className="botao marcar" onClick={() => void marcar(agora)}>
               <Bolha cheia={enchendo} />
-              <span>{falha === "marcar" ? "Tentar de novo" : "Marcar como feita"}</span>
+              <span>{falha?.tipo === "marcar" ? "Tentar de novo" : "Marcar como feita"}</span>
             </button>
           )}
         </section>

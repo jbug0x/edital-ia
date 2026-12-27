@@ -1,37 +1,152 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 
 import { Aviso } from "@/components/aviso";
 import { CampoDeSenha } from "@/components/campo-de-senha";
-import { AvisoDeFalha, FormularioDeConta } from "@/components/formulario-de-conta";
+import { AvisoDeFalha } from "@/components/falha";
+import { FormularioDeConta } from "@/components/formulario-de-conta";
+import { LinkComRecarga } from "@/components/link-com-recarga";
+import { Tela } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
 import { Seta } from "@/components/sinais";
-import { pedir, type Falha } from "@/lib/conta";
-import { useFoco } from "@/lib/ganchos";
+import { chamar, pedir, type Falha } from "@/lib/conta";
+import { useFoco, useOutraTela } from "@/lib/ganchos";
 import type { LimitesDeSenha } from "@/lib/senha";
 
-export const TelaConta = ({ email, limites }: { email: string; limites: LimitesDeSenha }) => (
-  <>
-    <Titulo>Conta</Titulo>
-    <section>
-      <h2>Seus dados</h2>
-      <dl className="linhas">
-        <div>
-          <dt>E-mail</dt>
-          <dd className="quebra">{email}</dd>
-        </div>
-      </dl>
-    </section>
-    <TrocarSenha email={email} limites={limites} />
-    <Sair />
-  </>
-);
+export function TelaConta({ email, limites }: { email: string; limites: LimitesDeSenha }) {
+  const [excluida, setExcluida] = useState(false);
+  /** Um formulário por vez: os dois têm o campo da senha atual. */
+  const [aberto, setAberto] = useState<"senha" | "excluir" | null>(null);
+  const dobra = (nome: "senha" | "excluir") => ({
+    aberto: aberto === nome,
+    aoMudar: (abrir: boolean) => setAberto((atual) => (abrir ? nome : atual === nome ? null : atual)),
+  });
+  if (excluida) return <ContaExcluida />;
+  return (
+    <Tela aba="/conta">
+      <Titulo>Conta</Titulo>
+      <section>
+        <h2>Seus dados</h2>
+        <dl className="linhas">
+          <div>
+            <dt>E-mail</dt>
+            <dd className="quebra">{email}</dd>
+          </div>
+        </dl>
+        <BaixarDados />
+      </section>
+      <TrocarSenha {...dobra("senha")} email={email} limites={limites} />
+      <Sair />
+      <ExcluirConta {...dobra("excluir")} email={email} aoExcluir={() => setExcluida(true)} />
+    </Tela>
+  );
+}
 
-function TrocarSenha({ email, limites }: { email: string; limites: LimitesDeSenha }) {
+/** Tudo que a pessoa pôs na conta, em um arquivo (LGPD). */
+function BaixarDados() {
+  const [ocupado, setOcupado] = useState(false);
+  const [falha, setFalha] = useState<Falha | null>(null);
+  const [baixou, setBaixou] = useState(false);
+  async function baixar() {
+    setOcupado(true);
+    setBaixou(false);
+    const resposta = await chamar<unknown>("/api/conta/exportar");
+    setOcupado(false);
+    setFalha(resposta.ok ? null : resposta.falha);
+    if (!resposta.ok) return;
+    const endereco = URL.createObjectURL(new Blob([JSON.stringify(resposta.dados, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = endereco;
+    link.download = "meus-dados.json";
+    link.click();
+    // Alguns navegadores só começam a baixar depois do clique.
+    setTimeout(() => URL.revokeObjectURL(endereco), 60_000);
+    setBaixou(true);
+  }
+  return (
+    <div className="pilha respiro">
+      <p>Baixe um arquivo com o que está na sua conta: e-mail, editais, respostas e o que você marcou como feito.</p>
+      <AvisoDeFalha falha={falha} />
+      <Button variante="contorno" ocupado={ocupado} onClick={() => void baixar()}>
+        Baixar meus dados
+      </Button>
+      <p role="status" className="suave pequeno">
+        {baixou && "Pronto. O arquivo se chama meus-dados.json."}
+      </p>
+    </div>
+  );
+}
+
+type PropsDaDobra = { aberto: boolean; aoMudar: (aberto: boolean) => void };
+/** Um formulário que só abre quando a pessoa pede. */
+function Dobra({ titulo, aberto, aoMudar, children }: PropsDaDobra & { titulo: string; children: ReactNode }) {
+  const dobra = useRef<HTMLDetailsElement>(null);
+  // O navegador abre a dobra sozinho: quem tocou antes de o React chegar também vê o formulário.
+  const conferir = useEffectEvent(() => {
+    if (dobra.current?.open) aoMudar(true);
+  });
+  useEffect(() => conferir(), []);
+  return (
+    <ul className="linhas">
+      <li>
+        <details ref={dobra} suppressHydrationWarning open={aberto} onToggle={(e) => aoMudar(e.currentTarget.open)}>
+          <summary>
+            <span>{titulo}</span>
+            <Seta />
+          </summary>
+          {aberto && children}
+        </details>
+      </li>
+    </ul>
+  );
+}
+
+const ERRADA = { campo: "senhaAtual", texto: "Esta não é a sua senha atual. Confira e tente de novo." } as const;
+
+function ExcluirConta({ email, aoExcluir, ...dobra }: PropsDaDobra & { email: string; aoExcluir: () => void }) {
+  return (
+    <section>
+      <h2>Excluir a conta</h2>
+      <Dobra titulo="Quero excluir minha conta" {...dobra}>
+        <div className="dentro pilha">
+          <Aviso tipo="atencao">
+            <p>A conta, os editais, os planos e o que você marcou como feito são apagados na hora, sem volta. Se quiser guardar algo, baixe seus dados antes.</p>
+          </Aviso>
+          <FormularioDeConta rota="excluir" campos={["senhaAtual"]} rotulo="Excluir minha conta para sempre" enviando="Excluindo…" errada={ERRADA} aoConseguir={aoExcluir}>
+            {(erros) => (
+              <>
+                <input type="email" name="conta" autoComplete="username" value={email} readOnly hidden />
+                <CampoDeSenha id="senhaAtual" rotulo="Digite sua senha para confirmar" erro={erros.senhaAtual} />
+              </>
+            )}
+          </FormularioDeConta>
+        </div>
+      </Dobra>
+    </section>
+  );
+}
+
+const EXCLUIDA = "Conta excluída";
+function ContaExcluida() {
+  useOutraTela(EXCLUIDA);
+  return (
+    <Tela>
+      <Titulo>{EXCLUIDA}</Titulo>
+      <p>Seu e-mail, seus editais e seu progresso foram apagados.</p>
+      {/* Carrega a página inteira, para nada da conta ficar na memória. */}
+      <p>
+        <LinkComRecarga className="texto-acao" href="/">
+          Ir para o início
+        </LinkComRecarga>
+      </p>
+    </Tela>
+  );
+}
+
+function TrocarSenha({ email, limites, aberto, aoMudar }: PropsDaDobra & { email: string; limites: LimitesDeSenha }) {
   const [trocas, setTrocas] = useState(0);
-  const [aberto, setAberto] = useState(false);
   const focar = useFoco();
   return (
     <section>
@@ -41,41 +156,32 @@ function TrocarSenha({ email, limites }: { email: string; limites: LimitesDeSenh
           <p>Senha trocada. Os outros aparelhos saíram da conta.</p>
         </Aviso>
       )}
-      <ul className="linhas">
-        <li>
-          <details open={aberto} onToggle={(e) => setAberto(e.currentTarget.open)}>
-            <summary>
-              <span>Trocar a senha</span>
-              <Seta />
-            </summary>
-            {/* A key esvazia o formulário depois da troca. */}
-            <div className="dentro" key={trocas}>
-              <FormularioDeConta
-                rota="trocar-senha"
-                campos={["senhaAtual", "senhaNova"]}
-                limites={limites}
-                rotulo="Trocar a senha"
-                enviando="Trocando…"
-                errada={{ campo: "senhaAtual", texto: "Esta não é a sua senha atual. Confira e tente de novo." }}
-                aoConseguir={() => {
-                  setTrocas(trocas + 1);
-                  setAberto(false);
-                  focar("trocada");
-                }}
-              >
-                {(erros) => (
-                  <>
-                    {/* Diz ao gerenciador de senhas de quem é a senha nova. */}
-                    <input type="email" name="conta" autoComplete="username" value={email} readOnly hidden />
-                    <CampoDeSenha id="senhaAtual" rotulo="Senha atual" erro={erros.senhaAtual} />
-                    <CampoDeSenha id="senhaNova" rotulo="Nova senha" limites={limites} erro={erros.senhaNova} />
-                  </>
-                )}
-              </FormularioDeConta>
-            </div>
-          </details>
-        </li>
-      </ul>
+      <Dobra titulo="Trocar a senha" aberto={aberto} aoMudar={aoMudar}>
+        <div className="dentro">
+          <FormularioDeConta
+            rota="trocar-senha"
+            campos={["senhaAtual", "senhaNova"]}
+            limites={limites}
+            rotulo="Trocar a senha"
+            enviando="Trocando…"
+            errada={ERRADA}
+            aoConseguir={() => {
+              setTrocas(trocas + 1);
+              aoMudar(false);
+              focar("trocada");
+            }}
+          >
+            {(erros) => (
+              <>
+                {/* Diz ao gerenciador de senhas de quem é a senha nova. */}
+                <input type="email" name="conta" autoComplete="username" value={email} readOnly hidden />
+                <CampoDeSenha id="senhaAtual" rotulo="Senha atual" erro={erros.senhaAtual} />
+                <CampoDeSenha id="senhaNova" rotulo="Nova senha" limites={limites} erro={erros.senhaNova} />
+              </>
+            )}
+          </FormularioDeConta>
+        </div>
+      </Dobra>
     </section>
   );
 }
@@ -95,7 +201,7 @@ function Sair() {
   return (
     <section className="pilha">
       <h2>Sair</h2>
-      {falha && <AvisoDeFalha falha={falha} />}
+      <AvisoDeFalha falha={falha} />
       <Button variante="contorno" ocupado={ocupado} onClick={() => void sair("sair")}>
         Sair deste aparelho
       </Button>

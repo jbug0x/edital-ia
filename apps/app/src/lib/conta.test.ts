@@ -3,16 +3,22 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { novoToken } from "@edital/banco/contas";
 import { CODIGOS } from "../servidor/conta/erros";
+import { CODIGOS as DOS_EDITAIS } from "../servidor/editais/erros";
 
-import { destinoSeguro, dizerCampo, dizerFalha, lerToken, pedir } from "./conta";
+import { destinoSeguro, DESTINOS, dizerCampo, dizerFalha, dizerFalhaAoSalvar, lerToken, pedir } from "./conta";
 
 describe("textos dos erros", () => {
   const falha = (codigo: string, esperarS = 90) => dizerFalha({ codigo: codigo as "ocupado", esperarS });
   it("todo código do servidor tem título e o que fazer, sem palavra proibida", () => {
-    for (const codigo of [...Object.keys(CODIGOS), "sem_internet"]) {
+    for (const codigo of [...Object.keys(CODIGOS), ...Object.keys(DOS_EDITAIS), "sem_internet"]) {
       const { titulo, texto } = falha(codigo);
       expect(titulo && texto, codigo).toBeTruthy();
       expect(`${titulo} ${texto}`, codigo).not.toMatch(/ops|desculp|inválid|_/i);
+    }
+  });
+  it("ao salvar, diz que a mudança não ficou salva", () => {
+    for (const codigo of ["sem_internet", "sem_sessao", "muitas_tentativas", "versao_antiga"] as const) {
+      expect(dizerFalhaAoSalvar({ codigo, campos: {}, esperarS: 90 }).texto, codigo).toMatch(/não foi salva/);
     }
   });
   it("diz a espera em minutos, para cima", () => {
@@ -60,12 +66,14 @@ it("lê o token do link e recusa o que não é token", () => {
 
 it("a volta só aceita caminho da lista", () => {
   for (const volta of [undefined, "", "https://exemplo.test", "//exemplo.test", "/\\exemplo.test", "/conta?x=1", "/api/saude", ["/conta", "//x"]]) {
-    expect(destinoSeguro(volta)).toBe("/conta");
+    expect(destinoSeguro(volta)).toBe("/hoje");
   }
 });
 
-it("toda página de (conta) passa pelo proxy que põe o nonce", async () => {
+it("toda página de (conta) e de (fluxo) passa pelo proxy que põe o nonce", async () => {
   const { config } = await import("../proxy");
-  const pastas = readdirSync(new URL("../app/(conta)", import.meta.url), { withFileTypes: true }).filter((x) => x.isDirectory());
-  expect(pastas.map((p) => `/${p.name}`).sort()).toEqual(config.matcher.filter((c) => c !== "/").sort());
+  const pastas = ["(conta)", "(fluxo)"].flatMap((grupo) => readdirSync(new URL(`../app/${grupo}`, import.meta.url), { withFileTypes: true }).filter((x) => x.isDirectory()));
+  const paginas = pastas.map((p) => `/${p.name}`).sort();
+  expect(paginas).toEqual(config.matcher.filter((c) => c !== "/").sort());
+  expect(DESTINOS.filter((d) => !paginas.includes(d)), "a volta só leva a página que existe").toEqual([]);
 });

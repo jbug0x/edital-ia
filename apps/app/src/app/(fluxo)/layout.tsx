@@ -1,11 +1,23 @@
-import { notFound } from "next/navigation";
+import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
 import type { ReactNode } from "react";
 
 import { exemploLigado } from "@/dados/modo-exemplo";
 import { ProvedorDeDados } from "@/dados/provedor";
+import { CABECALHO_DO_CAMINHO, paraEntrar } from "@/lib/conta";
+import { examinarConfiguracao } from "@/servidor/conta/configuracao";
+import { obterConta } from "@/servidor/conta/sessao";
 
-/** Enquanto não há dados de verdade, estas rotas só existem no modo de exemplo. */
-export default function LayoutDoFluxo({ children }: { children: ReactNode }) {
-  if (!exemploLigado()) notFound();
-  return <ProvedorDeDados>{children}</ProvedorDeDados>;
+/**
+ * Quem entrou usa os dados da conta. Quem não entrou vê o exemplo fictício, se estiver ligado, ou vai entrar.
+ * Nada da pessoa sai daqui: as telas pedem à API, que confere a sessão a cada pedido.
+ */
+export default async function LayoutDoFluxo({ children }: { children: ReactNode }) {
+  await connection();
+  const contasLigadas = Boolean(examinarConfiguracao().configuracao);
+  if (contasLigadas && (await obterConta())) return <ProvedorDeDados daConta>{children}</ProvedorDeDados>;
+  if (exemploLigado()) return <ProvedorDeDados daConta={false}>{children}</ProvedorDeDados>;
+  if (!contasLigadas) notFound();
+  redirect(paraEntrar((await headers()).get(CABECALHO_DO_CAMINHO) ?? undefined));
 }

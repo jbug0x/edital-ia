@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
 
+import { Tela } from "@/components/tela";
 import { TelaConfirmar } from "@/telas/conta/abrir-link";
 
 export const metadata: Metadata = { title: "Confirmar e-mail" };
 
 export default function Pagina() {
-  return <TelaConfirmar />;
+  return (
+    <Tela>
+      <TelaConfirmar />
+    </Tela>
+  );
 }

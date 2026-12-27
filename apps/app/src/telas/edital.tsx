@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { ComDados } from "@/components/com-dados";
 import { dizerAssuntos, dizerQuestoes, dizerValor } from "@/components/dado-do-edital";
+import { SeusEditais } from "@/components/seus-editais";
 import { Selo, Seta } from "@/components/sinais";
 import { Tela } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
@@ -14,20 +15,22 @@ import { SemPlano } from "@/telas/sem-plano";
 
 export const TelaEdital = () => (
   <ComDados titulo="Edital" aba="/edital">
-    {(dados) => (dados.plano ? <Edital dados={dados} prova={dados.plano.prova} /> : <SemPlano titulo="Edital" />)}
+    {(dados) => (dados.plano ? <Edital dados={dados} prova={dados.plano.prova} /> : <SemPlano titulo="Edital" conta={dados.conta} comLista />)}
   </ComDados>
 );
 
-const Pagina = ({ numero }: { numero: number }) => <span className="suave">(página&nbsp;{numero})</span>;
+const Pagina = ({ numero }: { numero: number | null }) => numero !== null && <span className="suave">(página&nbsp;{numero})</span>;
 
 function Edital({ dados, prova }: { dados: Dados; prova: Prova }) {
   const { edital, respostas } = dados;
   const { materias } = respostas;
+  // Sem PDF, ninguém procurou: o que falta não é "não encontrado", e a linha não aparece.
+  const digitado = edital.totalDePaginas === null;
   const cargo = edital.cargos.find((c) => c.nome === respostas.cargo);
   const questoes = materias.every((m) => m.questoes !== null) ? materias.reduce((soma, m) => soma + (m.questoes ?? 0), 0) : null;
   const assuntos = materias.reduce((soma, m) => soma + m.assuntos.length, 0);
 
-  const linhas: [string, ReactNode][] = [
+  const doEdital: [string, ReactNode][] = [
     [
       "Data da prova",
       <>
@@ -44,18 +47,19 @@ function Edital({ dados, prova }: { dados: Dados; prova: Prova }) {
         )}
       </>,
     ],
-    ["Banca", <>{edital.banca} <Pagina numero={edital.paginas.banca} /></>],
+    ["Banca", <>{edital.banca ?? "não encontrada no edital"} <Pagina numero={edital.paginas.banca} /></>],
     [
       "Escolaridade e vagas",
       cargo ? <>{cargo.escolaridade}, {cargo.vagas} vagas <Pagina numero={edital.paginas.cargos} /></> : "não encontrado no edital",
     ],
     ["Mínimo de pontos por matéria", edital.minimoPorMateria ?? "não encontrado no edital"],
   ];
+  const linhas = digitado ? doEdital.slice(0, 1) : doEdital;
   return (
     <Tela aba="/edital">
       <div className="junto">
-        <Titulo>{edital.orgao}</Titulo>
-        <p>{respostas.cargo}</p>
+        <Titulo>{edital.orgao ?? respostas.cargo}</Titulo>
+        {edital.orgao && <p>{respostas.cargo}</p>}
       </div>
       <dl className="linhas">
         {linhas.map(([nome, valor]) => (
@@ -102,6 +106,7 @@ function Edital({ dados, prova }: { dados: Dados; prova: Prova }) {
           Corrigir algum dado
         </Link>
       </p>
+      {dados.conta && <SeusEditais conta={dados.conta} />}
     </Tela>
   );
 }

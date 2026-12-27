@@ -29,9 +29,38 @@ npm.cmd run dev                 # site em http://localhost:3000
 docker compose stop             # para o Postgres e guarda os dados
 ```
 
-As telas do fluxo usam dados fictícios enquanto o banco e a IA não estão ligados. Elas só abrem com `DADOS_DE_EXEMPLO=1` no `.env`, e só no `npm.cmd run dev`. Se o seu `.env` já existia, acrescente essa linha e reinicie o site.
+As telas do fluxo têm dois modos:
+- **Com conta:** depois de entrar, tudo fica guardado no Postgres. É o roteiro abaixo.
+- **Sem conta:** com `DADOS_DE_EXEMPLO=1` no `.env`, elas mostram um edital fictício, só no `npm.cmd run dev`. A faixa "Dados de exemplo" no topo abre os controles. Para voltar ao exemplo, saia da conta.
 
 O cadastro não envia e-mail de verdade: a mensagem fica em `apps/app/emails-locais`. Abra o site por `http://localhost:3000`, e não por `127.0.0.1`. As contas pedem `URL_DO_SITE` e `ENVIO_DE_EMAIL` no `.env`, com os valores do `.env.example`.
+
+## Testar com a sua conta
+*(Roteiro não testado no Windows. O mesmo caminho passou no Linux, em teste automático no build de produção.)*
+
+1. Na primeira vez, siga "Antes de começar" e "Preparar". Depois, abra o Docker Desktop, espere ele iniciar e rode:
+
+   ```powershell
+   docker compose up -d --wait
+   npm.cmd run banco:migrar
+   npm.cmd run dev
+   ```
+
+   Só o Postgres roda no Docker. Com 8 GB de RAM, não suba o leitor nem o perfil completo junto.
+2. Abra `http://localhost:3000/cadastrar` e crie a conta. Pode usar um e-mail inventado, como `eu@teste.example`. A senha tem 15 caracteres ou mais.
+3. Em outra janela do PowerShell, na pasta do projeto, abra a mensagem mais nova e copie o link inteiro para o navegador:
+
+   ```powershell
+   Get-ChildItem apps\app\emails-locais | Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content -Encoding utf8
+   ```
+
+4. Confirme com a mesma senha. O site abre em Hoje, ainda sem plano.
+5. Toque em "Digitar os dados do edital". O site ainda não lê PDF: informe o cargo, a data da prova e as matérias, com um assunto por linha.
+6. Informe as horas, o que já sabe e monte o plano. Marque uma tarefa e recarregue a página: ela continua feita.
+7. Para fazer o papel do segundo aparelho, abra uma janela anônima, entre com a mesma conta e deixe as duas em "Mudar minhas horas". Mude a segunda-feira nas duas. A segunda a salvar recebe um aviso e nada é apagado.
+8. Em Conta, baixe seus dados e, se quiser, exclua a conta. A exclusão pede a senha e não tem volta.
+
+No fim, feche o site com `Ctrl+C` e rode `docker compose stop`. Os dados continuam lá na próxima vez.
 
 O worker e o leitor só são necessários para mexer na fila. O leitor usa programas que não existem no Windows (poppler e tesseract), por isso roda em container. O worker roda em uma janela, com o leitor já no ar:
 

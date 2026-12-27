@@ -1,8 +1,11 @@
-import { LIMITES } from "@edital/cronograma";
+import { LIMITES } from "./limites";
 
 import type { Assunto, MateriaConferida } from "@/dados/tipos";
 
 const grande = (maximo: number) => `Use um número até ${maximo.toLocaleString("pt-BR")}.`;
+
+/** O banco recusa o caractere nulo e meio par de UTF-16, que podem vir num texto colado. */
+export const limparTexto = (texto: string) => texto.replaceAll("\0", "").replace(/\p{Surrogate}/gu, "").trim();
 
 /** Aceita vírgula ou ponto: "1,5" vira 1.5. Outra coisa vira NaN. */
 export const lerNumero = (texto: string) =>
@@ -20,14 +23,24 @@ export const lerPeso = (texto: string): { peso: number } | { erro: string } => {
 export const semPesoAResponder = (materias: readonly MateriaConferida[]) =>
   materias.filter((m) => m.peso === null && !m.pesoDispensado);
 
-export type ErrosDaMateria = Partial<Record<"nome" | "questoes" | "peso", string>>;
+export type ErrosDaMateria = Partial<Record<"nome" | "questoes" | "peso" | "assuntos", string>>;
+
+const linhas = (texto: string) => texto.split(/\r?\n/).map(limparTexto);
+/** O que não cabe na lista colada. `outros`: os assuntos das outras matérias. */
+export function erroNosAssuntos(texto: string, outros: number): string | undefined {
+  const lidas = linhas(texto);
+  const longa = lidas.findIndex((l) => l.length > LIMITES.letras);
+  if (longa >= 0) return `A linha ${longa + 1} é longa demais. Ponha um assunto em cada linha.`;
+  const total = outros + lidas.filter(Boolean).length;
+  if (total > LIMITES.assuntos) return `São ${total.toLocaleString("pt-BR")} assuntos no edital, e cabem ${LIMITES.assuntos.toLocaleString("pt-BR")}. Junte alguns.`;
+}
 
 /**
  * Um assunto por linha. O id guarda o progresso, então o mesmo nome mantém o seu. Se a quantidade não mudou, a linha
  * trocada é uma correção, e também mantém.
  */
 export function lerAssuntos(texto: string, antigos: readonly Assunto[], novoId: () => string): Assunto[] {
-  const nomes = texto.split("\n").map((a) => a.trim()).filter(Boolean);
+  const nomes = linhas(texto).filter(Boolean);
   const livres = [...antigos];
   const iguais = nomes.map((nome) => {
     const i = livres.findIndex((a) => a.nome === nome);
@@ -40,7 +53,7 @@ export function lerAssuntos(texto: string, antigos: readonly Assunto[], novoId: 
 /** Confere o formulário de uma matéria. Em branco quer dizer que o edital não informa. */
 export function lerMateria(campos: { nome: string; questoes: string; peso: string }) {
   const erros: ErrosDaMateria = {};
-  const nome = campos.nome.trim();
+  const nome = limparTexto(campos.nome);
   const questoes = campos.questoes.trim() ? lerNumero(campos.questoes) : null;
   const peso = campos.peso.trim() ? lerNumero(campos.peso) : null;
   if (!nome) erros.nome = "Informe o nome da matéria.";

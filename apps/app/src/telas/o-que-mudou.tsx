@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 
-import { Aviso, FalhaAoSalvar } from "@/components/aviso";
+import { Aviso } from "@/components/aviso";
 import { ComDados } from "@/components/com-dados";
+import { AvisoDeFalha } from "@/components/falha";
 import { Seta } from "@/components/sinais";
 import { Tela } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
@@ -157,7 +158,7 @@ function Assuntos({ titulo, lista }: { titulo: string; lista: { materia: string;
 
 function FezENaoMarcou({ dados, dias, nomeDa }: { dados: Dados; dias: { data: DataISO; tarefas: Tarefa[] }[]; nomeDa: (t: Tarefa) => string }) {
   const router = useRouter();
-  const { falhou, salvar } = useSalvar();
+  const { falha, salvar } = useSalvar();
   const [nenhuma, setNenhuma] = useState(false);
   async function marcar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -195,7 +196,7 @@ function FezENaoMarcou({ dados, dias, nomeDa }: { dados: Dados; dias: { data: Da
           Toque nas que você fez.
         </p>
       )}
-      {falhou && <FalhaAoSalvar />}
+      <AvisoDeFalha falha={falha} aoSalvar />
       <Button type="submit" variante="contorno" className="respiro">
         Marcar as que fiz
       </Button>

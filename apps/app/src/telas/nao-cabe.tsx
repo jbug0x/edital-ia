@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { Aviso, FalhaAoSalvar } from "@/components/aviso";
+import { Aviso } from "@/components/aviso";
 import { ComDados } from "@/components/com-dados";
 import { dizerAssuntos, dizerValor } from "@/components/dado-do-edital";
+import { AvisoDeFalha } from "@/components/falha";
 import { Seta } from "@/components/sinais";
 import { Tela } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
@@ -19,7 +20,7 @@ export const TelaNaoCabe = () => <ComDados titulo="Seu plano">{(dados) => <NaoCa
 function NaoCabe({ dados }: { dados: Dados }) {
   const { plano, respostas, responder } = dados;
   const router = useRouter();
-  const { falhou, salvar } = useSalvar();
+  const { falha, salvar } = useSalvar();
   // Sem plano, /plano-pronto manda para o passo que falta.
   useExigir(Boolean(plano?.falta), "/plano-pronto");
   if (!plano?.falta) return null;
@@ -82,7 +83,7 @@ function NaoCabe({ dados }: { dados: Dados }) {
             );
           })}
         </ul>
-        {falhou && <FalhaAoSalvar />}
+        <AvisoDeFalha falha={falha} aoSalvar />
         <Button onClick={() => void seguir()}>Seguir com o mais importante</Button>
       </section>
     </Tela>

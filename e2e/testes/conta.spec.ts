@@ -5,6 +5,7 @@ import {
   criarConta, lerLink, lerMensagem, novoEmail, OUTRA_SENHA, pedirPelaApi, SENHA, vencerLinks, zerarLimitesDoEndereco,
 } from "../contas.ts";
 
+const TELAS_LOGADAS = ["/conta", "/hoje", "/conferir"];
 const TELAS_ABERTAS = ["/cadastrar", "/confirmar", "/entrar", "/esqueci-a-senha", "/redefinir-senha"];
 // Um de cada vez em cada projeto: o cálculo da senha pesa, e muitos juntos responderiam "ocupado".
 test.describe.configure({ mode: "default" });
@@ -94,15 +95,18 @@ test("cadastrar, confirmar, sair, entrar e trocar a senha", async ({ page, conte
   await expect(senha(page, "Senha do cadastro")).toBeFocused();
   await senha(page, "Senha do cadastro").fill(SENHA);
   await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/hoje");
+  await page.getByRole("banner").getByRole("link", { name: "Conta" }).click();
   await expect(page).toHaveURL("/conta");
   await expect(page.getByRole("main")).toContainText(email);
   await semDefeito(page, "conta");
 
-  // Logado, entrar e cadastrar levam para a conta.
+  // Logado, entrar e cadastrar levam para o plano.
   for (const caminho of ["/entrar", "/cadastrar", "/entrar?volta=https://exemplo.test"]) {
     await page.goto(caminho);
-    await expect(page).toHaveURL("/conta");
+    await expect(page).toHaveURL("/hoje");
   }
+  await page.goto("/conta");
 
   await page.getByText("Trocar a senha").first().click();
   await senha(page, "Senha atual").fill("não é a senha atual");
@@ -120,9 +124,10 @@ test("cadastrar, confirmar, sair, entrar e trocar a senha", async ({ page, conte
   await botao(page, "Sair deste aparelho").click();
   await expect(page).toHaveURL("/");
   expect((await context.cookies()).map((c) => c.name)).not.toContain("__Host-sessao");
-  await page.goBack();
+  await page.goto("/conta");
   await expect(page).toHaveURL("/entrar?volta=/conta");
   await expect(page.locator("body")).not.toContainText(email);
+  await page.goto("/entrar");
 
   await entrar(page, email, SENHA);
   await expect(page.getByRole("alert").filter({ hasText: "E-mail e senha não conferem" })).toBeVisible();
@@ -130,7 +135,7 @@ test("cadastrar, confirmar, sair, entrar e trocar a senha", async ({ page, conte
   await semDefeito(page, "entrar com erro");
   await senha(page).fill(OUTRA_SENHA);
   await botao(page, "Entrar").click();
-  await expect(page).toHaveURL("/conta");
+  await expect(page).toHaveURL("/hoje");
 
   // O link do cadastro só vale uma vez.
   await page.goto(link);
@@ -168,7 +173,7 @@ test("esquecer e redefinir a senha", async ({ page, playwright }) => {
   await page.getByLabel("E-mail").fill(email);
   await senha(page).fill(OUTRA_SENHA);
   await botao(page, "Entrar").click();
-  await expect(page).toHaveURL("/conta");
+  await expect(page).toHaveURL("/hoje");
 
   await page.goto(link);
   await senha(page, "Nova senha").fill(SENHA);
@@ -202,7 +207,7 @@ test("link vencido, cortado ou sem token não vale, e outro link na mesma aba va
   await page.goto(await lerLink(email, 2));
   await senha(page, "Senha do cadastro").fill(SENHA);
   await botao(page, "Confirmar e entrar").click();
-  await expect(page).toHaveURL("/conta");
+  await expect(page).toHaveURL("/hoje");
   expect(erros).toEqual([]);
   await pedidos.dispose();
 });
@@ -212,7 +217,8 @@ test("sair de todos os aparelhos derruba o outro", async ({ page, context, brows
   const outro = await browser.newContext({ baseURL: APP_COM_CONTAS });
   const pagina = await outro.newPage();
   await entrar(pagina, email);
-  await expect(pagina).toHaveURL("/conta");
+  await expect(pagina).toHaveURL("/hoje");
+  await pagina.goto("/conta");
   await page.goto("/conta");
   await botao(page, "Sair de todos os aparelhos").click();
   await expect(page).toHaveURL("/");
@@ -256,7 +262,8 @@ test("sem login, /conta manda entrar, e a volta não sai do site", async ({ page
     await page.getByLabel("E-mail").fill(email);
     await senha(page).fill(SENHA);
     await botao(page, "Entrar").click();
-    await expect(page).toHaveURL("/conta");
+    await expect(page).toHaveURL("/hoje");
+    await page.goto("/conta");
     await botao(page, "Sair deste aparelho").click();
     await expect(page).toHaveURL("/");
   }
@@ -309,16 +316,16 @@ test("só com o teclado dá para cadastrar", async ({ page }) => {
 
 test("com as contas desligadas, as telas e o link não existem", async ({ request }) => {
   expect(await (await request.get(APP_SEM_BANCO)).text()).not.toContain("Já tenho conta");
-  for (const caminho of [...TELAS_ABERTAS, "/conta"]) expect((await request.get(APP_SEM_BANCO + caminho)).status(), caminho).toBe(404);
+  for (const caminho of [...TELAS_ABERTAS, ...TELAS_LOGADAS]) expect((await request.get(APP_SEM_BANCO + caminho)).status(), caminho).toBe(404);
 });
 
 test.describe("CSP com nonce", () => {
   test("cada pedido tem um nonce, um cabeçalho só e nada de cache", async ({ request, context }) => {
     const nonces = new Set<string>();
     await criarConta(context.request);
-    for (const caminho of [...TELAS_ABERTAS, "/conta"]) {
+    for (const caminho of [...TELAS_ABERTAS, ...TELAS_LOGADAS]) {
       for (let i = 0; i < 2; i++) {
-        const resposta = await (caminho === "/conta" ? context.request : request).get(caminho);
+        const resposta = await (TELAS_LOGADAS.includes(caminho) ? context.request : request).get(caminho);
         expect(resposta.status(), caminho).toBe(200);
         const politicas = resposta.headersArray().filter((h) => h.name.toLowerCase() === "content-security-policy");
         expect(politicas, caminho).toHaveLength(1);
@@ -334,14 +341,14 @@ test.describe("CSP com nonce", () => {
         expect(resposta.headers()["cache-control"], caminho).toContain("no-store");
       }
     }
-    expect(nonces.size).toBe(12);
+    expect(nonces.size).toBe(16);
   });
 
   // O ataque: um texto que chega à página como HTML.
   const ataque = '<script>window.injetado="script"</script><img src="/nada" onerror="window.injetado=&quot;atributo&quot;"><a id="js" href="javascript:window.injetado=1">x</a>';
-  for (const caminho of ["/entrar", "/conta"]) {
+  for (const caminho of ["/entrar", "/conta", "/hoje"]) {
     test(`script injetado não roda em ${caminho}`, async ({ page, context }) => {
-      if (caminho === "/conta") await criarConta(context.request);
+      if (caminho !== "/entrar") await criarConta(context.request);
       const injetar = async (trecho: (nonce: string) => string) => {
         await page.route(`**${caminho}`, async (rota) => {
           const resposta = await rota.fetch();

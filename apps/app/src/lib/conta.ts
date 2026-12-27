@@ -1,11 +1,21 @@
 import type { CodigoDeErro, ErroDeCampo } from "@/servidor/conta/erros";
+import type { CodigoDosEditais } from "@/servidor/editais/erros";
 
 import type { LimitesDeSenha } from "./senha";
 
 /** Do servidor vêm só os tipos: o navegador não leva o código dele. */
-export type Rota = "cadastrar" | "confirmar" | "entrar" | "esqueci-a-senha" | "redefinir-senha" | "sair" | "sair-de-todos" | "trocar-senha";
+export type Rota =
+  | "cadastrar"
+  | "confirmar"
+  | "entrar"
+  | "esqueci-a-senha"
+  | "excluir"
+  | "redefinir-senha"
+  | "sair"
+  | "sair-de-todos"
+  | "trocar-senha";
 export type NomeDoCampo = "email" | "senha" | "senhaAtual" | "senhaNova";
-type Codigo = CodigoDeErro | "sem_internet";
+type Codigo = CodigoDeErro | CodigoDosEditais | "sem_internet";
 export type Falha = { codigo: Codigo; campos: Record<string, ErroDeCampo>; esperarS: number };
 
 type Texto = { titulo: string; texto: string };
@@ -28,7 +38,16 @@ const TEXTOS: Record<Codigo, Texto> = {
   envio_indisponivel: { titulo: "Não conseguimos enviar e-mails agora", texto: "Esta etapa depende da mensagem. Tente de novo mais tarde." },
   ocupado: { titulo: "Tem muita gente usando agora", texto: "Espere um minuto e tente de novo." },
   sem_internet: { titulo: "Não deu para enviar", texto: "Confira a internet e tente de novo." },
+  nao_encontrado: { titulo: "Este edital não existe mais", texto: "Ele foi apagado, talvez em outro aparelho." },
+  versao_antiga: {
+    titulo: "Este edital mudou em outro aparelho",
+    texto: "A sua mudança de agora não foi salva, para não apagar a outra. Confira esta tela e salve de novo.",
+  },
+  plano_incompleto: { titulo: "Falta um dado para montar o plano", texto: "Informe a data da prova e pelo menos uma matéria." },
+  tarefa_fora_do_plano: { titulo: "O plano mudou", texto: "Nada foi marcado. A tela já mostra o plano de agora." },
+  limite_atingido: { titulo: "Sua conta chegou ao limite", texto: "Para continuar, apague um edital que você não usa mais." },
 };
+export const SEM_INTERNET: Falha = { codigo: "sem_internet", campos: {}, esperarS: 0 };
 
 /** "Espere 1 minuto" ou "Espere 12 minutos", sempre para cima. */
 const esperar = (segundos: number) => {
@@ -37,6 +56,24 @@ const esperar = (segundos: number) => {
 };
 export const dizerFalha = ({ codigo, esperarS }: Pick<Falha, "codigo" | "esperarS">): Texto =>
   codigo === "muitas_tentativas" ? { ...TEXTOS[codigo], texto: esperar(esperarS) } : TEXTOS[codigo];
+
+/** O que fazer quando a tela não abriu. */
+export const dizerComoAbrir = (falha?: Falha): string =>
+  !falha || falha.codigo === "sem_internet" ? "Confira a internet e tente de novo." : dizerFalha(falha).texto;
+
+/** O mesmo, quando o que falhou foi guardar uma mudança: diz sempre que ela não ficou salva. */
+export function dizerFalhaAoSalvar(falha: Falha): Texto {
+  switch (falha.codigo) {
+    case "sem_internet":
+      return { titulo: "Não deu para salvar", texto: "Esta mudança não foi salva. Confira a internet e tente de novo." };
+    case "sem_sessao":
+      return { titulo: "Você saiu da conta", texto: "Esta mudança não foi salva. Entre em outra aba, volte para esta e salve de novo." };
+    case "muitas_tentativas":
+      return { titulo: "Foram muitas mudanças seguidas", texto: `Esta não foi salva. ${esperar(falha.esperarS)}` };
+    default:
+      return dizerFalha(falha);
+  }
+}
 
 export function dizerCampo(erro: ErroDeCampo | "vazio", campo: NomeDoCampo, limites?: LimitesDeSenha): string {
   switch (erro) {
@@ -57,25 +94,39 @@ export function dizerCampo(erro: ErroDeCampo | "vazio", campo: NomeDoCampo, limi
 
 const ehCodigo = (valor: unknown): valor is Codigo => typeof valor === "string" && Object.hasOwn(TEXTOS, valor);
 
+export type Resposta<T> = { ok: true; dados: T } | { ok: false; falha: Falha };
+type Pedido = {
+  metodo?: "GET" | "POST" | "PUT" | "DELETE";
+  corpo?: unknown;
+  /** Desiste depois disto, em ms. Sem ele, espera o que for preciso. */
+  desistirEm?: number;
+  /** O pedido termina mesmo se a pessoa fechar a página. Só para corpo pequeno. */
+  manter?: boolean;
+};
+
+/** Chama uma rota da API e traduz a resposta. Nunca lança erro. */
+export async function chamar<T>(caminho: string, { metodo = "GET", corpo, desistirEm, manter }: Pedido = {}): Promise<Resposta<T>> {
+  try {
+    const resposta = await fetch(caminho, {
+      method: metodo,
+      ...(corpo !== undefined && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }),
+      ...(desistirEm && { signal: AbortSignal.timeout(desistirEm) }),
+      ...(manter && { keepalive: true }),
+    });
+    if (resposta.ok) return { ok: true, dados: (resposta.status === 200 || resposta.status === 201 ? await resposta.json() : undefined) as T };
+    // Quem responde pode ser o Cloudflare, com HTML.
+    const lido = (await resposta.json().catch(() => null)) as { erro?: unknown; campos?: Falha["campos"] } | null;
+    const codigo = ehCodigo(lido?.erro) ? lido.erro : "erro_interno";
+    return { ok: false, falha: { codigo, campos: lido?.campos ?? {}, esperarS: Number(resposta.headers.get("Retry-After")) || 0 } };
+  } catch {
+    return { ok: false, falha: SEM_INTERNET };
+  }
+}
+
 /** Chama uma rota de conta. Devolve a falha, ou null se deu certo. */
 export async function pedir(rota: Rota, corpo?: Record<string, string>): Promise<Falha | null> {
-  let resposta: Response;
-  try {
-    resposta = await fetch(`/api/conta/${rota}`, {
-      method: "POST",
-      ...(corpo && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }),
-    });
-  } catch {
-    return { codigo: "sem_internet", campos: {}, esperarS: 0 };
-  }
-  if (resposta.ok) return null;
-  // Quem responde pode ser o Cloudflare, com HTML.
-  const lido = (await resposta.json().catch(() => null)) as { erro?: unknown; campos?: Falha["campos"] } | null;
-  return {
-    codigo: ehCodigo(lido?.erro) ? lido.erro : "erro_interno",
-    campos: lido?.campos ?? {},
-    esperarS: Number(resposta.headers.get("Retry-After")) || 0,
-  };
+  const resposta = await chamar(`/api/conta/${rota}`, { metodo: "POST", corpo });
+  return resposta.ok ? null : resposta.falha;
 }
 
 /** O token do link que foi por e-mail: "#token=...". Cortado ou ausente, não vale. */
@@ -84,7 +135,14 @@ export function lerToken(ancora: string): string | null {
   return token && /^[\w-]{43}$/.test(token) ? token : null;
 }
 
+/** O proxy diz à página qual é o caminho dela, para a volta depois de entrar. */
+export const CABECALHO_DO_CAMINHO = "x-caminho-da-pagina";
+
 /** Para onde ir depois de entrar. Só estes caminhos: um link de fora não escolhe outro. */
-const DESTINOS: readonly string[] = ["/conta"];
+export const DESTINOS: readonly string[] = [
+  "/hoje", "/plano", "/edital", "/conta", "/enviar", "/cargo", "/conferir", "/horas", "/quanto-ja-sabe", "/plano-pronto", "/nao-cabe", "/o-que-mudou",
+];
 export const destinoSeguro = (volta: string | string[] | undefined): string =>
-  typeof volta === "string" && DESTINOS.includes(volta) ? volta : "/conta";
+  typeof volta === "string" && DESTINOS.includes(volta) ? volta : "/hoje";
+/** Leva a entrar e volta para a tela em que a pessoa estava. */
+export const paraEntrar = (caminho: string | undefined) => `/entrar?volta=${destinoSeguro(caminho)}`;

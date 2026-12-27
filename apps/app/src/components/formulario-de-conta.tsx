@@ -2,11 +2,10 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 
-import { Aviso } from "@/components/aviso";
 import { lerCampo } from "@/components/campo";
-import { LinkComRecarga } from "@/components/link-com-recarga";
+import { AvisoDeFalha } from "@/components/falha";
 import { Button } from "@/components/ui/button";
-import { dizerCampo, dizerFalha, pedir, type Falha, type NomeDoCampo, type Rota } from "@/lib/conta";
+import { dizerCampo, pedir, type Falha, type NomeDoCampo, type Rota } from "@/lib/conta";
 import { useFoco } from "@/lib/ganchos";
 import { tamanhoErrado, type LimitesDeSenha } from "@/lib/senha";
 
@@ -75,24 +74,10 @@ export function FormularioDeConta({ rota, campos, limites, token, rotulo, envian
     // method="post": se alguém enviar antes de a página ficar pronta, a senha não vai parar no endereço.
     <form method="post" noValidate className="pilha" onSubmit={(e) => void enviar(e)}>
       {children(erros)}
-      {falha && <AvisoDeFalha falha={falha} />}
+      <AvisoDeFalha falha={falha} />
       <Button type="submit" largo ocupado={ocupado}>
         {ocupado ? enviando : rotulo}
       </Button>
     </form>
-  );
-}
-
-export function AvisoDeFalha({ falha }: { falha: Falha }) {
-  const { titulo, texto } = dizerFalha(falha);
-  return (
-    <Aviso tipo="erro" titulo={titulo}>
-      <p>{texto}</p>
-      {falha.codigo === "sem_sessao" && (
-        <LinkComRecarga className="texto-acao" href="/entrar?volta=/conta">
-          Entrar de novo
-        </LinkComRecarga>
-      )}
-    </Aviso>
   );
 }

@@ -19,9 +19,3 @@ export function Aviso({ children, tipo = "neutro", titulo, id, className }: Prop
     </div>
   );
 }
-
-export const FalhaAoSalvar = () => (
-  <Aviso tipo="erro" titulo="Não deu para salvar">
-    <p>Confira a internet e tente de novo.</p>
-  </Aviso>
-);

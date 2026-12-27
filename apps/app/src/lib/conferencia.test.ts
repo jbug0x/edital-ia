@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { esquemaEntrada, LIMITES } from "@edital/cronograma";
 
-import { avisoDePeso, escreverNumero, lerAssuntos, lerMateria, lerPeso } from "./conferencia";
+import { avisoDePeso, erroNosAssuntos, escreverNumero, lerAssuntos, lerMateria, lerPeso, limparTexto } from "./conferencia";
 import { recusarArquivo } from "./erros-de-pdf";
 
 it("lê e escreve peso com vírgula", () => {
@@ -35,6 +35,13 @@ describe("assuntos, um por linha", () => {
   });
   it("corrigir o nome mantém o id", () => expect(ids("Crase\nRegência\nPontuação")).toEqual(["1", "2", "3"]));
   it("linha repetida ganha id próprio", () => expect(ids("Crase\nCrase\nRegencia\nPontuação")).toEqual(["1", "novo1", "2", "3"]));
+});
+
+it("assunto longo ou demais é recusado antes de enviar, e o texto que o banco recusa é limpo", () => {
+  expect(erroNosAssuntos("a\nb", 1_998)).toBeUndefined();
+  expect(erroNosAssuntos("a\nb", 1_999)).toContain("2.001 assuntos");
+  expect(erroNosAssuntos(`a\n${"b".repeat(2_001)}`, 0)).toContain("linha 2");
+  expect(limparTexto(" a\0b\ud800 ")).toBe("ab");
 });
 
 describe("formulário da matéria", () => {

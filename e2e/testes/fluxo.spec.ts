@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, request, test, type Browser, type Page } from "@playwright/test";
-import { APP } from "../ambiente.ts";
+import { APP, APP_SEM_BANCO } from "../ambiente.ts";
 import { lerLink, novoEmail, SENHA } from "../contas.ts";
 
 /*
@@ -55,16 +55,20 @@ const subirDev = (exemplo: string | undefined) =>
   });
 test.afterAll(descer);
 
-async function esperar404(base: string) {
+/** Sem o exemplo e sem entrar, as telas mandam entrar. Com as contas desligadas, elas não existem. */
+async function semExemplo(base: string, contasLigadas = true) {
   const pedidos = await request.newContext({ baseURL: base });
   for (const rota of ROTAS) {
-    const resposta = await pedidos.get(`${rota}?exemplo=comum`);
-    expect(resposta.status(), rota).toBe(404);
+    const resposta = await pedidos.get(`${rota}?exemplo=comum`, { maxRedirects: 0 });
+    expect(resposta.status(), rota).toBe(contasLigadas ? 307 : 404);
+    // Só a leitura do PDF não tem volta: na conta, ela ainda não existe.
+    if (contasLigadas) expect(resposta.headers()["location"], rota).toBe(`/entrar?volta=${rota === "/lendo" ? "/hoje" : rota}`);
     expect(await resposta.text(), rota).not.toMatch(/Exempl[óo]polis|Banca Exemplo/);
   }
   const inicio = await (await pedidos.get("/")).text();
   expect(inicio).toContain("em construção");
   expect(inicio).not.toMatch(/Enviar meu edital|dados fictícios/);
+  expect(inicio.includes("você cria uma conta e digita os dados do edital")).toBe(contasLigadas);
   await pedidos.dispose();
 }
 
@@ -76,10 +80,11 @@ async function semViolacao(page: Page, onde: string) {
   }
 }
 /** Confere a tela em que o fluxo chegou: foco no título, sem rolagem de lado e sem violação. */
-async function conferirTela(page: Page, rota: string, titulo: RegExp) {
+async function conferirTela(page: Page, rota: string, titulo: RegExp, recarregou = false) {
   await expect(page).toHaveURL(new RegExp(`${rota}(\\?.*)?$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(titulo);
-  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  // Página carregada inteira começa do topo, pelo atalho "Pular para o conteúdo".
+  if (!recarregou) await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await expect(page.getByRole("region", { name: "Dados de exemplo" })).toBeVisible();
   await semViolacao(page, rota);
 }
@@ -96,18 +101,19 @@ async function abrir(browser: Browser, aparelho: (typeof APARELHOS)[keyof typeof
   return { page, erros, contexto };
 }
 
-test("sem a variável, as rotas do fluxo não existem na produção", () => esperar404(APP));
+test("na produção, sem entrar, nada de exemplo", () => semExemplo(APP));
+test("com as contas desligadas, as rotas do fluxo não existem", () => semExemplo(APP_SEM_BANCO, false));
 
 test("em produção, a variável não liga o exemplo", async () => {
   await subir(["--import", "tsx", "servidor.ts"], "..", APP_FORCADO, { DADOS_DE_EXEMPLO: "1" });
-  await esperar404(APP_FORCADO);
+  await semExemplo(APP_FORCADO);
   await descer();
 });
 
-test("no desenvolvimento sem a variável, as rotas também não existem", async () => {
+test("no desenvolvimento sem a variável, também nada de exemplo", async () => {
   test.setTimeout(120_000);
   await subirDev(undefined);
-  await esperar404(APP_DEV);
+  await semExemplo(APP_DEV);
   await descer();
 });
 
@@ -133,7 +139,7 @@ test.describe("com os dados de exemplo", () => {
       await semViolacao(page, "início");
       await main.getByRole("link", { name: "Enviar meu edital" }).click();
 
-      await conferirTela(page, "/enviar", /Envie o edital/);
+      await conferirTela(page, "/enviar", /Envie o edital/, true);
       const arquivo = main.locator("input[type=file]");
       await arquivo.setInputFiles({ name: "foto.png", mimeType: "image/png", buffer: Buffer.from("x") });
       await expect(main.getByRole("alert")).toContainText("não é um PDF");
@@ -291,7 +297,12 @@ test.describe("com os dados de exemplo", () => {
 
   const botao = (page: Page, name: string | RegExp) => page.getByRole("main").getByRole("button", { name });
   const elo = (page: Page, name: string) => page.getByRole("main").getByRole("link", { name });
-  const avancar = (page: Page, quanto: "um dia" | "uma semana") => page.getByRole("button", { name: `Avançar ${quanto}` }).click();
+  /** Os controles do exemplo ficam fechados na faixa. */
+  async function avancar(page: Page, quanto: "um dia" | "uma semana") {
+    const alvo = page.getByRole("button", { name: `Avançar ${quanto}` });
+    if (!(await alvo.isVisible())) await page.getByText("Nada aqui é real").click();
+    await alvo.click();
+  }
 
   test("mudar as horas refaz o plano na hora e mostra o que mudou", async ({ browser }) => {
     const { page, erros, contexto } = await abrir(browser, APARELHOS.celular);
@@ -398,7 +409,10 @@ test.describe("com os dados de exemplo", () => {
     await page.goto(await lerLink(email));
     await page.getByRole("textbox", { name: "Senha do cadastro" }).fill(SENHA);
     await botao(page, "Confirmar e entrar").click();
-    await expect(page).toHaveURL(`${DEV_COM_CONTAS}/conta`);
+    // Quem entrou usa a conta, mesmo com o exemplo ligado.
+    await expect(page).toHaveURL(`${DEV_COM_CONTAS}/hoje`);
+    await expect(elo(page, "Digitar os dados do edital")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Dados de exemplo" })).toHaveCount(0);
     expect(erros).toEqual([]);
     await contexto.close();
   });
@@ -474,7 +488,7 @@ test.describe("com os dados de exemplo", () => {
         // A CSP de produção barra style no HTML, e a do desenvolvimento não acusa.
         expect((await resposta?.text()) ?? "", onde).not.toMatch(/<(main|header|section|table|div|p|progress)[^>]* style="/);
         await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-        await expect(page.getByRole("link", { name: "Voltar às minhas respostas" }), "o estado foi aplicado").toBeVisible();
+        await expect(page.getByText("Voltar às minhas respostas"), "o estado foi aplicado").toBeAttached();
         for (const width of [320, 768, 1280]) {
           await page.setViewportSize({ width, height: 800 });
           await naoRola(page, `${onde} em ${width}`);

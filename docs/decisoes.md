@@ -124,6 +124,12 @@ A conta guarda o edital conferido, as respostas e o que foi feito, e o servidor 
 - **Limites:** 10 editais por conta e 2.000 assuntos por edital. O maior cargo das fichas tem 80.
 - **Conta:** a pessoa exporta tudo em JSON e exclui a conta com a senha atual, na hora e sem volta.
 
+**D33. As telas usam a conta de quem entrou.** *(equipe)*
+- **Quem vê o quê:** com sessão, os dados da conta, mesmo com o exemplo ligado. Sem sessão, o exemplo ou a tela de entrar, que volta para a página pedida.
+- **Dois aparelhos:** mudanças em lugares diferentes são juntadas. Na mesma resposta, nada é sobrescrito, e a pessoa decide.
+- **No navegador:** só o id do edital aberto por último.
+- **Limite conhecido:** se a resposta ao criar um edital se perder, tentar de novo pode criar um repetido. A pessoa pode apagar.
+
 ## Em aberto
 | Questão | Resolver até |
 |---|---|

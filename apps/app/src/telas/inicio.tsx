@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 
+import { LinkComRecarga } from "@/components/link-com-recarga";
 import { MapaDaSemana, PainelDoDia } from "@/components/mapa-da-semana";
 import { Bolha, Capsula } from "@/components/sinais";
 import { Tela } from "@/components/tela";
@@ -26,7 +26,7 @@ export function InicioCompleto({ entrar }: { entrar: boolean }) {
     <>
       <div className="faixa" role="region" aria-label="Dados de exemplo">
         <p>
-          <strong>Dados de exemplo.</strong> Nada aqui é real, e nenhum arquivo é enviado.
+          <strong>Dados de exemplo.</strong> Nada aqui é real.
         </p>
       </div>
       <Tela larga entrar={entrar}>
@@ -36,7 +36,7 @@ export function InicioCompleto({ entrar }: { entrar: boolean }) {
             <p className="lead">Envie o PDF, escolha o cargo e diga quanto tempo tem. Depois é só abrir e ver o que estudar.</p>
             <div className="acoes">
               <Button asChild>
-                <Link href="/enviar">Enviar meu edital</Link>
+                <LinkComRecarga href="/enviar">Enviar meu edital</LinkComRecarga>
               </Button>
             </div>
           </div>

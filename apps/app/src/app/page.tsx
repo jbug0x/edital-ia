@@ -3,8 +3,10 @@ import { connection } from "next/server";
 
 import { NOME_DO_APP } from "@edital/config";
 
+import { LinkComRecarga } from "@/components/link-com-recarga";
 import { Tela } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
+import { Button } from "@/components/ui/button";
 import { exemploLigado } from "@/dados/modo-exemplo";
 import { examinarConfiguracao } from "@/servidor/conta/configuracao";
 
@@ -27,7 +29,14 @@ export default async function Inicio() {
         <div className="abre-texto">
           <Titulo>{NOME_DO_APP}</Titulo>
           <p className="lead">{DESCRICAO}</p>
-          <p className="suave">O site ainda está em construção. Por enquanto, não dá para enviar um edital.</p>
+          <p className="suave">
+            O site ainda está em construção e não lê o PDF. {contasLigadas ? "Por enquanto, você cria uma conta e digita os dados do edital." : "Por enquanto, não dá para enviar um edital."}
+          </p>
+          {contasLigadas && (
+            <Button asChild>
+              <LinkComRecarga href="/cadastrar">Criar conta</LinkComRecarga>
+            </Button>
+          )}
         </div>
       </section>
     </Tela>

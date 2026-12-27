@@ -18,5 +18,7 @@ export default defineConfig(
       "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
     },
   },
+  // Protótipo é página solta, sem o roteador do Next.
+  { files: ["prototipo/**/*.js"], rules: { "@next/next/no-location-assign-relative-destination": "off" } },
   { settings: { next: { rootDir: "apps/app" }, react: { version: "19.3" } } },
 );

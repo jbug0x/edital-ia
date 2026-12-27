@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomInt } from "node:crypto";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -30,6 +30,8 @@ const NOVA = "outra frase bem comprida";
 const admin = abrirPool("URL_BANCO_ADMIN");
 const novoEmail = () => `${randomBytes(6).toString("hex")}${DOMINIO}`;
 const novoIp = () => `10.${[...randomBytes(3)].join(".")}`;
+/** Grupo de IPv6 sem zero à esquerda, como o servidor escreve: com "0a3f", o contador teria outro nome. */
+const novoGrupo = () => randomInt(0x1000, 0x10000).toString(16);
 const mediana = (valores: number[]) => [...valores].sort((a, b) => a - b)[Math.floor(valores.length / 2)] ?? 0;
 
 let pasta: string;
@@ -387,7 +389,7 @@ describe("cada endereço tem a sua parte do servidor", () => {
 
   it("um /48 inteiro não enche o limite da conta de ninguém", async () => {
     const { email } = await criarConta();
-    const bloco = randomBytes(2).toString("hex");
+    const bloco = novoGrupo();
     const status: number[] = [];
     for (let rede = 0; rede < 10; rede++) {
       ip = `2001:db8:${bloco}:${rede}::1`;
@@ -418,7 +420,7 @@ describe("as tabelas não crescem com o que o pedido inventa", () => {
   });
 
   it("IP ou /48 bloqueado não cria contador com e-mail inventado", async () => {
-    const bloco = randomBytes(2).toString("hex");
+    const bloco = novoGrupo();
     await gastar(`entrar:ip:${ip}`, 50);
     await gastar(`entrar:rede:2001:db8:${bloco}::/48`, 150);
     const antes = await linhasDeContadores();

@@ -12,16 +12,20 @@ import { abrirPool, apagarContas, criarContas, rodarScript, tabelasDesprotegidas
 const admin = abrirPool("URL_BANCO_ADMIN");
 afterAll(() => admin.end());
 
+// A fila cria uma partição por dia: o nome depende de quando o banco foi instalado. A tabela-mãe continua no retrato.
+const SEM_PARTICAO_DO_DIA = "!~ '^queue_stats_[0-9]{8}'";
+
 /** Retrato do que a instalação cria: estrutura, permissões, políticas e papéis. */
 async function retrato(pool: pg.Pool): Promise<unknown> {
   const consultas = [
     `select table_schema, table_name, column_name, data_type, is_nullable, column_default
-       from information_schema.columns where table_schema not in ('pg_catalog', 'information_schema') order by 1, 2, 3`,
+       from information_schema.columns where table_schema not in ('pg_catalog', 'information_schema')
+         and table_name ${SEM_PARTICAO_DO_DIA} order by 1, 2, 3`,
     `select schemaname, tablename, policyname, permissive, roles::text, cmd, qual, with_check from pg_policies order by 1, 2, 3`,
     `select n.nspname, c.relname, c.relkind, pg_get_userbyid(c.relowner) as dono, c.relrowsecurity, c.relforcerowsecurity,
             (select array_agg(x::text order by x::text) from unnest(c.relacl) x) as acl
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
-       where n.nspname !~ '^pg_' and n.nspname <> 'information_schema' order by 1, 2`,
+       where n.nspname !~ '^pg_' and n.nspname <> 'information_schema' and c.relname ${SEM_PARTICAO_DO_DIA} order by 1, 2`,
     `select nspname, pg_get_userbyid(nspowner) as dono, (select array_agg(x::text order by x::text) from unnest(nspacl) x) as acl
        from pg_namespace where nspname !~ '^pg_' order by 1`,
     `select rolname, rolsuper, rolbypassrls, rolcreatedb, rolcreaterole, rolcanlogin from pg_roles where rolname like 'edital%' order by 1`,

@@ -6,18 +6,19 @@ import { obterBanco } from "../banco";
 import { lerConfiguracao } from "../conta/configuracao";
 import { ErroDaConta } from "../conta/erros";
 import { exigirVaga } from "../conta/limites";
-import { conferirOrigem, lerCorpo, responder } from "../conta/rota";
-import { obterConta } from "../conta/sessao";
+import { conferirOrigem, conferirOrigemDaLeitura, lerCorpo, responder } from "../conta/rota";
+import { obterConta, type Conta } from "../conta/sessao";
+import { comEntrega } from "./entrega";
 import { ErroDosEditais } from "./erros";
 import { LIMITES } from "./limites";
 
 type Opcoes = {
-  /** Conta por pessoa. Sem ele, a leitura é livre. */
-  limite?: "gravar" | "calcular" | "exportar";
+  /** Pedidos por pessoa. */
+  limite: "ler" | "gravar" | "calcular" | "exportar";
   /** Tamanho máximo do corpo. Sem ele, o corpo é ignorado. */
   corpo?: number;
 };
-type Contexto = { id: string; corpo: unknown };
+type Contexto = { conta: Conta; id: string; corpo: unknown };
 /** Em rota sem [id] no endereço, o Next 16.5 entrega `params` indefinido, embora o tipo dele diga que há um objeto. */
 type Parametros = { params: Promise<{ id?: string }> | undefined };
 
@@ -32,22 +33,23 @@ export function rota(metodo: "leitura" | "escrita", { limite, corpo }: Opcoes, f
     responder(async () => {
       const configuracao = lerConfiguracao();
       if (metodo === "escrita") conferirOrigem(pedido, configuracao);
+      else conferirOrigemDaLeitura(pedido);
       const conta = await obterConta();
       if (!conta) throw new ErroDaConta("sem_sessao");
-      if (limite) {
+      return comEntrega(conta.id, pedido.method === "HEAD", async () => {
         const { janelaS, conta: maximo } = LIMITES[limite];
         await exigirVaga(obterBanco(), [{ nome: `editais:${limite}:${conta.id}`, maximo }], janelaS);
-      }
-      const id = (await params)?.id ?? "";
-      // Id que nem é UUID responde como os outros que a pessoa não tem.
-      if (id && !z.guid().safeParse(id).success) throw new ErroDosEditais("nao_encontrado");
-      try {
-        return await fn({ id, corpo: corpo === undefined ? undefined : await lerCorpo(pedido, corpo) });
-      } catch (erro) {
-        // Outro aparelho excluiu a conta ou o edital no meio do pedido.
-        if (erro instanceof ContaInexistente) throw new ErroDaConta("sem_sessao");
-        if (resumirErro(erro) === FALTA_O_DONO) throw new ErroDosEditais("nao_encontrado");
-        throw erro;
-      }
+        const id = (await params)?.id ?? "";
+        // Id que nem é UUID responde como os outros que a pessoa não tem.
+        if (id && !z.guid().safeParse(id).success) throw new ErroDosEditais("nao_encontrado");
+        try {
+          return await fn({ conta, id, corpo: corpo === undefined ? undefined : await lerCorpo(pedido, corpo) });
+        } catch (erro) {
+          // Outro aparelho excluiu a conta ou o edital no meio do pedido.
+          if (erro instanceof ContaInexistente) throw new ErroDaConta("sem_sessao");
+          if (resumirErro(erro) === FALTA_O_DONO) throw new ErroDosEditais("nao_encontrado");
+          throw erro;
+        }
+      });
     });
 }

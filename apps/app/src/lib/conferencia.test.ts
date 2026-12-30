@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { esquemaEntrada, LIMITES } from "@edital/cronograma";
 
-import { avisoDePeso, erroNosAssuntos, escreverNumero, lerAssuntos, lerMateria, lerPeso, limparTexto } from "./conferencia";
+import { avisoDePeso, erroNosAssuntos, escreverNumero, lerAssuntos, lerMateria, lerPeso } from "./conferencia";
 import { recusarArquivo } from "./erros-de-pdf";
+import { LIMITES as DO_SITE } from "./limites";
+import { limparTexto } from "./texto";
 
 it("lê e escreve peso com vírgula", () => {
   expect(lerPeso("1,5")).toEqual({ peso: 1.5 });
@@ -38,10 +40,12 @@ describe("assuntos, um por linha", () => {
 });
 
 it("assunto longo ou demais é recusado antes de enviar, e o texto que o banco recusa é limpo", () => {
-  expect(erroNosAssuntos("a\nb", 1_998)).toBeUndefined();
-  expect(erroNosAssuntos("a\nb", 1_999)).toContain("2.001 assuntos");
-  expect(erroNosAssuntos(`a\n${"b".repeat(2_001)}`, 0)).toContain("linha 2");
-  expect(limparTexto(" a\0b\ud800 ")).toBe("ab");
+  expect(erroNosAssuntos("a\nb", 998)).toBeUndefined();
+  expect(erroNosAssuntos("a\nb", 999)).toContain("São 1.001 assuntos no edital, e cabem 1.000");
+  expect(erroNosAssuntos("b".repeat(DO_SITE.letrasDoAssunto), 0)).toBeUndefined();
+  expect(erroNosAssuntos(`a\n${"b".repeat(DO_SITE.letrasDoAssunto + 1)}`, 0)).toMatch(/linha 2 .*cabem 1\.500 letras/);
+  expect(limparTexto(" a\0b\u0007\ud800 ")).toBe("ab");
+  expect(limparTexto("Lei\t8.069\r\nde 1990\u2028x")).toBe("Lei 8.069 de 1990 x");
 });
 
 describe("formulário da matéria", () => {

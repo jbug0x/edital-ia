@@ -51,6 +51,14 @@ export function conferirOrigem(pedido: Request, configuracao: ConfiguracaoDeCont
   if (pedido.headers.get("origin") !== configuracao.origem) throw new ErroDaConta("origem_recusada");
 }
 
+/**
+ * Outro site não abre uma leitura em nome da pessoa: o cookie iria junto na navegação. Navegador antigo não manda este
+ * cabeçalho, e nele a leitura segue.
+ */
+export function conferirOrigemDaLeitura(pedido: Request): void {
+  if (!["same-origin", "none", null].includes(pedido.headers.get("sec-fetch-site"))) throw new ErroDaConta("origem_recusada");
+}
+
 function responderErro(erro: unknown): NextResponse {
   let conhecido: ErroDeRota;
   if (erro instanceof ErroDeRota) conhecido = erro;

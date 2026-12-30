@@ -272,6 +272,50 @@ test("sessão vencida: nada se perde, a pessoa entra em outra aba e salva", asyn
   expect(erros).toEqual([]);
 });
 
+test("sair em uma aba tira os dados da conta das outras, na hora", async ({ page, context }) => {
+  await criarConta(context.request);
+  await outroAparelho(context).criar(dados());
+  const noTopo = { "/hoje": "Marcar como feita", "/horas": "Refazer o plano", "/conta": "Sair deste aparelho" };
+  const outras: { aba: Page; caminho: string }[] = [];
+  for (const [caminho, algo] of Object.entries(noTopo)) {
+    const aba = await context.newPage();
+    await aba.goto(caminho);
+    await expect(botao(aba, algo)).toBeVisible();
+    outras.push({ aba, caminho });
+  }
+  await page.goto("/conta");
+  await botao(page, "Sair deste aparelho").click();
+  await expect(page).toHaveURL("/");
+  for (const { aba, caminho } of outras) {
+    await expect(aba).toHaveURL(`/entrar?volta=${caminho}`);
+    await expect(titulo(aba)).toHaveText("Entrar");
+  }
+  expect(erros).toEqual([]);
+});
+
+test("se outra pessoa entra em outra aba, a tela aberta não mostra mais os dados de antes", async ({ page, context, browser }) => {
+  await criarConta(context.request);
+  await outroAparelho(context).criar(dados());
+  const novo = await browser.newContext({ baseURL: APP_COM_CONTAS });
+  const outraPessoa = await criarConta(novo.request);
+  await novo.close();
+  const conta = await context.newPage();
+  await conta.goto("/conta");
+  await page.goto("/hoje");
+  await expect(botao(page, "Marcar como feita")).toBeVisible();
+  await context.clearCookies({ name: "__Host-sessao" });
+  const aba = await context.newPage();
+  await aba.goto("/entrar");
+  await aba.getByLabel("E-mail").fill(outraPessoa);
+  await aba.getByRole("textbox", { name: "Senha", exact: true }).fill(SENHA);
+  await aba.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(aba).toHaveURL("/hoje");
+  await expect(botao(page, "Marcar como feita")).toHaveCount(0);
+  await expect(page.getByText("Assunto 1")).toHaveCount(0);
+  await expect(conta.getByText(outraPessoa)).toBeVisible();
+  expect(erros).toEqual([]);
+});
+
 test("rede caída: avisa, mantém e deixa tentar de novo", async ({ page, context }) => {
   await criarConta(context.request);
   await outroAparelho(context).criar(dados());

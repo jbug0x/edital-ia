@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LIMITES as DO_MOTOR } from "@edital/cronograma";
 import { montarPlano } from "../plano/tela";
+import { separarTextos } from "../plano/transporte";
 import { LIMITES } from "../../lib/limites";
 import { acompanhamentoDe, type LinhaDeProgresso } from "../../servidor/editais/acompanhar";
 import { dadosDeTeste } from "../../servidor/editais/exemplo-de-teste";
@@ -18,13 +19,14 @@ const HOJE = "2027-01-12";
 function servidor() {
   const editais = new Map<string, { versao: number; dados: DadosDoEdital; inicio: string | null; feitas: string[] }>();
   const pedidos: string[] = [];
+  let dona = "ana";
   const falhas = new Map<string, () => Response | Promise<Response>>();
   const erro = (codigo: string, status: number) => Response.json({ erro: codigo }, { status });
   const plano = (id: string) => {
     const e = editais.get(id);
     if (!e) return erro("nao_encontrado", 404);
     const a = acompanhamentoDe({ dados: e.dados, inicio: e.inicio, dadosAntes: null, mudouEm: null }, [] as LinhaDeProgresso[], new Date(`${HOJE}T15:00:00Z`));
-    return Response.json({ versao: e.versao, hoje: HOJE, inicio: e.inicio, plano: montarPlano(a), feitas: e.feitas });
+    return Response.json(separarTextos({ versao: e.versao, hoje: HOJE, inicio: e.inicio, plano: montarPlano(a), feitas: e.feitas }));
   };
   const buscar = vi.fn(async (caminho: string, opcoes: { method: string; body?: string }) => {
     const chave = `${opcoes.method} ${caminho}`;
@@ -46,7 +48,7 @@ function servidor() {
       return plano(id);
     }
     if (!id && opcoes.method === "GET") {
-      return Response.json({ editais: [...editais].map(([um, e]) => ({ id: um, inicio: e.inicio, orgao: e.dados.orgao.valor, cargo: e.dados.cargo?.nome.valor ?? null, prova: e.dados.prova.data.valor })) });
+      return Response.json({ conta: dona, editais: [...editais].map(([um, e]) => ({ id: um, inicio: e.inicio, orgao: e.dados.orgao.valor, cargo: e.dados.cargo?.nome.valor ?? null, prova: e.dados.prova.data.valor })) });
     }
     if (opcoes.method === "GET") return edital ? Response.json({ id, versao: edital.versao, inicio: edital.inicio, dados: edital.dados }) : erro("nao_encontrado", 404);
     if (opcoes.method === "DELETE") return editais.delete(id) ? new Response(null, { status: 204 }) : erro("nao_encontrado", 404);
@@ -68,6 +70,8 @@ function servidor() {
     pedidos,
     falhar: (chave: string, como: () => Response | Promise<Response>) => falhas.set(chave, como),
     por: (id: string, dados = dadosDeTeste(), inicio: string | null = HOJE) => editais.set(id, { versao: 1, dados, inicio, feitas: [] }),
+    /** Outra pessoa entrou neste navegador. */
+    trocarConta: (quem: string) => void (dona = quem),
     /** Outro aparelho gravou. */
     mudarFora(id: string, mudar: (d: DadosDoEdital) => DadosDoEdital) {
       const e = editais.get(id);
@@ -121,12 +125,13 @@ describe("formato", () => {
     expect(lerEdital(dados)).toMatchObject({ orgao: null, totalDePaginas: null, prova: null });
   });
   it("os limites da tela são os do servidor", () => {
-    expect(LIMITES).toMatchObject({ materias: DO_SERVIDOR.materias, assuntos: DO_SERVIDOR.assuntos, questoes: DO_MOTOR.questoes, peso: DO_MOTOR.peso, tarefasPorPedido: DO_SERVIDOR.tarefasPorPedido });
+    const { materias, assuntos, letras, letrasDoAssunto, diasAteAProva, tarefasPorPedido } = DO_SERVIDOR;
+    expect(LIMITES).toEqual({ materias, assuntos, letras, letrasDoAssunto, diasAteAProva, tarefasPorPedido, questoes: DO_MOTOR.questoes, peso: DO_MOTOR.peso });
     const com = (nome: string) => "dados" in lerDados(novosDados(nome, null), null);
     expect([com("a".repeat(LIMITES.letras)), com("a".repeat(LIMITES.letras + 1))]).toEqual([true, false]);
     const em = (dias: number) => {
       const data = new Date(Date.parse(`${HOJE}T00:00:00Z`) + dias * 86_400_000).toISOString().slice(0, 10);
-      return "dados" in lerDados(comRespostas(dadosDeTeste(), { prova: { data, estimativa: true } }), HOJE);
+      return "dados" in lerDados(comRespostas(dadosDeTeste(), { prova: { data, estimativa: true } }), HOJE, new Date(`${HOJE}T15:00:00Z`));
     };
     expect([em(LIMITES.diasAteAProva), em(LIMITES.diasAteAProva + 1)]).toEqual([true, false]);
   });
@@ -247,6 +252,41 @@ describe("loja", () => {
     loja.atualizar();
     await new Promise((pronto) => setTimeout(pronto, 20));
     expect(aoSair).toHaveBeenCalledOnce();
+  });
+  it("a pessoa saiu em outra aba: a tela esvazia na hora, e resposta atrasada não traz nada de volta", async () => {
+    s.por("a");
+    const loja = await abrir();
+    let responder = () => {};
+    const chegou = new Promise<void>((pronto) => (responder = pronto));
+    const atrasado = await (await fetch("/api/editais", { method: "GET" } as RequestInit)).json();
+    s.falhar("GET /api/editais", async () => (await chegou, Response.json(atrasado)));
+    loja.atualizar();
+    loja.sair();
+    expect(aoSair).toHaveBeenCalledOnce();
+    expect(loja.ler()).toMatchObject({ situacao: "carregando", aberto: null, lista: [] });
+    responder();
+    await new Promise((pronto) => setTimeout(pronto, 20));
+    expect(loja.ler()).toMatchObject({ situacao: "carregando", aberto: null, lista: [] });
+  });
+  it("entrou em outra aba: a mesma pessoa não perde nada, e com outra a tela esvazia", async () => {
+    s.por("a");
+    const loja = await abrir();
+    const antes = loja.ler();
+    loja.conferirConta();
+    await new Promise((pronto) => setTimeout(pronto, 20));
+    expect(loja.ler()).toBe(antes);
+    s.trocarConta("bia");
+    loja.conferirConta();
+    await vi.waitFor(() => expect(aoSair).toHaveBeenCalledOnce());
+    expect(loja.ler()).toMatchObject({ aberto: null, lista: [] });
+  });
+  it("sem o aviso entre abas, a conta trocada é percebida no próximo pedido", async () => {
+    s.por("a");
+    const loja = await abrir();
+    s.trocarConta("bia");
+    loja.atualizar();
+    await vi.waitFor(() => expect(aoSair).toHaveBeenCalledOnce());
+    expect(loja.ler().aberto).toBeNull();
   });
   it("rede caída: ao abrir, dá para tentar de novo; depois de salvar, não grava duas vezes", async () => {
     s.por("a");

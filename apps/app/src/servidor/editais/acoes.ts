@@ -3,18 +3,19 @@ import { editais, progresso, type Transacao } from "@edital/banco";
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { marcar, marcarAntigas } from "../../dados/plano/acompanhar";
+import { gerar, marcar, marcarAntigas } from "../../dados/plano/acompanhar";
 import { montarPlano } from "../../dados/plano/tela";
-import type { Plano } from "../../dados/tipos";
+import { separarTextos, type RespostaDoPlano } from "../../dados/plano/transporte";
 import { ErroDaConta } from "../conta/erros";
 import { vazia } from "../conta/rota";
 import { comContaLogada, type Conta } from "../conta/sessao";
-import { acompanhamentoDe, hojeDe, paraLinha, type Edital, type LinhaDeProgresso } from "./acompanhar";
+import { acompanhamentoDe, diaDeHoje, hojeDe, paraLinha, type Edital, type LinhaDeProgresso } from "./acompanhar";
 import { diaNoFuso, FUSO_PADRAO } from "./dia";
 import { ErroDosEditais } from "./erros";
 import { lerDados, lerGuardados, paraGuardar, paraOMotor, type DadosDoEdital, type Problema } from "./formato";
 import { LIMITES } from "./limites";
 import { rota } from "./rota";
+import { calculos, emPartes } from "./vez";
 
 /** A RLS já esconde o que é dos outros. O filtro por dono é a segunda barreira. */
 const doDono = (conta: Conta, id: string) => and(eq(editais.id, id), eq(editais.usuarioId, conta.id));
@@ -50,7 +51,7 @@ function validarDados(bruto: unknown, inicio: string | null): DadosDoEdital {
 
 /* /api/editais */
 
-export const listar = rota("leitura", {}, () =>
+export const listar = rota("leitura", { limite: "ler" }, () =>
   comContaLogada(async (tx, conta) => {
     const lista = await tx
       .select({
@@ -66,7 +67,8 @@ export const listar = rota("leitura", {}, () =>
       .from(editais)
       .where(eq(editais.usuarioId, conta.id))
       .orderBy(desc(editais.criadoEm), asc(editais.id));
-    return NextResponse.json({ editais: lista });
+    // `conta` deixa a tela perceber que outra pessoa entrou neste navegador.
+    return NextResponse.json({ conta: conta.id, editais: lista });
   }),
 );
 
@@ -88,7 +90,7 @@ export const criar = rota("escrita", { limite: "gravar", corpo: LIMITES.corpoDos
 
 /* /api/editais/[id] */
 
-export const ver = rota("leitura", {}, ({ id }) =>
+export const ver = rota("leitura", { limite: "ler" }, ({ id }) =>
   comContaLogada(async (tx, conta) => {
     const { situacao, versao, inicio, dados } = await lerEdital(tx, conta, id);
     return NextResponse.json({ id, situacao, versao, inicio, dados });
@@ -125,80 +127,134 @@ export const apagar = rota("escrita", { limite: "gravar" }, ({ id }) =>
   comContaLogada(async (tx, conta) => {
     const apagados = await tx.delete(editais).where(doDono(conta, id)).returning({ id: editais.id });
     if (!apagados.length) throw new ErroDosEditais("nao_encontrado");
+    calculos().prontos.esquecer(conta.id, id);
     return vazia(204);
   }),
 );
 
 /* /api/plano/[id] */
 
-/** `plano` é o que as telas leem. Nulo até a pessoa montar, ou se faltar a data ou as matérias. */
-export type RespostaDoPlano = { versao: number; hoje: string; inicio: string | null; plano: Plano | null; feitas: string[] };
-
-/** O motor roda fora da transação, para não prender uma conexão enquanto calcula. */
-function responderPlano(e: Lido, feito: LinhaDeProgresso[]): NextResponse {
-  const base = { versao: e.versao, inicio: e.inicio, feitas: feito.map((p) => p.tarefa) };
-  if (!comDados(e)) return NextResponse.json({ ...base, hoje: diaNoFuso(FUSO_PADRAO), plano: null } satisfies RespostaDoPlano);
-  const a = acompanhamentoDe(e, feito);
-  return NextResponse.json({ ...base, hoje: a.hoje, plano: montarPlano(a) } satisfies RespostaDoPlano);
+/**
+ * Tudo que muda o plano, lido sem trazer os dados: a versão do edital, o começo, o dia de hoje e o que foi feito. Duas
+ * leituras com a mesma chave têm o mesmo plano.
+ */
+async function lerChave(tx: Transacao, conta: Conta, id: string): Promise<string> {
+  const [edital] = await tx
+    .select({ versao: editais.versao, inicio: editais.inicio, mudouEm: editais.mudouEm, fuso: sql<string | null>`${editais.dados} ->> 'fuso'` })
+    .from(editais)
+    .where(doDono(conta, id));
+  if (!edital) throw new ErroDosEditais("nao_encontrado");
+  const [feito] = await tx
+    .select({
+      ultimo: sql<string | null>`max(${progresso.data})::text`,
+      marca: sql<string | null>`md5(string_agg(${progresso.tarefa} || ' ' || ${progresso.feitaEm}::text, ',' order by ${progresso.feitaEm}, ${progresso.tarefa}))`,
+    })
+    .from(progresso)
+    .where(and(eq(progresso.editalId, id), eq(progresso.usuarioId, conta.id)));
+  const { versao, inicio, mudouEm, fuso } = edital;
+  return JSON.stringify([versao, inicio, diaDeHoje(fuso ?? FUSO_PADRAO, [inicio, mudouEm, feito?.ultimo ?? null]), feito?.marca]);
 }
-const lerTudo = (id: string) =>
-  comContaLogada(async (tx, conta) => [await lerEdital(tx, conta, id), await lerProgresso(tx, conta, id)] as const);
+const lerTudo = async (tx: Transacao, conta: Conta, id: string) => [await lerEdital(tx, conta, id), await lerProgresso(tx, conta, id)] as const;
 
-export const verPlano = rota("leitura", { limite: "calcular" }, async ({ id }) => responderPlano(...(await lerTudo(id))));
+const responderJson = (corpo: Uint8Array) => new NextResponse(corpo as Uint8Array<ArrayBuffer>, { headers: { "Content-Type": "application/json" } });
+const pronto = (conta: Conta, id: string, chave: string) => {
+  const corpo = calculos().prontos.ler(conta.id, id, chave);
+  return corpo && responderJson(corpo);
+};
+
+/**
+ * Só dentro da vez da conta: assim nenhuma tarefa é marcada entre a leitura da chave e a dos dados. O motor roda fora
+ * da transação, para não prender uma conexão enquanto calcula.
+ */
+async function responderPlano(conta: Conta, id: string): Promise<NextResponse> {
+  const chave = await comContaLogada((tx) => lerChave(tx, conta, id));
+  const guardado = pronto(conta, id, chave);
+  if (guardado) return guardado;
+  const [e, feito] = await comContaLogada((tx) => lerTudo(tx, conta, id));
+  const corpo = await emPartes(async (parte) => {
+    const resposta: RespostaDoPlano = { versao: e.versao, hoje: diaNoFuso(FUSO_PADRAO), inicio: e.inicio, plano: null, feitas: feito.map((p) => p.tarefa) };
+    if (comDados(e)) {
+      const a = await parte(() => acompanhamentoDe(e, feito));
+      // montarPlano pede estes dois de novo, e `gerar` lembra deles.
+      const { antes } = a;
+      if (antes) await parte(() => gerar(antes));
+      await parte(() => gerar(a));
+      Object.assign(resposta, { hoje: a.hoje, plano: await parte(() => montarPlano(a)) });
+    }
+    return parte(() => new TextEncoder().encode(JSON.stringify(separarTextos(resposta))));
+  });
+  calculos().prontos.guardar(conta.id, id, chave, corpo);
+  return responderJson(corpo);
+}
+/** Um cálculo por vez em cada conta. */
+const naVez = <T>(conta: Conta, fn: () => Promise<T>) => calculos().daConta(conta.id, fn);
+
+export const verPlano = rota("leitura", { limite: "calcular" }, async ({ conta, id }) => {
+  const chave = await comContaLogada((tx) => lerChave(tx, conta, id));
+  return pronto(conta, id, chave) ?? naVez(conta, () => responderPlano(conta, id));
+});
 
 /** Montar de novo não muda o dia em que o plano começou. */
-export const montar = rota("escrita", { limite: "calcular" }, async ({ id }) => {
-  const [edital, feito] = await comContaLogada(async (tx, conta) => {
-    const lido = await lerEdital(tx, conta, id);
-    if (!comDados(lido) || !paraOMotor(lido.dados)) throw new ErroDosEditais("plano_incompleto");
-    const inicio = sql<string>`coalesce(${editais.inicio}, ${diaNoFuso(lido.dados.fuso)}::date)`;
-    const [montado] = await tx.update(editais).set({ inicio }).where(doDono(conta, id)).returning({ inicio: editais.inicio });
-    if (!montado) throw new ErroDosEditais("nao_encontrado");
-    return [{ ...lido, ...montado }, await lerProgresso(tx, conta, id)] as const;
-  });
-  return responderPlano(edital, feito);
-});
+export const montar = rota("escrita", { limite: "calcular" }, ({ conta, id }) =>
+  naVez(conta, async () => {
+    await comContaLogada(async (tx) => {
+      const lido = await lerEdital(tx, conta, id);
+      if (!comDados(lido) || !paraOMotor(lido.dados)) throw new ErroDosEditais("plano_incompleto");
+      const inicio = sql<string>`coalesce(${editais.inicio}, ${diaNoFuso(lido.dados.fuso)}::date)`;
+      const montado = await tx.update(editais).set({ inicio }).where(doDono(conta, id)).returning({ id: editais.id });
+      if (!montado.length) throw new ErroDosEditais("nao_encontrado");
+    });
+    return responderPlano(conta, id);
+  }),
+);
 
 /* /api/plano/[id]/tarefas */
 
+/** O id como o motor escreve, com os ids de matéria e de assunto que formato.ts aceita. */
+const idDaTarefa = z.string().max(300).regex(/^(?:(?:estudo|revisao):[mt]|geral:m):[A-Za-z0-9][\w.-]{0,99}:r?[1-9]\d{0,5}$/);
 const marcacao = z.strictObject({
   /** `marcar`: feita hoje. `marcar_antigas`: feita no dia em que estava, que já passou. */
   acao: z.enum(["marcar", "marcar_antigas", "desmarcar"]),
-  tarefas: z.array(z.string().min(1).max(300)).min(1).max(LIMITES.tarefasPorPedido),
+  tarefas: z.array(idDaTarefa).min(1).max(LIMITES.tarefasPorPedido),
 });
 
 /**
  * Repetir o pedido dá o mesmo resultado. Cada tarefa é uma linha, com a tarefa na chave: dois aparelhos ao mesmo tempo
  * não se sobrescrevem nem contam duas vezes. Minutos, dia e fim do assunto vêm do plano, e não do pedido.
  */
-export const anotar = rota("escrita", { limite: "calcular", corpo: 64 * 1024 }, async ({ id, corpo }) => {
+export const anotar = rota("escrita", { limite: "calcular", corpo: 64 * 1024 }, ({ conta, id, corpo }) => {
   const { acao, tarefas } = validar(marcacao, corpo);
-  if (acao === "desmarcar") {
-    await comContaLogada(async (tx, conta) => {
-      await lerEdital(tx, conta, id);
-      await tx.delete(progresso).where(and(eq(progresso.editalId, id), eq(progresso.usuarioId, conta.id), inArray(progresso.tarefa, tarefas)));
-    });
-    return responderPlano(...(await lerTudo(id)));
-  }
+  return naVez(conta, async () => {
+    if (acao === "desmarcar") {
+      await comContaLogada(async (tx) => {
+        await lerEdital(tx, conta, id);
+        await tx.delete(progresso).where(and(eq(progresso.editalId, id), eq(progresso.usuarioId, conta.id), inArray(progresso.tarefa, tarefas)));
+      });
+    } else await marcarTarefas(conta, id, acao, tarefas);
+    return responderPlano(conta, id);
+  });
+});
 
-  const [edital, feito] = await lerTudo(id);
+async function marcarTarefas(conta: Conta, id: string, acao: "marcar" | "marcar_antigas", tarefas: string[]): Promise<void> {
+  const [edital, feito] = await comContaLogada((tx) => lerTudo(tx, conta, id));
   const jaFeitas = new Set(feito.map((p) => p.tarefa));
   const faltam = [...new Set(tarefas)].filter((t) => !jaFeitas.has(t));
-  if (!faltam.length) return responderPlano(edital, feito);
+  if (!faltam.length) return;
   if (!comDados(edital) || edital.inicio === null) throw new ErroDosEditais("plano_incompleto");
-  const antes = acompanhamentoDe(edital, feito);
-  const depois = acao === "marcar" ? marcar(antes, faltam) : marcarAntigas(antes, faltam);
-  const novas = depois.registros.slice(antes.registros.length).map(paraLinha);
+  const novas = await emPartes(async (parte) => {
+    const antes = await parte(() => acompanhamentoDe(edital, feito));
+    const depois = await parte(() => (acao === "marcar" ? marcar(antes, faltam) : marcarAntigas(antes, faltam)));
+    return depois.registros.slice(antes.registros.length).map(paraLinha);
+  });
   if (novas.length !== faltam.length) throw new ErroDosEditais("tarefa_fora_do_plano");
 
-  await comContaLogada(async (tx, conta) => {
+  await comContaLogada(async (tx) => {
     const [total] = await tx.select({ n: count() }).from(progresso).where(eq(progresso.usuarioId, conta.id));
-    // Pedidos simultâneos podem passar um pouco daqui. O teto do motor, bem maior, continua longe.
+    // Dois servidores no ar, na troca de versão, podem passar um pouco daqui. O teto do motor, bem maior, continua longe.
     if ((total?.n ?? 0) + novas.length > LIMITES.progresso) throw new ErroDosEditais("limite_atingido");
     await tx.insert(progresso).values(novas.map((n) => ({ ...n, editalId: id, usuarioId: conta.id }))).onConflictDoNothing();
   });
-  return responderPlano(...(await lerTudo(id)));
-});
+}
 
 /* /api/conta/exportar */
 

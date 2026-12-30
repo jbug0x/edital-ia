@@ -5,7 +5,7 @@ export async function register() {
     conferirAmbienteAoSubir();
     const { avisarSobreContas } = await import("@/servidor/conta/configuracao");
     avisarSobreContas();
-    const { recusarTrace } = await import("@/servidor/metodos");
-    recusarTrace();
+    const { vigiarPedidos } = await import("@/servidor/metodos");
+    vigiarPedidos();
   }
 }

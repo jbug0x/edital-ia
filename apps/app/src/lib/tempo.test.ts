@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { esquemaEntrada, LIMITES } from "@edital/cronograma";
+import { LIMITES as DO_MOTOR } from "@edital/cronograma";
 
 import { lerData } from "./data-da-prova";
+import { LIMITES } from "./limites";
 import { dataInteira, diaEMes, diasEntre, porExtenso, quandoEstudou, somarDias, tempo, tempoCurto } from "./tempo";
 
 const HOJE = "2027-01-12";
@@ -50,16 +51,11 @@ describe("data da prova digitada", () => {
     expect(ler("12", "1", "2027")).toHaveProperty("erro", "A prova precisa ser depois de hoje.");
     expect(ler("13", "1", "2027")).toEqual({ data: "2027-01-13" });
   });
-  it("vai só até onde o motor aceita", () => {
-    const aceita = (data: string) =>
-      esquemaEntrada.safeParse({
-        hoje: HOJE, prova: { data, estimativa: false }, progresso: [], minutosPorDia: { dom: 0, seg: 0, ter: 0, qua: 0, qui: 0, sex: 0, sab: 0 },
-        materias: [{ id: "a", nome: "A", questoes: null, peso: null, nivel: null, topicos: [] }],
-      }).success;
+  it("vai até 2 anos, e o motor aceita", () => {
     const ultima = somarDias(HOJE, LIMITES.diasAteAProva);
-    expect([aceita(ultima), aceita(somarDias(ultima, 1))]).toEqual([true, false]);
-    expect(ultima).toBe("2032-01-16");
-    expect(ler("16", "1", "2032")).toEqual({ data: ultima });
-    expect(ler("17", "1", "2032")).toHaveProperty("erro", "A prova precisa ser nos próximos 5 anos.");
+    expect(LIMITES.diasAteAProva).toBeLessThanOrEqual(DO_MOTOR.diasAteAProva);
+    expect(ultima).toBe("2029-01-11");
+    expect(ler("11", "1", "2029")).toEqual({ data: ultima });
+    expect(ler("12", "1", "2029")).toHaveProperty("erro", "A prova precisa ser nos próximos 2 anos.");
   });
 });

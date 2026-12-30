@@ -1,5 +1,7 @@
 import { esquemaEntrada, LIMITES as DO_MOTOR, type Entrada } from "@edital/cronograma";
 import { z } from "zod";
+import { emUmaLinha, temCaractereInvalido } from "../../lib/texto";
+import { diasEntre } from "../../lib/tempo";
 import { diaNoFuso, ehFuso, FUSO_PADRAO } from "./dia";
 import { LIMITES } from "./limites";
 
@@ -8,8 +10,9 @@ import { LIMITES } from "./limites";
  * O texto do edital é hostil: aqui só se confere tamanho e forma, e a tela o mostra como texto.
  */
 
-// O Postgres recusa o caractere nulo e meio par de UTF-16 em jsonb. Sem isto, a resposta seria erro 500.
-const texto = z.string().trim().min(1).max(2_000).refine((s) => !s.includes("\0") && !/\p{Surrogate}/u.test(s), "texto_invalido");
+/** Uma linha só, sem caractere de controle. */
+const linha = (letras: number) => z.string().overwrite(emUmaLinha).min(1).max(letras).refine((s) => !temCaractereInvalido(s), "texto_invalido");
+const texto = linha(LIMITES.letras);
 /** Página física do PDF. */
 const pagina = z.int().min(1).max(10_000);
 /** O id acompanha o progresso: corrigir o nome não pode trocá-lo. */
@@ -23,7 +26,9 @@ const naoEncontrado = z.strictObject({ estado: z.literal("nao_encontrado"), valo
 
 /** `corrigido` com valor nulo: a pessoa disse que o edital não traz o dado. */
 const campo = <T extends z.ZodType>(valor: T) => z.discriminatedUnion("estado", [encontrado(valor), corrigido(valor.nullable()), naoEncontrado]);
-const nome = z.discriminatedUnion("estado", [encontrado(texto), corrigido(texto)]);
+const nomeCom = <T extends z.ZodType>(valor: T) => z.discriminatedUnion("estado", [encontrado(valor), corrigido(valor)]);
+const nome = nomeCom(texto);
+const nomeDoAssunto = nomeCom(linha(LIMITES.letrasDoAssunto));
 
 const esquemaDados = z
   .strictObject({
@@ -44,7 +49,7 @@ const esquemaDados = z
           peso: campo(z.number().min(0).max(DO_MOTOR.peso)),
           nivel,
           /** O nível do assunto fica guardado, mas o motor de hoje só usa o da matéria. */
-          assuntos: z.array(z.strictObject({ id, nome, nivel })).max(LIMITES.assuntos),
+          assuntos: z.array(z.strictObject({ id, nome: nomeDoAssunto, nivel })).max(LIMITES.assuntos),
         }),
       )
       .max(LIMITES.materias),
@@ -86,13 +91,17 @@ const problemasDe = (erro: z.ZodError): Problema[] =>
  * Valida o que a pessoa mandou. As regras do motor (ids repetidos, prova longe demais) são dele e são conferidas por
  * ele, para um plano guardado nunca falhar ao abrir. `inicio`: o dia em que o plano foi montado, se já foi.
  */
-export function lerDados(bruto: unknown, inicio: string | null): { dados: DadosDoEdital } | { problemas: Problema[] } {
+export function lerDados(bruto: unknown, inicio: string | null, agora?: Date): { dados: DadosDoEdital } | { problemas: Problema[] } {
   const lido = esquemaDados.safeParse(bruto);
   if (!lido.success) return { problemas: problemasDe(lido.error) };
   const dados = lido.data;
+  const prova = dados.prova.data.valor;
+  if (prova !== null && diasEntre(diaNoFuso(dados.fuso, agora), prova) > LIMITES.diasAteAProva) {
+    return { problemas: [{ caminho: "prova.data", motivo: "prova_longe" }] };
+  }
   if (dados.materias.length) {
     // O dia mais antigo em que o plano pode ser calculado.
-    const desde = inicio ?? diaNoFuso(dados.fuso);
+    const desde = inicio ?? diaNoFuso(dados.fuso, agora);
     const paraConferir = paraOMotor(dados) ?? paraOMotor({ ...dados, prova: { data: { estado: "corrigido", valor: desde, pagina: null }, confirmada: true, estimativa: true } });
     const conferido = esquemaEntrada.safeParse({ ...paraConferir, hoje: desde, progresso: [] });
     if (!conferido.success) {
@@ -107,9 +116,29 @@ export function lerDados(bruto: unknown, inicio: string | null): { dados: DadosD
 const FORMATO = 1;
 export const paraGuardar = (dados: DadosDoEdital) => ({ formato: FORMATO, ...dados });
 
+/** O jsonb troca a ordem dos campos. A tela e `editar` comparam pelo texto, então ela volta a ser a do esquema. */
+function emOrdem(d: DadosDoEdital): DadosDoEdital {
+  const um = <C extends { estado: string; valor: unknown; pagina: number | null }>({ estado, valor, pagina }: C) => ({ estado, valor, pagina }) as C;
+  const { cargo, prova, minutosPorDia: m } = d;
+  return {
+    orgao: um(d.orgao),
+    banca: um(d.banca),
+    minimoPorMateria: um(d.minimoPorMateria),
+    totalDePaginas: d.totalDePaginas,
+    cargo: cargo && { nome: um(cargo.nome), escolaridade: um(cargo.escolaridade), vagas: um(cargo.vagas) },
+    prova: { data: um(prova.data), confirmada: prova.confirmada, estimativa: prova.estimativa },
+    materias: d.materias.map(({ id, nome, questoes, peso, nivel, assuntos }) => ({
+      id, nome: um(nome), questoes: um(questoes), peso: um(peso), nivel, assuntos: assuntos.map((a) => ({ id: a.id, nome: um(a.nome), nivel: a.nivel })),
+    })),
+    minutosPorDia: { dom: m.dom, seg: m.seg, ter: m.ter, qua: m.qua, qui: m.qui, sex: m.sex, sab: m.sab },
+    soOMaisImportante: d.soOMaisImportante,
+    fuso: d.fuso,
+  };
+}
+
+/** Só `lerDados` deixa gravar, então aqui basta o número do formato. Um limite que diminuiu não tranca o que já estava guardado. */
 export function lerGuardados(guardado: unknown): DadosDoEdital {
-  const { formato, ...resto } = guardado as { formato?: unknown };
-  const lido = formato === FORMATO ? esquemaDados.safeParse(resto) : undefined;
-  if (!lido?.success) throw new Error("Dados do edital guardados em formato desconhecido");
-  return lido.data;
+  const { formato, ...dados } = guardado as DadosDoEdital & { formato?: unknown };
+  if (formato !== FORMATO) throw new Error("Dados do edital guardados em formato desconhecido");
+  return emOrdem(dados);
 }

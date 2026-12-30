@@ -10,9 +10,9 @@ import { Caderno } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
 import type { EditaisDaConta, Resultado } from "@/dados/tipos";
-import { limparTexto } from "@/lib/conferencia";
 import { useFoco, useSalvar } from "@/lib/ganchos";
 import { LIMITES } from "@/lib/limites";
+import { limparTexto } from "@/lib/texto";
 
 const PASSO = { numero: 1, nome: "edital" } as const;
 

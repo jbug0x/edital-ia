@@ -122,7 +122,7 @@ O Better Auth guarda o token da sessão sem hash e limita tentativas só por IP.
 A conta guarda o edital conferido, as respostas e o que foi feito, e o servidor calcula o plano a cada pedido.
 - **Dois aparelhos:** a edição leva a versão lida, e a antiga recebe 409. Marcar tarefa pode ser repetido sem contar duas vezes.
 - **Hoje:** o dia do fuso do navegador, enviado em `dados.fuso`, ou o de São Paulo.
-- **Limites:** 10 editais por conta e 2.000 assuntos por edital. O maior cargo das fichas tem 80.
+- **Limites:** na D35.
 - **Conta:** a pessoa exporta tudo em JSON e exclui a conta com a senha atual, na hora e sem volta.
 
 **D33. As telas usam a conta de quem entrou.** *(equipe)*
@@ -135,6 +135,15 @@ A conta guarda o edital conferido, as respostas e o que foi feito, e o servidor 
 O dono achou o Gabarito feio e com cara de IA ao abrir no computador, e escolheu a Pilha entre três direções novas (`prototipo/direcoes-2/`). Cada tarefa é um livro, e a espessura é o tempo. O dia é uma pilha e a semana, uma prateleira.
 - **Tema único:** a Pilha é escura por natureza. O site deixa de seguir o tema do aparelho. *(equipe)*
 - **Muitas matérias:** a capa junta cor e estampa, para não repetir igual, e o nome da matéria aparece sempre em texto. *(equipe)*
+
+**D35. Entrada, resposta e cálculo têm teto.** *(líder, 30/12/2026)*
+Os números ficam em `apps/app/src/servidor/editais/limites.ts`. Os do motor não mudam.
+- **Entrada:** até 10 editais por conta. Cada um tem até 50 matérias, 1.000 assuntos e 256 KB, com prova a até 2 anos. Nomes têm até 300 letras, e os de assunto, 1.500, porque há tópico real com 1.184. Quebra de linha vira espaço, e outro caractere de controle é recusado. O que já estava guardado continua abrindo.
+- **Resposta:** cada nome vai uma vez, as tarefas apontam para ele, e o navegador junta (`apps/app/src/dados/plano/transporte.ts`). Há teto de respostas ainda não lidas, por conta e no total.
+- **Cálculo:** um por vez, em partes, com fila curta por conta e no total. O excesso recebe 429 com `Retry-After`. O último plano de cada edital fica na memória, e vale só para a mesma conta, versão, dia e progresso.
+- **Leitura:** 600 pedidos por conta em 15 min. Navegação vinda de outro site é recusada.
+- **Abas:** sair ou trocar de conta limpa as outras abas do navegador. Sessão vencida não apaga o que a pessoa digitou.
+- **Limite conhecido:** a fila e a memória de planos são de um processo só. Com mais de um, cada um tem as suas.
 
 ## Em aberto
 | Questão | Resolver até |

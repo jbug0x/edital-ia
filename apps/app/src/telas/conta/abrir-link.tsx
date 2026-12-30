@@ -7,6 +7,7 @@ import { CampoDeSenha } from "@/components/campo-de-senha";
 import { FormularioDeConta } from "@/components/formulario-de-conta";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
+import { avisarAbas } from "@/lib/aviso-entre-abas";
 import type { Falha } from "@/lib/conta";
 import { useOutraTela, useTokenDoLink } from "@/lib/ganchos";
 import type { LimitesDeSenha } from "@/lib/senha";
@@ -82,7 +83,7 @@ export const TelaConfirmar = () => (
           enviando="Confirmando…"
           errada={{ campo: "senha", texto: "Esta não é a senha do cadastro. Confira e tente de novo." }}
           aoFalhar={aoRecusar}
-          aoConseguir={() => location.replace("/hoje")}
+          aoConseguir={() => (avisarAbas("entrou"), location.replace("/hoje"))}
         >
           {(erros) => <CampoDeSenha id="senha" rotulo="Senha do cadastro" erro={erros.senha} />}
         </FormularioDeConta>
@@ -124,7 +125,7 @@ export function TelaRedefinir({ limites }: { limites: LimitesDeSenha }) {
             rotulo="Trocar a senha"
             enviando="Trocando…"
             aoFalhar={aoRecusar}
-            aoConseguir={() => setTrocada(true)}
+            aoConseguir={() => (avisarAbas("saiu"), setTrocada(true))}
           >
             {(erros) => <CampoDeSenha id="senha" rotulo="Nova senha" limites={limites} erro={erros.senha} />}
           </FormularioDeConta>

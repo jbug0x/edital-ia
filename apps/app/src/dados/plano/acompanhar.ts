@@ -23,6 +23,14 @@ export type Acompanhamento = Situacao & {
   diasAbertos: DataISO[];
 };
 
+/** O nome de cada assunto. Um plano grande procura milhares deles. */
+const nomes = new WeakMap<Respostas, Map<string, Map<string, string>>>();
+function nomesDe(respostas: Respostas) {
+  let deles = nomes.get(respostas);
+  if (!deles) nomes.set(respostas, (deles = new Map(respostas.materias.map((m) => [m.id, new Map(m.assuntos.map((a) => [a.id, a.nome]))]))));
+  return deles;
+}
+
 export const REVISAO_GERAL = "Volta aos assuntos principais";
 export const MATERIA_INTEIRA = "Matéria inteira";
 
@@ -59,7 +67,7 @@ const sem = (ids: readonly string[], id: string) => ids.filter((x) => x !== id);
 export function nomeDoAssunto(respostas: Respostas, { tipo, materia, topico }: Pick<Tarefa, "materia" | "topico"> & { tipo?: Tarefa["tipo"] }): string | undefined {
   if (tipo === "revisao_geral") return REVISAO_GERAL;
   if (topico === null) return MATERIA_INTEIRA;
-  return respostas.materias.find((m) => m.id === materia)?.assuntos.find((a) => a.id === topico)?.nome;
+  return nomesDe(respostas).get(materia)?.get(topico);
 }
 const novoRegistro = (respostas: Respostas, tarefa: Tarefa, data: DataISO): Registro => ({
   tarefa, assunto: nomeDoAssunto(respostas, tarefa) ?? "", progresso: registrar(tarefa, data),

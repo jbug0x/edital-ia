@@ -1,8 +1,8 @@
 import { chamar, SEM_INTERNET, type Falha, type Resposta } from "../../lib/conta";
 import { LIMITES } from "../../lib/limites";
-import type { RespostaDoPlano } from "@/servidor/editais/acoes";
 import type { DadosDoEdital } from "@/servidor/editais/formato";
 
+import { juntarTextos, type RespostaCurta, type RespostaDoPlano } from "../plano/transporte";
 import type { EditalNaLista, Respostas, Resultado } from "../tipos";
 import { comNome, comRespostas, lerRespostas, novosDados } from "./formato";
 import { juntar } from "./juntar";
@@ -27,7 +27,7 @@ export type EstadoDaLoja = {
 export const INICIO: EstadoDaLoja = { situacao: "carregando", falha: null, lista: [], aberto: null, marcas: [], naFrente: [] };
 
 type Meios = {
-  /** A sessão acabou antes de a tela abrir. */
+  /** A sessão acabou antes de a tela abrir, a pessoa saiu em outra aba, ou quem entrou nela é outra. */
   aoSair: () => void;
   /** Qual edital este aparelho abriu por último. */
   memoria: { ler: () => string | null; guardar: (id: string) => void };
@@ -41,20 +41,39 @@ const TENTATIVAS = 3;
 const CERTO: Resultado = { ok: true };
 const errado = (falha: Falha): Resultado => ({ ok: false, falha });
 const SUMIU: Falha = { ...SEM_INTERNET, codigo: "nao_encontrado" };
+/** Quem está logado agora não é quem abriu a tela. */
+const OUTRA_CONTA: Falha = { ...SEM_INTERNET, codigo: "sem_sessao" };
 const CONFLITO: Falha = { ...SEM_INTERNET, codigo: "versao_antiga" };
 const pedir = <T>(caminho: string, opcoes?: Parameters<typeof chamar>[1]): Promise<Resposta<T>> => chamar<T>(caminho, { desistirEm: DESISTIR, ...opcoes });
 
+async function pedirPlano(caminho: string, opcoes?: Parameters<typeof chamar>[1]): Promise<Resposta<RespostaDoPlano>> {
+  const resposta = await pedir<RespostaCurta>(caminho, opcoes);
+  return resposta.ok ? { ok: true, dados: juntarTextos(resposta.dados) } : resposta;
+}
+
 export function criarLoja({ aoSair, memoria, fuso }: Meios) {
   let estado = INICIO;
+  let saiu = false;
   const ouvintes = new Set<() => void>();
   function trocar(parte: Partial<EstadoDaLoja>) {
-    estado = { ...estado, ...parte };
+    // Um pedido que ainda estava a caminho não traz de volta o que era da conta.
+    estado = saiu ? INICIO : { ...estado, ...parte };
     ouvintes.forEach((avisar) => avisar());
+  }
+
+  /** Nada da conta continua na tela nem na memória, mesmo antes de a página trocar. */
+  function sair() {
+    if (saiu) return;
+    saiu = true;
+    trocar(INICIO);
+    aoSair();
   }
 
   let fila: Promise<unknown> = Promise.resolve();
   let naEspera = 0;
   let comecou = false;
+  /** De quem é o que está na tela. */
+  let dona: string | null = null;
   function naFila<T>(fn: () => Promise<T>): Promise<T> {
     naEspera++;
     const vez = fila.then(fn).finally(() => naEspera--);
@@ -77,8 +96,13 @@ export function criarLoja({ aoSair, memoria, fuso }: Meios) {
    * este aparelho abriu por último e, depois, o mais novo com plano.
    */
   async function buscar(id = estado.aberto?.id ?? null): Promise<Falha | null> {
-    const lido = await pedir<{ editais: EditalNaLista[] }>("/api/editais");
+    const lido = await pedir<{ conta: string; editais: EditalNaLista[] }>("/api/editais");
     if (!lido.ok) return lido.falha;
+    dona ??= lido.dados.conta;
+    if (dona !== lido.dados.conta) {
+      sair();
+      return OUTRA_CONTA;
+    }
     const lista = lido.dados.editais;
     const procurado = id ?? memoria.ler();
     const achado = lista.find((e) => e.id === procurado);
@@ -90,7 +114,7 @@ export function criarLoja({ aoSair, memoria, fuso }: Meios) {
     }
     const [visto, plano] = await Promise.all([
       pedir<Pick<Aberto, "id" | "versao" | "dados">>(`/api/editais/${edital.id}`),
-      pedir<RespostaDoPlano>(`/api/plano/${edital.id}`),
+      pedirPlano(`/api/plano/${edital.id}`),
     ]);
     if (!visto.ok) return visto.falha;
     if (!plano.ok) return plano.falha;
@@ -99,13 +123,18 @@ export function criarLoja({ aoSair, memoria, fuso }: Meios) {
     return null;
   }
 
+  async function buscarDona() {
+    const lido = await pedir<{ conta: string }>("/api/editais");
+    if (lido.ok && dona !== null && lido.dados.conta !== dona) sair();
+  }
+
   function abrirTela(id?: string): Promise<Resultado> {
     return naFila(async () => {
       const falha = await buscar(id);
       if (!falha) return CERTO;
       // Com a tela já aberta, fica o que ela mostra e o que a pessoa digitou. O aviso vem quando ela salvar.
       if (estado.situacao !== "pronto") {
-        if (falha.codigo === "sem_sessao") aoSair();
+        if (falha.codigo === "sem_sessao") sair();
         else trocar({ situacao: "erro", falha });
       }
       return errado(falha);
@@ -142,7 +171,7 @@ export function criarLoja({ aoSair, memoria, fuso }: Meios) {
       mostrar(novo);
       return CERTO;
     }
-    const plano = await pedir<RespostaDoPlano>(`/api/plano/${novo.id}`);
+    const plano = await pedirPlano(`/api/plano/${novo.id}`);
     // Se outro aparelho gravou entre os dois, fica a versão dos dados daqui: a próxima gravação recebe o aviso.
     if (plano.ok) mostrar({ ...novo, ...plano.dados, versao: novo.versao });
     // Já está salvo. Falta só ver o plano novo, e a tela oferece tentar de novo.
@@ -157,7 +186,7 @@ export function criarLoja({ aoSair, memoria, fuso }: Meios) {
       let resposta: Resposta<RespostaDoPlano> = { ok: false, falha: SUMIU };
       for (let i = 0; id && i < tarefas.length; i += LIMITES.tarefasPorPedido) {
         const corpo = { acao, tarefas: tarefas.slice(i, i + LIMITES.tarefasPorPedido) };
-        resposta = await pedir<RespostaDoPlano>(`/api/plano/${id}/tarefas`, { metodo: "PUT", corpo, manter: true });
+        resposta = await pedirPlano(`/api/plano/${id}/tarefas`, { metodo: "PUT", corpo, manter: true });
         if (!resposta.ok) break;
       }
       // Tira a marca junto com a resposta, para a tela não piscar.
@@ -210,6 +239,10 @@ export function criarLoja({ aoSair, memoria, fuso }: Meios) {
     /** Ao voltar para a aba: outro aparelho pode ter mexido, ou o dia virou. Não disputa com o que está sendo gravado. */
     atualizar: () => (naEspera || estado.situacao !== "pronto" ? undefined : void abrirTela()),
 
+    sair,
+    /** Alguém entrou em outra aba. Se for a mesma pessoa, nada muda, e o que ela digitou continua na tela. */
+    conferirConta: () => void naFila(() => buscarDona()),
+
     criar,
     renomear(id: string, cargo: string, orgao: string | null) {
       const nomes = (d?: DadosDoEdital | null) => JSON.stringify([d?.cargo?.nome.valor, d?.orgao.valor]);
@@ -235,7 +268,7 @@ export function criarLoja({ aoSair, memoria, fuso }: Meios) {
       naFila(async () => {
         const { aberto } = estado;
         if (!aberto) return errado(SUMIU);
-        const montado = await pedir<RespostaDoPlano>(`/api/plano/${aberto.id}`, { metodo: "POST" });
+        const montado = await pedirPlano(`/api/plano/${aberto.id}`, { metodo: "POST" });
         if (!montado.ok) return recusado(montado.falha);
         const { versao, ...plano } = montado.dados;
         mostrar({ ...aberto, ...plano });

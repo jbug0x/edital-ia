@@ -41,7 +41,8 @@ Fica no Postgres, no schema `edital`. O worker apaga de hora em hora o que vence
 - Containers sem root, com limites de recursos e o mínimo de permissões.
 - Sem `ports:` no Compose de produção. A entrada é só o Cloudflare Tunnel.
 - SSH e painel administrativo atrás do Cloudflare Access, com 2FA.
-- Limite de requisições em login, upload e IA.
+- Limite de requisições em login, leitura, gravação, cálculo do plano, upload e IA.
+- Entrada, resposta, fila de cálculo e memória têm teto (D35).
 
 ## Segredos
 - Fora do Git. `.env.example` sem valores reais.

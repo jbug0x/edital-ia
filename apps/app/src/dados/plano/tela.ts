@@ -34,7 +34,8 @@ function linhaDoTempo({ respostas, registros }: Situacao, motor: PlanoDoMotor): 
   }
   return pronta;
 }
-const chave = (t: Pick<TarefaDoMotor, "materia" | "topico">) => JSON.stringify([t.materia, t.topico]);
+/** O id do assunto é único no edital inteiro. */
+const chave = (t: Pick<TarefaDoMotor, "materia" | "topico">) => (t.topico === null ? `m:${t.materia}` : `t:${t.topico}`);
 const traduzir = (respostas: Respostas, { tarefa, minutos, assunto }: NaLinha): Tarefa => ({
   id: tarefa.id,
   tipo: tarefa.tipo,

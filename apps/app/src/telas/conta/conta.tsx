@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 
 import { Aviso } from "@/components/aviso";
@@ -11,7 +12,8 @@ import { Caderno, Palco } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
 import { Seta } from "@/components/sinais";
-import { chamar, pedir, type Falha } from "@/lib/conta";
+import { avisarAbas, ouvirAbas } from "@/lib/aviso-entre-abas";
+import { chamar, paraEntrar, pedir, type Falha } from "@/lib/conta";
 import { useFoco, useOutraTela } from "@/lib/ganchos";
 import type { LimitesDeSenha } from "@/lib/senha";
 
@@ -23,6 +25,12 @@ export function TelaConta({ email, limites }: { email: string; limites: LimitesD
     aberto: aberto === nome,
     aoMudar: (abrir: boolean) => setAberto((atual) => (abrir ? nome : atual === nome ? null : atual)),
   });
+  const router = useRouter();
+  useEffect(() => {
+    if (excluida) return;
+    // Quem entrou pode ser outra pessoa: a página diz de quem é, e o que está digitado só some se a conta mudou.
+    return ouvirAbas({ saiu: () => location.replace(paraEntrar("/conta")), entrou: () => router.refresh() });
+  }, [excluida, router]);
   if (excluida) return <ContaExcluida />;
   return (
     <Caderno aba="/conta" cor="lilas" dupla abertura={<Titulo>Conta</Titulo>}>
@@ -42,7 +50,7 @@ export function TelaConta({ email, limites }: { email: string; limites: LimitesD
         </div>
         <div className="corpo">
           <Sair />
-          <ExcluirConta {...dobra("excluir")} email={email} aoExcluir={() => setExcluida(true)} />
+          <ExcluirConta {...dobra("excluir")} email={email} aoExcluir={() => (avisarAbas("saiu"), setExcluida(true))} />
         </div>
       </div>
     </Caderno>
@@ -199,7 +207,10 @@ function Sair() {
     setFalha(null);
     const nova = await pedir(rota);
     // Carrega a página inteira, para o que era da conta não ficar na memória.
-    if (!nova) return location.replace("/");
+    if (!nova) {
+      avisarAbas("saiu");
+      return location.replace("/");
+    }
     setFalha(nova);
     setOcupado(false);
   }

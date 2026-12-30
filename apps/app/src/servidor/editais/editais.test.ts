@@ -34,7 +34,7 @@ describe("que dia é hoje", () => {
 
 describe("dados do edital", () => {
   const problemas = (d: unknown) => {
-    const lido = lerDados(d, TERCA);
+    const lido = lerDados(d, TERCA, meioDia(TERCA));
     return "problemas" in lido ? lido.problemas : [];
   };
   const mudar = (como: (d: DadosDoEdital) => void) => {
@@ -43,6 +43,7 @@ describe("dados do edital", () => {
     return d;
   };
   const materia = (d: DadosDoEdital) => d.materias[0] as DadosDoEdital["materias"][number];
+  const assunto = (d: DadosDoEdital) => (materia(d).assuntos[0] as { nome: { valor: string } }).nome;
   const solto = (d: object) => d as Record<string, unknown>;
 
   it("aceita, guarda e lê de volta igual", () => {
@@ -53,6 +54,39 @@ describe("dados do edital", () => {
     const metade = dadosDeTeste({ cargo: null, materias: [], prova: { data: { estado: "nao_encontrado", valor: null, pagina: null }, confirmada: false, estimativa: false } });
     const lido = lerDados({ ...metade, fuso: undefined }, null);
     expect("dados" in lido && lido.dados.fuso).toBe("America/Sao_Paulo");
+  });
+  it("o banco muda a ordem dos campos, e a leitura a devolve", () => {
+    const inverter = (v: unknown): unknown =>
+      Array.isArray(v) ? v.map(inverter) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, inverter(x)])) : v;
+    expect(JSON.stringify(lerGuardados(inverter(paraGuardar(dadosDeTeste()))))).toBe(JSON.stringify(dadosDeTeste()));
+  });
+  it("quebra de linha e tabulação dentro do nome viram espaço, e o nome real mais longo cabe", () => {
+    const nome = `Lei nº 8.069\r\nde 1990:\t${"a".repeat(1_200)}`;
+    const lido = lerDados(mudar((d) => void (assunto(d).valor = nome)), TERCA, meioDia(TERCA));
+    expect("dados" in lido && assunto(lido.dados).valor).toBe(`Lei nº 8.069 de 1990: ${"a".repeat(1_200)}`);
+  });
+  it("a prova é a até 2 anos de hoje, mesmo com o plano já começado", () => {
+    const em = (dias: number, hoje: string) => {
+      const data = { estado: "corrigido" as const, valor: somarDias(hoje, dias), pagina: null };
+      return "dados" in lerDados(dadosDeTeste({ prova: { data, confirmada: true, estimativa: true } }), TERCA, meioDia(hoje));
+    };
+    const depois = somarDias(TERCA, 300);
+    expect([em(LIMITES.diasAteAProva, TERCA), em(LIMITES.diasAteAProva + 1, TERCA), em(LIMITES.diasAteAProva, depois), em(LIMITES.diasAteAProva + 1, depois)]).toEqual([true, false, true, false]);
+  });
+  it("o que foi guardado com limites maiores continua abrindo, com o plano", () => {
+    const grande = dadosDeTeste({ prova: { data: { estado: "encontrado", valor: "2031-01-01", pagina: 1 }, confirmada: true, estimativa: false } }, { materias: 100, assuntos: 12 });
+    assunto(grande).valor = `a\n${"b".repeat(1_900)}`;
+    expect(problemas(grande)).not.toEqual([]);
+    const dados = lerGuardados(JSON.parse(JSON.stringify(paraGuardar(grande))));
+    const a = acompanhamentoDe({ dados, inicio: TERCA, dadosAntes: null, mudouEm: null }, [], meioDia(TERCA));
+    expect(montarPlano(a)?.totalDeAssuntos).toBe(1_200);
+  });
+  it("o nome guardado com a tarefa feita tem teto", () => {
+    const longo = "a".repeat(LIMITES.letrasNoProgresso - 1) + "😀" + "b".repeat(50);
+    const dados = mudar((d) => d.materias.forEach((m) => m.assuntos.forEach((a) => (a.nome.valor = longo))));
+    const a = acompanhamentoDe({ dados, inicio: TERCA, dadosAntes: null, mudouEm: null }, [], meioDia(TERCA));
+    const [linha] = exemplo.marcar(a, (exemplo.gerar(a)?.dias[0]?.tarefas ?? []).map((t) => t.id)).registros.map(paraLinha);
+    expect(linha?.assunto).toBe(`${"a".repeat(LIMITES.letrasNoProgresso - 1)}…`);
   });
   it("não lê o que foi guardado em outro formato", () => {
     expect(() => lerGuardados({ ...paraGuardar(dadosDeTeste()), formato: 2 })).toThrow("formato desconhecido");
@@ -65,7 +99,10 @@ describe("dados do edital", () => {
     ["campo a mais", (d) => void (solto(d)["usuarioId"] = "x"), ""],
     ["caractere nulo", (d) => void (materia(d).nome.valor = "a\0b"), "materias.0.nome.valor"],
     ["meio par de UTF-16", (d) => void (materia(d).nome.valor = "a\ud800"), "materias.0.nome.valor"],
-    ["texto enorme", (d) => void (materia(d).nome.valor = "a".repeat(2_001)), "materias.0.nome.valor"],
+    ["texto enorme", (d) => void (materia(d).nome.valor = "a".repeat(LIMITES.letras + 1)), "materias.0.nome.valor"],
+    ["assunto enorme", (d) => void (assunto(d).valor = "a".repeat(LIMITES.letrasDoAssunto + 1)), "materias.0.assuntos.0.nome.valor"],
+    ["caractere de controle", (d) => void (assunto(d).valor = "a\u0001b"), "materias.0.assuntos.0.nome.valor"],
+    ["nome só com quebra de linha", (d) => void (assunto(d).valor = "\n\n"), "materias.0.assuntos.0.nome.valor"],
     ["id com símbolo", (d) => void (materia(d).id = "a:b"), "materias.0.id"],
     ["id __proto__", (d) => void (materia(d).id = "__proto__"), "materias.0.id"],
     ["id de matéria repetido", (d) => void (materia(d).id = "m1"), "materias.1.id"],

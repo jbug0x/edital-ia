@@ -1,15 +1,18 @@
 /**
- * Cópia dos limites que o motor e o servidor conferem, para avisar antes de enviar. Importar os deles traria o motor
- * e o Zod para o navegador. O teste confere se os números continuam iguais.
+ * Cópia dos limites que o servidor confere, para avisar antes de enviar. Importar os dele traria o motor e o Zod para
+ * o navegador. O teste confere se os números continuam iguais.
  */
 export const LIMITES = {
-  materias: 100,
+  materias: 50,
   /** Em todo o edital. */
-  assuntos: 2_000,
+  assuntos: 1_000,
   /** Letras em um nome. */
-  letras: 2_000,
+  letras: 300,
+  /** Um tópico de edital às vezes é um parágrafo. */
+  letrasDoAssunto: 1_500,
   questoes: 1_000,
   peso: 1_000,
-  diasAteAProva: 1_830,
+  /** 2 anos. */
+  diasAteAProva: 730,
   tarefasPorPedido: 100,
 } as const;

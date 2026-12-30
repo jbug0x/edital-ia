@@ -16,6 +16,6 @@ export function lerData(
   // 31/02 vira 03/03: se a volta não bate, a data não existe.
   if (Number.isNaN(lida.getTime()) || lida.toISOString().slice(0, 10) !== data) return naoExiste;
   if (data <= hoje) return { erro: "A prova precisa ser depois de hoje." };
-  if (diasEntre(hoje, data) > LIMITES.diasAteAProva) return { erro: "A prova precisa ser nos próximos 5 anos." };
+  if (diasEntre(hoje, data) > LIMITES.diasAteAProva) return { erro: "A prova precisa ser nos próximos 2 anos." };
   return { data };
 }

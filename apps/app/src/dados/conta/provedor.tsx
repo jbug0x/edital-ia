@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 
+import { ouvirAbas } from "@/lib/aviso-entre-abas";
 import { paraEntrar } from "@/lib/conta";
 
 import { ContextoDaConta, ContextoDeDados } from "../contexto";
@@ -78,7 +79,11 @@ export default function ProvedorDaConta({ children }: { children: ReactNode }) {
     loja.comecar();
     const aoVoltar = () => document.visibilityState === "visible" && loja.atualizar();
     document.addEventListener("visibilitychange", aoVoltar);
-    return () => document.removeEventListener("visibilitychange", aoVoltar);
+    const parar = ouvirAbas({ saiu: loja.sair, entrou: loja.conferirConta });
+    return () => {
+      parar();
+      document.removeEventListener("visibilitychange", aoVoltar);
+    };
   }, [loja]);
 
   const guardados = estado.aberto?.dados ?? null;

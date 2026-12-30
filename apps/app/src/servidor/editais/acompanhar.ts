@@ -4,14 +4,18 @@ import type { Respostas } from "../../dados/tipos";
 import { DIAS, diaDaSemana, somarDias } from "../../lib/tempo";
 import { diaNoFuso } from "./dia";
 import type { DadosDoEdital } from "./formato";
+import { LIMITES } from "./limites";
 
 /* Do que está no banco para o que o cálculo do plano recebe. Tudo puro: o relógio entra como dado. */
 
 export type Edital = { dados: DadosDoEdital; inicio: string | null; dadosAntes: DadosDoEdital | null; mudouEm: string | null };
 export type LinhaDeProgresso = Progresso & Pick<Tarefa, "tipo" | "materia" | "topico"> & { assunto: string; parte: number | null };
 
+/** Conta por caractere inteiro: cortar um emoji ao meio daria um texto que o banco recusa. */
+const encurtar = (nome: string) => (nome.length > LIMITES.letrasNoProgresso ? `${[...nome.slice(0, LIMITES.letrasNoProgresso)].slice(0, -1).join("")}…` : nome);
+
 export const paraLinha = ({ tarefa, assunto, progresso }: Registro): LinhaDeProgresso => ({
-  ...progresso, tipo: tarefa.tipo, materia: tarefa.materia, topico: tarefa.topico, assunto, parte: tarefa.parte?.numero ?? null,
+  ...progresso, tipo: tarefa.tipo, materia: tarefa.materia, topico: tarefa.topico, assunto: encurtar(assunto), parte: tarefa.parte?.numero ?? null,
 });
 const paraRegistro = ({ tarefa, data, minutos, terminouAssunto, tipo, materia, topico, assunto, parte }: LinhaDeProgresso): Registro => ({
   tarefa: {
@@ -47,8 +51,9 @@ function respostasDe(d: DadosDoEdital): Respostas {
 const ultimo = (datas: (string | null)[]) => datas.reduce<string>((maior, d) => (d !== null && d > maior ? d : maior), "");
 
 /** O dia de hoje para a pessoa. Quem muda de fuso não volta a um dia anterior ao que já registrou. */
-export const hojeDe = (e: Edital, progresso: readonly { data: string }[], agora?: Date): string =>
-  ultimo([diaNoFuso(e.dados.fuso, agora), e.inicio, e.mudouEm, ...progresso.map((p) => p.data)]);
+export const hojeDe = (e: Edital, progresso: readonly { data: string }[], agora?: Date): string => diaDeHoje(e.dados.fuso, [e.inicio, e.mudouEm, ...progresso.map((p) => p.data)], agora);
+/** `registrados`: os dias em que algo ficou guardado. */
+export const diaDeHoje = (fuso: string, registrados: (string | null)[], agora?: Date): string => ultimo([diaNoFuso(fuso, agora), ...registrados]);
 
 /**
  * O que ficou aberto sai do próprio progresso: é o plano do último dia em que algo aconteceu, comparado com o que

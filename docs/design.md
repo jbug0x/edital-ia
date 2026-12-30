@@ -117,7 +117,7 @@ Aprovados pelo líder. O texto completo está em `apps/app/src/telas` e `apps/ap
 | Não cabe, por atraso | “O que falta não cabe mais até 25/04” |
 | Plano | “Semana 1 de 15”, “Até a prova”, “Onde vai o seu tempo” |
 | Plano, sobra de tempo | “Sobram 3h depois de todos os assuntos. Esse tempo virou reforço do que você já estudou.” |
-| Limites | “A prova precisa ser nos próximos 5 anos.” e “Use um número até 1.000.” Os números vêm de `LIMITES`, em `packages/cronograma` |
+| Limites | “A prova precisa ser nos próximos 2 anos.” e “Use um número até 1.000.” Os números vêm de `LIMITES`, em `apps/app/src/lib/limites.ts` |
 | Sem plano | “Você ainda não tem um plano. Envie o edital do seu concurso para montar o seu.” *(novo, a aprovar)* |
 
 Enquanto não existir assinatura, nenhuma tela promete parte grátis nem primeira semana.

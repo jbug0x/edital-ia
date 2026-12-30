@@ -2,19 +2,22 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { resumirErro } from "@edital/banco";
 import { novoToken } from "@edital/banco/contas";
 import { NextRequest, type NextResponse } from "next/server";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { abrirPool } from "../../../../../packages/banco/testes/ajudas.ts";
+import { juntarTextos, type RespostaCurta, type RespostaDoPlano } from "../../dados/plano/transporte";
 import { obterBanco } from "../banco";
 import { excluir } from "../conta/acoes";
 import { gerarHash } from "../conta/senha";
-import { anotar, apagar, criar, editar, exportar, listar, montar, ver, verPlano, type RespostaDoPlano } from "./acoes";
+import { anotar, apagar, criar, editar, exportar, listar, montar, ver, verPlano } from "./acoes";
 import { dadosDeTeste } from "./exemplo-de-teste";
 import type { DadosDoEdital } from "./formato";
 import { LIMITES } from "./limites";
+import { calculos } from "./vez";
 
-const { navegador } = vi.hoisted(() => ({ navegador: { sessao: undefined as string | undefined } }));
+/** A sessão de cada pedido: dois ao mesmo tempo podem ser de pessoas diferentes. */
+const { navegador } = await vi.hoisted(async () => ({ navegador: new (await import("node:async_hooks")).AsyncLocalStorage<string | undefined>() }));
 vi.mock("server-only", () => ({}));
-vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => (navegador.sessao ? { value: navegador.sessao } : undefined) }) }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => (navegador.getStore() ? { value: navegador.getStore() } : undefined) }) }));
 
 const SITE = "https://site.exemplo.test";
 const DOMINIO = "@editais.exemplo.test";
@@ -37,14 +40,13 @@ async function novaPessoa(): Promise<Pessoa> {
 type Rota = (pedido: NextRequest, contexto: { params: Promise<{ id?: string }> | undefined }) => Promise<NextResponse>;
 type Corpo = Record<string, unknown> & { id: string; versao: number; erro: string; dados: DadosDoEdital };
 async function pedir(quem: Pessoa | null, rota: Rota, { id, corpo, cabecalhos = {} }: { id?: string; corpo?: unknown; cabecalhos?: Record<string, string> } = {}) {
-  navegador.sessao = quem?.sessao;
   const pedido = new NextRequest(`${SITE}/api/teste`, {
     // O Next escolhe a função pelo método. Aqui ela é chamada direto.
     method: "POST",
     headers: { origin: SITE, "cf-connecting-ip": "10.0.0.1", "content-type": "application/json", cookie: `__Host-sessao=${quem?.sessao ?? ""}`, ...cabecalhos },
     ...(corpo !== undefined && { body: typeof corpo === "string" ? corpo : JSON.stringify(corpo) }),
   });
-  const resposta = await rota(pedido, { params: id === undefined ? undefined : Promise.resolve({ id }) });
+  const resposta = await navegador.run(quem?.sessao, () => rota(pedido, { params: id === undefined ? undefined : Promise.resolve({ id }) }));
   const lido = await resposta.text();
   return { status: resposta.status, corpo: (lido ? JSON.parse(lido) : null) as Corpo, texto: lido, cabecalhos: resposta.headers };
 }
@@ -57,10 +59,21 @@ async function novoEdital(quem: Pessoa, dados = dadosDeTeste()): Promise<string>
 const plano = async (quem: Pessoa, id: string, rota: Rota = verPlano) => {
   const r = await pedir(quem, rota, { id });
   expect(r.status, r.texto.slice(0, 200)).toBe(200);
-  return r.corpo as unknown as RespostaDoPlano;
+  return juntarTextos(r.corpo as unknown as RespostaCurta);
 };
 const noDia = (p: RespostaDoPlano, dia: string) => p.plano?.semanas.flatMap((s) => s.dias).find((d) => d.data === dia)?.tarefas.map((t) => t.id) ?? [];
-const marcar = (quem: Pessoa, id: string, tarefas: string[], acao = "marcar") => pedir(quem, anotar, { id, corpo: { acao, tarefas } });
+const marcar = async (quem: Pessoa, id: string, tarefas: string[], acao = "marcar") => {
+  const r = await pedir(quem, anotar, { id, corpo: { acao, tarefas } });
+  return r.status === 200 ? { ...r, corpo: juntarTextos(r.corpo as unknown as RespostaCurta) } : r;
+};
+/** Como a pessoa faz quando a vez não chega: espera um pouco e tenta de novo. */
+const insistir = async <R extends { status: number }>(tentar: () => Promise<R>): Promise<R> => {
+  for (;;) {
+    const r = await tentar();
+    if (r.status !== 429) return r;
+    await new Promise((pronto) => setTimeout(pronto, 250));
+  }
+};
 const linhas = async (id: string) => (await admin.query("select tarefa, data::text, minutos, usuario_id from edital.progresso where edital_id = $1 order by tarefa", [id])).rows;
 const noBanco = async (id: string) => (await admin.query("select dados, versao, inicio, usuario_id from edital.editais where id = $1", [id])).rows[0];
 const hojeE = (dia: string) => vi.setSystemTime(new Date(`${dia}T15:00:00Z`));
@@ -133,7 +146,7 @@ describe("caminho principal", () => {
 
     expect((await pedir(ana, listar)).corpo).toMatchObject({ editais: [{ id, situacao: "pronto", versao: 3, inicio: TERCA, orgao: "Prefeitura Fictícia", cargo: "Cargo Fictício", prova: "2027-06-20" }] });
     expect((await pedir(ana, apagar, { id })).status).toBe(204);
-    expect((await pedir(ana, listar)).corpo).toEqual({ editais: [] });
+    expect((await pedir(ana, listar)).corpo).toEqual({ conta: ana.id, editais: [] });
     expect(await linhas(id)).toEqual([]);
   });
 
@@ -195,10 +208,10 @@ describe("acesso cruzado", () => {
 
   it.each(["usuarioId", "usuario_id", "id"])("%s no corpo é recusado: a dona sai da sessão", async (campo) => {
     const id = await novoEdital(ana);
-    for (const [rota, corpo] of [[criar, { dados: dadosDeTeste() }], [editar, { versao: 1, dados: dadosDeTeste() }], [anotar, { acao: "marcar", tarefas: ["x"] }]] as const) {
+    for (const [rota, corpo] of [[criar, { dados: dadosDeTeste() }], [editar, { versao: 1, dados: dadosDeTeste() }], [anotar, { acao: "marcar", tarefas: ["estudo:t:m0-0:1"] }]] as const) {
       expect((await pedir(ana, rota, { id, corpo: { ...corpo, [campo]: bia.id } })).corpo.erro).toBe("dados_invalidos");
     }
-    expect((await pedir(bia, listar)).corpo).toEqual({ editais: [] });
+    expect((await pedir(bia, listar)).corpo).toEqual({ conta: bia.id, editais: [] });
   });
 
   it.each([...ROTAS, ["listar", listar], ["criar", criar, { dados: dadosDeTeste() }], ["exportar", exportar]] as typeof ROTAS)(
@@ -221,6 +234,33 @@ describe("pedido", () => {
       expect((await pedir(ana, rota, { id, corpo, cabecalhos: { origin } })).corpo.erro).toBe("origem_recusada");
     }
     expect((await noBanco(id)).versao).toBe(1);
+  });
+
+  it("tarefa com id fora do formato é dado inválido em qualquer ação", async () => {
+    const id = await novoEdital(ana);
+    for (const ruim of ["a\0", "x", "", "estudo:t:a\0b:1", "estudo:t:a:0", "estudo:t:a:1\n", "geral:t:a:1", "outro:t:a:1", `estudo:t:${"a".repeat(101)}:1`]) {
+      for (const acao of ["marcar", "marcar_antigas", "desmarcar"]) {
+        const r = await marcar(ana, id, [ruim], acao);
+        expect([r.status, (r.corpo as Corpo).erro], `${acao} ${JSON.stringify(ruim)}`).toEqual([400, "dados_invalidos"]);
+      }
+    }
+    // Todo id que o motor escreve passa.
+    const p = await plano(ana, id, montar);
+    const ids = [...new Set(p.plano?.semanas.flatMap((s) => s.dias.flatMap((d) => d.tarefas.map((t) => t.id))))];
+    expect(new Set(ids.map((t) => t.split(":")[0]))).toEqual(new Set(["estudo", "revisao", "geral"]));
+    for (let i = 0; i < ids.length; i += LIMITES.tarefasPorPedido) expect((await marcar(ana, id, ids.slice(i, i + LIMITES.tarefasPorPedido), "desmarcar")).status).toBe(200);
+  });
+
+  it.each([["listar", listar], ["ver o edital", ver], ["ver o plano", verPlano], ["exportar", exportar]] as [string, Rota][])("%s: outro site não abre a leitura nem gasta o limite", async (_nome, rota) => {
+    const id = await novoEdital(ana);
+    const gasto = async () => (await admin.query("select sum(quantidade)::int as n from edital.tentativas")).rows[0].n;
+    const antes = await gasto();
+    for (const site of ["cross-site", "same-site"]) {
+      const r = await pedir(ana, rota, { id, cabecalhos: { "sec-fetch-site": site } });
+      expect([r.status, r.corpo]).toEqual([403, { erro: "origem_recusada" }]);
+    }
+    expect(await gasto()).toBe(antes);
+    for (const site of ["same-origin", "none"]) expect((await pedir(ana, rota, { id, cabecalhos: { "sec-fetch-site": site } })).status).toBe(200);
   });
 
   it("recusa outro tipo, JSON quebrado e corpo grande, mesmo com sessão", async () => {
@@ -256,7 +296,7 @@ describe("dois aparelhos ao mesmo tempo", () => {
     const id = await novoEdital(ana, dadosDeTeste({ minutosPorDia: { dom: 0, seg: 240, ter: 480, qua: 240, qui: 240, sex: 240, sab: 240 } }));
     const tarefas = noDia(await plano(ana, id, montar), TERCA);
     expect(tarefas.length).toBeGreaterThan(5);
-    const respostas = await Promise.all([...tarefas, ...tarefas, ...tarefas].map((t) => marcar(ana, id, [t])));
+    const respostas = await Promise.all([...tarefas, ...tarefas, ...tarefas].map((t) => insistir(() => marcar(ana, id, [t]))));
     expect(new Set(respostas.map((r) => r.status))).toEqual(new Set([200]));
     expect((await linhas(id)).map((l) => l.tarefa)).toEqual([...tarefas].sort());
     expect((await plano(ana, id)).feitas.sort()).toEqual([...tarefas].sort());
@@ -295,10 +335,71 @@ describe("dois aparelhos ao mesmo tempo", () => {
   it("apagar o edital enquanto o outro marca não deixa progresso solto", async () => {
     const id = await novoEdital(ana);
     const tarefas = noDia(await plano(ana, id, montar), TERCA);
-    const r = await Promise.all([...tarefas.map((t) => marcar(ana, id, [t])), pedir(ana, apagar, { id })]);
+    const r = await Promise.all([...tarefas.map((t) => insistir(() => marcar(ana, id, [t]))), pedir(ana, apagar, { id })]);
     expect(r.at(-1)?.status).toBe(204);
     for (const x of r.slice(0, -1)) expect([200, 404]).toContain(x.status);
     expect(await linhas(id)).toEqual([]);
+  });
+});
+
+describe("plano pronto na memória", () => {
+  /** Quantas vezes o motor rodou: só o cálculo passa pela fila do servidor. */
+  const contarCalculos = () => vi.spyOn(calculos(), "doServidor");
+  afterEach(() => void vi.mocked(calculos().doServidor).mockRestore?.());
+
+  it("sem mudança, não calcula de novo; cada mudança mostra o plano novo na hora", async () => {
+    const id = await novoEdital(ana);
+    const [um = "", dois = ""] = noDia(await plano(ana, id, montar), TERCA);
+    const vezes = contarCalculos();
+    const inicial = await plano(ana, id);
+    expect([await plano(ana, id), vezes.mock.calls.length]).toEqual([inicial, 0]);
+
+    await marcar(ana, id, [um]);
+    expect((await plano(ana, id)).feitas).toEqual([um]);
+    await marcar(ana, id, [dois]);
+    await marcar(ana, id, [um], "desmarcar");
+    expect((await plano(ana, id)).feitas).toEqual([dois]);
+    await marcar(ana, id, [dois], "desmarcar");
+    expect(await plano(ana, id)).toEqual(inicial);
+
+    await pedir(ana, editar, { id, corpo: { versao: 1, dados: dadosDeTeste({ minutosPorDia: { ...dadosDeTeste().minutosPorDia, sab: 30 } }) } });
+    const editado = await plano(ana, id);
+    expect([editado.versao, editado.plano?.minutos === inicial.plano?.minutos]).toEqual([2, false]);
+
+    hojeE("2027-01-13");
+    expect(await plano(ana, id)).toMatchObject({ hoje: "2027-01-13", plano: { mudanca: { diasAbertos: [{ data: TERCA }] } } });
+    hojeE(TERCA);
+    expect((await plano(ana, id)).hoje).toBe(TERCA);
+  });
+
+  it("nunca serve a outra pessoa, nem depois de apagar o edital ou a conta", async () => {
+    const [id, daBia] = [await novoEdital(ana), await novoEdital(bia)];
+    for (const [quem, e] of [[ana, id], [bia, daBia]] as const) await plano(quem, e, montar);
+    expect((await pedir(bia, verPlano, { id })).corpo).toEqual({ erro: "nao_encontrado" });
+    expect((await pedir(null, verPlano, { id })).status).toBe(401);
+    const guardado = calculos().prontos.bytes();
+    await pedir(ana, apagar, { id });
+    expect((await pedir(ana, verPlano, { id })).status).toBe(404);
+    expect(calculos().prontos.bytes()).toBeLessThan(guardado);
+    const depois = calculos().prontos.bytes();
+    expect((await pedir(bia, excluir, { corpo: { senhaAtual: SENHA } })).status).toBe(204);
+    expect(calculos().prontos.bytes()).toBeLessThan(depois);
+  });
+
+  it("muitos pedidos juntos de uma conta: um cálculo por vez, o excesso espera, e outra conta segue normal", async () => {
+    const [id, daBia] = [await novoEdital(ana), await novoEdital(bia)];
+    await plano(bia, daBia, montar);
+    const [tarefa = ""] = noDia(await plano(ana, id, montar), TERCA);
+    const muitos = Array.from({ length: 60 }, (_, i) => marcar(ana, id, [tarefa], i % 2 ? "marcar" : "desmarcar"));
+    const delaMesma = Array.from({ length: 5 }, () => pedir(bia, verPlano, { id: daBia }));
+    expect((await Promise.all(delaMesma)).map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+    const respostas = await Promise.all(muitos);
+    expect(new Set(respostas.map((r) => r.status))).toEqual(new Set([200, 429]));
+    for (const r of respostas.filter((x) => x.status === 429)) {
+      expect(r.corpo).toEqual({ erro: "muitas_tentativas" });
+      expect(Number(r.cabecalhos.get("retry-after"))).toBeGreaterThan(0);
+    }
+    expect((await marcar(ana, id, [tarefa])).status, "a fila volta ao normal").toBe(200);
   });
 });
 
@@ -326,15 +427,18 @@ describe("limites", () => {
 
   it("tarefas por pedido", async () => {
     const id = await novoEdital(ana);
-    expect((await marcar(ana, id, Array.from({ length: LIMITES.tarefasPorPedido + 1 }, (_, i) => `t${i}`))).status).toBe(400);
+    expect((await marcar(ana, id, Array.from({ length: LIMITES.tarefasPorPedido + 1 }, (_, i) => `estudo:t:x:${i + 1}`))).status).toBe(400);
+    expect((await marcar(ana, id, Array.from({ length: LIMITES.tarefasPorPedido }, (_, i) => `estudo:t:x:${i + 1}`), "desmarcar")).status).toBe(200);
   });
 
   it.each([
     ["gravar", "editar", editar, { versao: 9, dados: null }],
-    ["calcular", "marcar", anotar, { acao: "marcar", tarefas: ["x"] }],
+    ["calcular", "marcar", anotar, { acao: "marcar", tarefas: ["estudo:t:x:1"] }],
+    ["ler", "ver o edital", ver, undefined],
+    ["ler", "listar", listar, undefined],
     ["calcular", "ver o plano", verPlano, undefined],
     ["exportar", "exportar", exportar, undefined],
-  ] as [keyof Pick<typeof LIMITES, "gravar" | "calcular" | "exportar">, string, Rota, unknown][])("pedidos de %s: %s", async (nome, _rota, rota, corpo) => {
+  ] as [keyof Pick<typeof LIMITES, "gravar" | "calcular" | "ler" | "exportar">, string, Rota, unknown][])("pedidos de %s: %s", async (nome, _rota, rota, corpo) => {
     const id = await novoEdital(ana);
     const encher = (quem: Pessoa) =>
       admin.query(
@@ -347,6 +451,19 @@ describe("limites", () => {
     expect([cheio.status, cheio.corpo]).toEqual([429, { erro: "muitas_tentativas" }]);
     expect(Number(cheio.cabecalhos.get("retry-after"))).toBeGreaterThan(0);
     expect((await pedir(bia, rota, { id, corpo })).status).not.toBe(429);
+  });
+
+  it("o que foi guardado com limites maiores abre sem erro", async () => {
+    const id = await novoEdital(ana);
+    await plano(ana, id, montar);
+    const grande = dadosDeTeste({ prova: { data: { estado: "encontrado", valor: "2031-06-20", pagina: 2 }, confirmada: true, estimativa: false } }, { materias: 20, assuntos: 60 });
+    grande.materias.forEach((m) => (m.nome.valor = `Linha\n${"a".repeat(1_900)}`));
+    await admin.query("update edital.editais set dados = $2, versao = 2 where id = $1", [id, JSON.stringify({ formato: 1, ...grande })]);
+    expect((await pedir(ana, ver, { id })).corpo.dados).toEqual(grande);
+    expect((await plano(ana, id)).plano?.totalDeAssuntos).toBe(1_200);
+    expect((await pedir(ana, listar)).status).toBe(200);
+    expect((await pedir(ana, editar, { id, corpo: { versao: 2, dados: grande } })).corpo).toMatchObject({ erro: "dados_invalidos" });
+    expect((await pedir(ana, editar, { id, corpo: { versao: 2, dados: dadosDeTeste() } })).status).toBe(200);
   });
 
   it("o maior edital aceito é guardado, e o plano dele abre", async () => {

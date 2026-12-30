@@ -68,6 +68,8 @@ export function dizerFalhaAoSalvar(falha: Falha): Texto {
       return { titulo: "Não deu para salvar", texto: "Esta mudança não foi salva. Confira a internet e tente de novo." };
     case "sem_sessao":
       return { titulo: "Você saiu da conta", texto: "Esta mudança não foi salva. Entre em outra aba, volte para esta e salve de novo." };
+    case "corpo_grande":
+      return { titulo: "Este edital ficou grande demais", texto: "Esta mudança não foi salva. Encurte os nomes dos assuntos ou junte alguns, e salve de novo." };
     case "muitas_tentativas":
       return { titulo: "Foram muitas mudanças seguidas", texto: `Esta não foi salva. ${esperar(falha.esperarS)}` };
     default:

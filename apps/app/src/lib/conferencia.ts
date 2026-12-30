@@ -1,11 +1,9 @@
 import { LIMITES } from "./limites";
+import { limparTexto } from "./texto";
 
 import type { Assunto, MateriaConferida } from "@/dados/tipos";
 
 const grande = (maximo: number) => `Use um número até ${maximo.toLocaleString("pt-BR")}.`;
-
-/** O banco recusa o caractere nulo e meio par de UTF-16, que podem vir num texto colado. */
-export const limparTexto = (texto: string) => texto.replaceAll("\0", "").replace(/\p{Surrogate}/gu, "").trim();
 
 /** Aceita vírgula ou ponto: "1,5" vira 1.5. Outra coisa vira NaN. */
 export const lerNumero = (texto: string) =>
@@ -29,8 +27,8 @@ const linhas = (texto: string) => texto.split(/\r?\n/).map(limparTexto);
 /** O que não cabe na lista colada. `outros`: os assuntos das outras matérias. */
 export function erroNosAssuntos(texto: string, outros: number): string | undefined {
   const lidas = linhas(texto);
-  const longa = lidas.findIndex((l) => l.length > LIMITES.letras);
-  if (longa >= 0) return `A linha ${longa + 1} é longa demais. Ponha um assunto em cada linha.`;
+  const longa = lidas.findIndex((l) => l.length > LIMITES.letrasDoAssunto);
+  if (longa >= 0) return `A linha ${longa + 1} é longa demais: cabem ${LIMITES.letrasDoAssunto.toLocaleString("pt-BR")} letras. Ponha um assunto em cada linha.`;
   const total = outros + lidas.filter(Boolean).length;
   if (total > LIMITES.assuntos) return `São ${total.toLocaleString("pt-BR")} assuntos no edital, e cabem ${LIMITES.assuntos.toLocaleString("pt-BR")}. Junte alguns.`;
 }

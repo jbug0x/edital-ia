@@ -272,6 +272,21 @@ test("sessão vencida: nada se perde, a pessoa entra em outra aba e salva", asyn
   expect(erros).toEqual([]);
 });
 
+test("recarregar muitas vezes sem esperar não atrapalha abrir a tela depois", async ({ page, context }) => {
+  await criarConta(context.request);
+  await outroAparelho(context).criar(dados());
+  for (let i = 0; i < 25; i++) {
+    await Promise.all([page.waitForRequest((r) => /\/api\/(plano|editais)/.test(r.url())), page.goto("/hoje", { waitUntil: "commit" })]);
+    await page.waitForTimeout(i % 8);
+    await page.goto("about:blank");
+  }
+  await page.goto("/hoje");
+  await expect(botao(page, "Marcar como feita")).toBeVisible();
+  await botao(page, "Marcar como feita").click();
+  await expect(main(page).getByRole("heading", { name: /^Feitas/ })).toBeVisible();
+  expect(erros).toEqual([]);
+});
+
 test("sair em uma aba tira os dados da conta das outras, na hora", async ({ page, context }) => {
   await criarConta(context.request);
   await outroAparelho(context).criar(dados());

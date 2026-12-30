@@ -39,11 +39,12 @@ async function novaPessoa(): Promise<Pessoa> {
 
 type Rota = (pedido: NextRequest, contexto: { params: Promise<{ id?: string }> | undefined }) => Promise<NextResponse>;
 type Corpo = Record<string, unknown> & { id: string; versao: number; erro: string; dados: DadosDoEdital };
-async function pedir(quem: Pessoa | null, rota: Rota, { id, corpo, cabecalhos = {} }: { id?: string; corpo?: unknown; cabecalhos?: Record<string, string> } = {}) {
+async function pedir(quem: Pessoa | null, rota: Rota, { id, corpo, cabecalhos = {}, sinal }: { id?: string; corpo?: unknown; cabecalhos?: Record<string, string>; sinal?: AbortSignal } = {}) {
   const pedido = new NextRequest(`${SITE}/api/teste`, {
     // O Next escolhe a função pelo método. Aqui ela é chamada direto.
     method: "POST",
     headers: { origin: SITE, "cf-connecting-ip": "10.0.0.1", "content-type": "application/json", cookie: `__Host-sessao=${quem?.sessao ?? ""}`, ...cabecalhos },
+    ...(sinal && { signal: sinal }),
     ...(corpo !== undefined && { body: typeof corpo === "string" ? corpo : JSON.stringify(corpo) }),
   });
   const resposta = await navegador.run(quem?.sessao, () => rota(pedido, { params: id === undefined ? undefined : Promise.resolve({ id }) }));
@@ -384,6 +385,28 @@ describe("plano pronto na memória", () => {
     const depois = calculos().prontos.bytes();
     expect((await pedir(bia, excluir, { corpo: { senhaAtual: SENHA } })).status).toBe(204);
     expect(calculos().prontos.bytes()).toBeLessThan(depois);
+  });
+
+  it("pedido abandonado enquanto espera a vez não calcula nem marca, e a vez dos outros segue", async () => {
+    const [id, daBia] = [await novoEdital(ana), await novoEdital(bia)];
+    const [tarefa = ""] = noDia(await plano(ana, id, montar), TERCA);
+    let acabar = () => {};
+    const gasto = vi.spyOn(calculos().gastos, "somar");
+    const ocupada = calculos().doServidor("", { conta: "outra", sinal: new AbortController().signal }, () => new Promise<void>((pronto) => (acabar = pronto)));
+    const quem = new AbortController();
+    // Uma espera a vez do servidor, e as outras, a da conta.
+    const abandonados = [1, 2, 3].map(() => pedir(ana, anotar, { id, corpo: { acao: "marcar", tarefas: [tarefa] }, sinal: quem.signal }));
+    const daOutra = pedir(bia, montar, { id: daBia });
+    await new Promise((pronto) => setTimeout(pronto, 300));
+    quem.abort();
+    expect((await Promise.all(abandonados)).map((r) => r.status)).toEqual([408, 408, 408]);
+    acabar();
+    await ocupada;
+    expect((await daOutra).status).toBe(200);
+    expect(new Set(gasto.mock.calls.map(([conta]) => conta))).toEqual(new Set([bia.id]));
+    gasto.mockRestore();
+    expect(await linhas(id)).toEqual([]);
+    expect((await marcar(ana, id, [tarefa])).status).toBe(200);
   });
 
   it("muitos pedidos juntos de uma conta: um cálculo por vez, o excesso espera, e outra conta segue normal", async () => {

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { avisarSobreContas, examinarConfiguracao, type ConfiguracaoDeConta } from "./configuracao";
 import { mensagens, obterEnvio } from "./email";
 import { enderecoDe, porEndereco, type Endereco } from "./endereco";
-import { acao, vazia } from "./rota";
+import { acao, PRAZO_DO_CORPO, vazia } from "./rota";
 import { conferirSenha, gerarHash, Vagas } from "./senha";
 import { cadastro, entrada, redefinicao } from "./validacao";
 
@@ -289,8 +289,28 @@ describe("rota", () => {
         controle.error(Object.assign(new Error("aborted"), { code: "ECONNRESET" }));
       },
     });
-    expect((await pedir(certa, interrompido)).status).toBe(400);
+    expect((await pedir(certa, interrompido)).status).toBe(408);
     expect(log).not.toHaveBeenCalled();
+  });
+
+  it("o corpo inteiro tem prazo, mesmo que não pare de chegar", async () => {
+    vi.useFakeTimers();
+    try {
+      const cancelado = vi.fn();
+      let gotejar: NodeJS.Timeout | undefined;
+      const lento = new ReadableStream<Uint8Array>({
+        start: (controle) => void (gotejar = setInterval(() => controle.enqueue(new TextEncoder().encode(" ")), 1_000)),
+        cancel: () => (clearInterval(gotejar), cancelado()),
+      });
+      const resposta = pedir(certa, lento);
+      await vi.advanceTimersByTimeAsync(PRAZO_DO_CORPO - 1);
+      expect(cancelado).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(cancelado).toHaveBeenCalledOnce();
+      expect([(await resposta).status, await (await resposta).json()]).toEqual([408, { erro: "interrompido" }]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("sem configuração, responde 503", async () => {

@@ -7,6 +7,8 @@ import { ErroDaConta, ErroDeRota, type ErroDeCampo } from "./erros";
 
 /** Sobra para e-mail, token e senha no tamanho máximo. */
 const CORPO_MAXIMO = 4_096;
+/** Para o corpo inteiro. O maior, de 256 KB, chega a tempo com 140 kbps de envio; o maior edital das fichas, com 30. */
+export const PRAZO_DO_CORPO = 15_000;
 
 export async function lerCorpo(pedido: Request, maximo = CORPO_MAXIMO): Promise<unknown> {
   // Um formulário de outro site não consegue enviar este tipo sem que o navegador pergunte antes.
@@ -15,18 +17,30 @@ export async function lerCorpo(pedido: Request, maximo = CORPO_MAXIMO): Promise<
   }
   const partes: Uint8Array[] = [];
   let total = 0;
+  let atrasou = false;
+  const leitor = pedido.body?.getReader();
+  const desistir = () => void leitor?.cancel().catch(() => undefined);
+  const prazo = setTimeout(() => {
+    atrasou = true;
+    desistir();
+  }, PRAZO_DO_CORPO);
   // Conta o que chega de fato: Content-Length pode faltar ou mentir.
   try {
-    for await (const parte of (pedido.body ?? []) as AsyncIterable<Uint8Array>) {
-      total += parte.byteLength;
-      if (total > maximo) break;
-      partes.push(parte);
+    for (let lido = await leitor?.read(); lido?.value && total <= maximo; lido = await leitor?.read()) {
+      total += lido.value.byteLength;
+      if (total <= maximo) partes.push(lido.value);
     }
   } catch {
     // Só quem pede interrompe o envio. Não é falha nossa e não vai para o log.
-    throw new ErroDaConta("dados_invalidos");
+    throw new ErroDaConta("interrompido");
+  } finally {
+    clearTimeout(prazo);
   }
-  if (total > maximo) throw new ErroDaConta("corpo_grande");
+  if (atrasou) throw new ErroDaConta("interrompido");
+  if (total > maximo) {
+    desistir();
+    throw new ErroDaConta("corpo_grande");
+  }
   try {
     return JSON.parse(Buffer.concat(partes).toString("utf8"));
   } catch {

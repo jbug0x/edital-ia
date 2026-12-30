@@ -6,6 +6,8 @@ export const CODIGOS = {
   sem_sessao: 401,
   origem_recusada: 403,
   senha_atual_incorreta: 403,
+  /** O envio parou no meio, demorou demais, ou quem pediu foi embora. */
+  interrompido: 408,
   corpo_grande: 413,
   formato_recusado: 415,
   muitas_tentativas: 429,

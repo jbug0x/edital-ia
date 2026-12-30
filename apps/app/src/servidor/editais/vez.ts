@@ -1,21 +1,57 @@
 import { ErroDaConta } from "../conta/erros";
 import { LIMITES } from "./limites";
 
-/** Um de cada vez em cada nome, na ordem de chegada. Com `espera` pedidos à frente, o próximo é recusado. */
-export function criarFila(espera: number) {
-  const filas = new Map<string, (() => void)[]>();
-  return async function naVez<T>(nome: string, fn: () => Promise<T>): Promise<T> {
+/** De quem é o cálculo. O sinal avisa quando a conexão acaba. */
+export type Quem = { conta: string; sinal: AbortSignal };
+const interrompido = () => new ErroDaConta("interrompido");
+
+/**
+ * Um de cada vez em cada nome. Passa na frente a conta de menor `peso` e, no empate, quem chegou antes. Com `espera`
+ * pedidos à frente, o próximo é recusado. Quem vai embora sai da fila.
+ */
+export function criarFila(espera: number, peso: (conta: string) => number = () => 0) {
+  const filas = new Map<string, { conta: string; chamar: () => void }[]>();
+  return async function naVez<T>(nome: string, { conta, sinal }: Quem, fn: () => Promise<T>): Promise<T> {
+    if (sinal.aborted) throw interrompido();
     const fila = filas.get(nome);
     if (!fila) filas.set(nome, []);
     else if (fila.length >= espera) throw new ErroDaConta("muitas_tentativas", { esperarS: 5 });
-    else await new Promise<void>((chegou) => fila.push(chegou));
+    else {
+      await new Promise<void>((chegou, recusar) => {
+        const sair = () => {
+          fila.splice(fila.indexOf(lugar), 1);
+          recusar(interrompido());
+        };
+        const lugar = { conta, chamar: () => (sinal.removeEventListener("abort", sair), chegou()) };
+        fila.push(lugar);
+        sinal.addEventListener("abort", sair, { once: true });
+      });
+    }
     try {
       return await fn();
     } finally {
-      const proximo = filas.get(nome)?.shift();
-      if (proximo) proximo();
+      const esperando = filas.get(nome) ?? [];
+      const pesos = esperando.map((e) => peso(e.conta));
+      const [proximo] = esperando.splice(pesos.indexOf(Math.min(...pesos)), 1);
+      if (proximo) proximo.chamar();
       else filas.delete(nome);
     }
+  };
+}
+
+/** Quanto cada conta calculou há pouco, em ms. O que passou perde metade do peso a cada `metadeS`. */
+export function criarGastos(metadeS: number) {
+  const gastos = new Map<string, { ms: number; em: number }>();
+  const de = (conta: string) => {
+    const { ms, em } = gastos.get(conta) ?? { ms: 0, em: 0 };
+    return ms * 0.5 ** ((performance.now() - em) / 1000 / metadeS);
+  };
+  return {
+    de,
+    somar(conta: string, ms: number) {
+      gastos.set(conta, { ms: de(conta) + ms, em: performance.now() });
+      for (const outra of gastos.keys()) if (de(outra) < 1) gastos.delete(outra);
+    },
   };
 }
 
@@ -59,20 +95,26 @@ export function criarProntos(maximo: number) {
 
 /** Com cada rota em um pacote do Next, o global é o que faz todas dividirem a mesma fila e a mesma memória. */
 const global = globalThis as typeof globalThis & { calculosDoApp?: ReturnType<typeof criarCalculos> };
-const criarCalculos = () => ({ daConta: criarFila(LIMITES.fila.conta), doServidor: criarFila(LIMITES.fila.total), prontos: criarProntos(LIMITES.prontos) });
+function criarCalculos() {
+  const gastos = criarGastos(LIMITES.fila.metadeS);
+  return { daConta: criarFila(LIMITES.fila.conta), doServidor: criarFila(LIMITES.fila.total, gastos.de), gastos, prontos: criarProntos(LIMITES.prontos) };
+}
 export const calculos = () => (global.calculosDoApp ??= criarCalculos());
 
 const PASSO_LONGO = 1_000;
 /**
  * Roda cada parte de um cálculo e, entre elas, descansa pelo tempo que a parte levou. Assim o plano nunca ocupa mais
- * que metade do servidor, e os outros pedidos passam no intervalo.
+ * que metade do servidor, e os outros pedidos passam no intervalo. Depois de começar, vai até o fim mesmo se quem pediu
+ * for embora: o plano fica pronto para a próxima vez.
  */
-export const emPartes = <T>(fn: (parte: <P>(calcular: () => P) => Promise<P>) => Promise<T>): Promise<T> =>
-  calculos().doServidor("", () =>
+export const emPartes = <T>(quem: Quem, fn: (parte: <P>(calcular: () => P) => Promise<P>) => Promise<T>): Promise<T> =>
+  calculos().doServidor("", quem, () =>
     fn(async (calcular) => {
       const inicio = performance.now();
       const resultado = calcular();
-      await new Promise((pronto) => setTimeout(pronto, Math.min(PASSO_LONGO, performance.now() - inicio)));
+      const levou = performance.now() - inicio;
+      calculos().gastos.somar(quem.conta, levou);
+      await new Promise((pronto) => setTimeout(pronto, Math.min(PASSO_LONGO, levou)));
       return resultado;
     }),
   );

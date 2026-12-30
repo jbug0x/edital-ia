@@ -139,8 +139,9 @@ O dono achou o Gabarito feio e com cara de IA ao abrir no computador, e escolheu
 **D35. Entrada, resposta e cálculo têm teto.** *(líder, 30/12/2026)*
 Os números ficam em `apps/app/src/servidor/editais/limites.ts`. Os do motor não mudam.
 - **Entrada:** até 10 editais por conta. Cada um tem até 50 matérias, 1.000 assuntos e 256 KB, com prova a até 2 anos. Nomes têm até 300 letras, e os de assunto, 1.500, porque há tópico real com 1.184. Quebra de linha vira espaço, e outro caractere de controle é recusado. O que já estava guardado continua abrindo.
-- **Resposta:** cada nome vai uma vez, as tarefas apontam para ele, e o navegador junta (`apps/app/src/dados/plano/transporte.ts`). Há teto de respostas ainda não lidas, por conta e no total.
-- **Cálculo:** um por vez, em partes, com fila curta por conta e no total. O excesso recebe 429 com `Retry-After`. O último plano de cada edital fica na memória, e vale só para a mesma conta, versão, dia e progresso.
+- **Resposta:** cada nome vai uma vez, as tarefas apontam para ele, e o navegador junta (`apps/app/src/dados/plano/transporte.ts`). Há teto de respostas ainda não lidas, por conta e no total, e o total só recusa as grandes. O lugar volta quando a resposta chega inteira ou a conexão acaba.
+- **Corpo do pedido:** chega inteiro em até 15 s, ou é recusado com 408.
+- **Cálculo:** um por vez, em partes, com fila curta por conta e no total. Quem calculou menos nos últimos segundos passa na frente, e quem vai embora sai da fila. O excesso recebe 429 com `Retry-After`. O último plano de cada edital fica na memória, e vale só para a mesma conta, versão, dia e progresso.
 - **Leitura:** 600 pedidos por conta em 15 min. Navegação vinda de outro site é recusada.
 - **Abas:** sair ou trocar de conta limpa as outras abas do navegador. Sessão vencida não apaga o que a pessoa digitou.
 - **Limite conhecido:** a fila e a memória de planos são de um processo só. Com mais de um, cada um tem as suas.

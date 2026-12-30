@@ -18,7 +18,7 @@ type Opcoes = {
   /** Tamanho máximo do corpo. Sem ele, o corpo é ignorado. */
   corpo?: number;
 };
-type Contexto = { conta: Conta; id: string; corpo: unknown };
+type Contexto = { conta: Conta; id: string; corpo: unknown; /** Avisa quando a conexão acaba. */ sinal: AbortSignal };
 /** Em rota sem [id] no endereço, o Next 16.5 entrega `params` indefinido, embora o tipo dele diga que há um objeto. */
 type Parametros = { params: Promise<{ id?: string }> | undefined };
 
@@ -36,14 +36,14 @@ export function rota(metodo: "leitura" | "escrita", { limite, corpo }: Opcoes, f
       else conferirOrigemDaLeitura(pedido);
       const conta = await obterConta();
       if (!conta) throw new ErroDaConta("sem_sessao");
-      return comEntrega(conta.id, pedido.method === "HEAD", async () => {
+      return comEntrega(conta.id, pedido, async () => {
         const { janelaS, conta: maximo } = LIMITES[limite];
         await exigirVaga(obterBanco(), [{ nome: `editais:${limite}:${conta.id}`, maximo }], janelaS);
         const id = (await params)?.id ?? "";
         // Id que nem é UUID responde como os outros que a pessoa não tem.
         if (id && !z.guid().safeParse(id).success) throw new ErroDosEditais("nao_encontrado");
         try {
-          return await fn({ conta, id, corpo: corpo === undefined ? undefined : await lerCorpo(pedido, corpo) });
+          return await fn({ conta, id, sinal: pedido.signal, corpo: corpo === undefined ? undefined : await lerCorpo(pedido, corpo) });
         } catch (erro) {
           // Outro aparelho excluiu a conta ou o edital no meio do pedido.
           if (erro instanceof ContaInexistente) throw new ErroDaConta("sem_sessao");

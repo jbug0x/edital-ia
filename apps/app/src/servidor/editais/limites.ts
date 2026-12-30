@@ -27,10 +27,10 @@ export const LIMITES = {
   /** Ver a lista e o edital. A tela relê os dois quando a pessoa volta para a aba. */
   ler: { janelaS: 15 * MINUTO, conta: 600 },
   exportar: { janelaS: 60 * MINUTO, conta: 5 },
-  /** Respostas que ainda não chegaram inteiras a quem pediu. */
-  emAberto: { conta: 20, bytes: 150 * MB, prazoS: 120 },
-  /** Quem espera a vez de calcular, na mesma conta e no total. Só um cálculo roda por vez. */
-  fila: { conta: 5, total: 20 },
+  /** Respostas que ainda não chegaram inteiras a quem pediu. O teto de bytes só recusa as maiores que `pequena`. */
+  emAberto: { conta: 20, bytes: 150 * MB, pequena: 64 * KB, prazoS: 120 },
+  /** Quem espera a vez de calcular, na mesma conta e no total. Só um cálculo roda por vez, e quem calculou menos passa na frente. */
+  fila: { conta: 5, total: 20, metadeS: 10 },
   /** Planos prontos na memória. */
   prontos: 32 * MB,
 } as const;

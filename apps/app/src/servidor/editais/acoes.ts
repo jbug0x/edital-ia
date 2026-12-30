@@ -15,7 +15,7 @@ import { ErroDosEditais } from "./erros";
 import { lerDados, lerGuardados, paraGuardar, paraOMotor, type DadosDoEdital, type Problema } from "./formato";
 import { LIMITES } from "./limites";
 import { rota } from "./rota";
-import { calculos, emPartes } from "./vez";
+import { calculos, emPartes, type Quem } from "./vez";
 
 /** A RLS já esconde o que é dos outros. O filtro por dono é a segunda barreira. */
 const doDono = (conta: Conta, id: string) => and(eq(editais.id, id), eq(editais.usuarioId, conta.id));
@@ -166,12 +166,12 @@ const pronto = (conta: Conta, id: string, chave: string) => {
  * Só dentro da vez da conta: assim nenhuma tarefa é marcada entre a leitura da chave e a dos dados. O motor roda fora
  * da transação, para não prender uma conexão enquanto calcula.
  */
-async function responderPlano(conta: Conta, id: string): Promise<NextResponse> {
+async function responderPlano(conta: Conta, id: string, quem: Quem): Promise<NextResponse> {
   const chave = await comContaLogada((tx) => lerChave(tx, conta, id));
   const guardado = pronto(conta, id, chave);
   if (guardado) return guardado;
   const [e, feito] = await comContaLogada((tx) => lerTudo(tx, conta, id));
-  const corpo = await emPartes(async (parte) => {
+  const corpo = await emPartes(quem, async (parte) => {
     const resposta: RespostaDoPlano = { versao: e.versao, hoje: diaNoFuso(FUSO_PADRAO), inicio: e.inicio, plano: null, feitas: feito.map((p) => p.tarefa) };
     if (comDados(e)) {
       const a = await parte(() => acompanhamentoDe(e, feito));
@@ -187,16 +187,19 @@ async function responderPlano(conta: Conta, id: string): Promise<NextResponse> {
   return responderJson(corpo);
 }
 /** Um cálculo por vez em cada conta. */
-const naVez = <T>(conta: Conta, fn: () => Promise<T>) => calculos().daConta(conta.id, fn);
+const naVez = <T>({ conta, sinal }: { conta: Conta; sinal: AbortSignal }, fn: (quem: Quem) => Promise<T>) => {
+  const quem = { conta: conta.id, sinal };
+  return calculos().daConta(conta.id, quem, () => fn(quem));
+};
 
-export const verPlano = rota("leitura", { limite: "calcular" }, async ({ conta, id }) => {
+export const verPlano = rota("leitura", { limite: "calcular" }, async ({ conta, id, sinal }) => {
   const chave = await comContaLogada((tx) => lerChave(tx, conta, id));
-  return pronto(conta, id, chave) ?? naVez(conta, () => responderPlano(conta, id));
+  return pronto(conta, id, chave) ?? naVez({ conta, sinal }, (quem) => responderPlano(conta, id, quem));
 });
 
 /** Montar de novo não muda o dia em que o plano começou. */
-export const montar = rota("escrita", { limite: "calcular" }, ({ conta, id }) =>
-  naVez(conta, async () => {
+export const montar = rota("escrita", { limite: "calcular" }, ({ conta, id, sinal }) =>
+  naVez({ conta, sinal }, async (quem) => {
     await comContaLogada(async (tx) => {
       const lido = await lerEdital(tx, conta, id);
       if (!comDados(lido) || !paraOMotor(lido.dados)) throw new ErroDosEditais("plano_incompleto");
@@ -204,7 +207,7 @@ export const montar = rota("escrita", { limite: "calcular" }, ({ conta, id }) =>
       const montado = await tx.update(editais).set({ inicio }).where(doDono(conta, id)).returning({ id: editais.id });
       if (!montado.length) throw new ErroDosEditais("nao_encontrado");
     });
-    return responderPlano(conta, id);
+    return responderPlano(conta, id, quem);
   }),
 );
 
@@ -222,26 +225,26 @@ const marcacao = z.strictObject({
  * Repetir o pedido dá o mesmo resultado. Cada tarefa é uma linha, com a tarefa na chave: dois aparelhos ao mesmo tempo
  * não se sobrescrevem nem contam duas vezes. Minutos, dia e fim do assunto vêm do plano, e não do pedido.
  */
-export const anotar = rota("escrita", { limite: "calcular", corpo: 64 * 1024 }, ({ conta, id, corpo }) => {
+export const anotar = rota("escrita", { limite: "calcular", corpo: 64 * 1024 }, ({ conta, id, corpo, sinal }) => {
   const { acao, tarefas } = validar(marcacao, corpo);
-  return naVez(conta, async () => {
+  return naVez({ conta, sinal }, async (quem) => {
     if (acao === "desmarcar") {
       await comContaLogada(async (tx) => {
         await lerEdital(tx, conta, id);
         await tx.delete(progresso).where(and(eq(progresso.editalId, id), eq(progresso.usuarioId, conta.id), inArray(progresso.tarefa, tarefas)));
       });
-    } else await marcarTarefas(conta, id, acao, tarefas);
-    return responderPlano(conta, id);
+    } else await marcarTarefas(conta, id, acao, tarefas, quem);
+    return responderPlano(conta, id, quem);
   });
 });
 
-async function marcarTarefas(conta: Conta, id: string, acao: "marcar" | "marcar_antigas", tarefas: string[]): Promise<void> {
+async function marcarTarefas(conta: Conta, id: string, acao: "marcar" | "marcar_antigas", tarefas: string[], quem: Quem): Promise<void> {
   const [edital, feito] = await comContaLogada((tx) => lerTudo(tx, conta, id));
   const jaFeitas = new Set(feito.map((p) => p.tarefa));
   const faltam = [...new Set(tarefas)].filter((t) => !jaFeitas.has(t));
   if (!faltam.length) return;
   if (!comDados(edital) || edital.inicio === null) throw new ErroDosEditais("plano_incompleto");
-  const novas = await emPartes(async (parte) => {
+  const novas = await emPartes(quem, async (parte) => {
     const antes = await parte(() => acompanhamentoDe(edital, feito));
     const depois = await parte(() => (acao === "marcar" ? marcar(antes, faltam) : marcarAntigas(antes, faltam)));
     return depois.registros.slice(antes.registros.length).map(paraLinha);

@@ -20,6 +20,7 @@ export type Falha = { codigo: Codigo; campos: Record<string, ErroDeCampo>; esper
 
 type Texto = { titulo: string; texto: string };
 const NOSSA: Texto = { titulo: "Não deu certo agora", texto: "A falha é nossa. Tente de novo em alguns minutos." };
+const SEM_REDE: Texto = { titulo: "Não deu para enviar", texto: "Confira a internet e tente de novo." };
 const TEXTOS: Record<Codigo, Texto> = {
   dados_invalidos: { titulo: "Confira os campos", texto: "Algum dado não chegou como devia. Corrija e tente de novo." },
   link_invalido: { titulo: "Este link não vale mais", texto: "Peça outro e abra a mensagem mais recente." },
@@ -30,6 +31,7 @@ const TEXTOS: Record<Codigo, Texto> = {
   sem_sessao: { titulo: "Você saiu da conta", texto: "Entre de novo para continuar." },
   origem_recusada: { titulo: "Este não é o endereço do site", texto: "Abra o site pelo endereço oficial e tente de novo." },
   senha_atual_incorreta: { titulo: "Esta não é a sua senha atual", texto: "Confira e tente de novo." },
+  interrompido: SEM_REDE,
   corpo_grande: NOSSA,
   formato_recusado: NOSSA,
   erro_interno: NOSSA,
@@ -37,7 +39,7 @@ const TEXTOS: Record<Codigo, Texto> = {
   conta_indisponivel: { titulo: "As contas estão fora do ar", texto: "Tente de novo mais tarde." },
   envio_indisponivel: { titulo: "Não conseguimos enviar e-mails agora", texto: "Esta etapa depende da mensagem. Tente de novo mais tarde." },
   ocupado: { titulo: "Tem muita gente usando agora", texto: "Espere um minuto e tente de novo." },
-  sem_internet: { titulo: "Não deu para enviar", texto: "Confira a internet e tente de novo." },
+  sem_internet: SEM_REDE,
   nao_encontrado: { titulo: "Este edital não existe mais", texto: "Ele foi apagado, talvez em outro aparelho." },
   versao_antiga: {
     titulo: "Este edital mudou em outro aparelho",
@@ -65,6 +67,7 @@ export const dizerComoAbrir = (falha?: Falha): string =>
 export function dizerFalhaAoSalvar(falha: Falha): Texto {
   switch (falha.codigo) {
     case "sem_internet":
+    case "interrompido":
       return { titulo: "Não deu para salvar", texto: "Esta mudança não foi salva. Confira a internet e tente de novo." };
     case "sem_sessao":
       return { titulo: "Você saiu da conta", texto: "Esta mudança não foi salva. Entre em outra aba, volte para esta e salve de novo." };

@@ -5,24 +5,35 @@ import { LIMITES } from "./limites";
 export type Quem = { conta: string; sinal: AbortSignal };
 const interrompido = () => new ErroDaConta("interrompido");
 
+const cheia = () => new ErroDaConta("muitas_tentativas", { esperarS: 5 });
+/** Depois deste tempo na fila, a pessoa é atendida pela ordem de chegada, sem contar o peso. */
+const ESPERA_LONGA = 5_000;
+type Lugar = { conta: string; desde: number; chamar: () => void; recusar: (erro: Error) => void };
+
 /**
  * Um de cada vez em cada nome. Passa na frente a conta de menor `peso` e, no empate, quem chegou antes. Com `espera`
- * pedidos à frente, o próximo é recusado. Quem vai embora sai da fila.
+ * pedidos à frente, sai o de maior peso, que pode ser o que acabou de chegar. Quem vai embora sai da fila.
  */
 export function criarFila(espera: number, peso: (conta: string) => number = () => 0) {
-  const filas = new Map<string, { conta: string; chamar: () => void }[]>();
+  const filas = new Map<string, Lugar[]>();
   return async function naVez<T>(nome: string, { conta, sinal }: Quem, fn: () => Promise<T>): Promise<T> {
     if (sinal.aborted) throw interrompido();
     const fila = filas.get(nome);
     if (!fila) filas.set(nome, []);
-    else if (fila.length >= espera) throw new ErroDaConta("muitas_tentativas", { esperarS: 5 });
     else {
+      if (fila.length >= espera) {
+        const pesos = fila.map((e) => peso(e.conta));
+        const maior = Math.max(...pesos);
+        if (peso(conta) >= maior) throw cheia();
+        fila.splice(pesos.lastIndexOf(maior), 1)[0]?.recusar(cheia());
+      }
       await new Promise<void>((chegou, recusar) => {
         const sair = () => {
           fila.splice(fila.indexOf(lugar), 1);
           recusar(interrompido());
         };
-        const lugar = { conta, chamar: () => (sinal.removeEventListener("abort", sair), chegou()) };
+        const parar = () => sinal.removeEventListener("abort", sair);
+        const lugar: Lugar = { conta, desde: performance.now(), chamar: () => (parar(), chegou()), recusar: (erro) => (parar(), recusar(erro)) };
         fila.push(lugar);
         sinal.addEventListener("abort", sair, { once: true });
       });
@@ -31,8 +42,10 @@ export function criarFila(espera: number, peso: (conta: string) => number = () =
       return await fn();
     } finally {
       const esperando = filas.get(nome) ?? [];
+      // Na ordem de chegada, o primeiro é sempre quem espera há mais tempo.
+      const demorou = performance.now() - (esperando[0]?.desde ?? Infinity) >= ESPERA_LONGA;
       const pesos = esperando.map((e) => peso(e.conta));
-      const [proximo] = esperando.splice(pesos.indexOf(Math.min(...pesos)), 1);
+      const [proximo] = esperando.splice(demorou ? 0 : pesos.indexOf(Math.min(...pesos)), 1);
       if (proximo) proximo.chamar();
       else filas.delete(nome);
     }

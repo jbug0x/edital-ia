@@ -55,6 +55,32 @@ describe("fila dividida entre as contas", () => {
     await f.acabar();
     expect(f.passos).toEqual(["bia", "duda", "caio", "ana", "ana"]);
   });
+  it("cheia, dá o lugar de quem calculou mais a quem calculou menos, e só a ele", async () => {
+    const pesos: Record<string, number> = { ana: 900, bia: 300, caio: 100, duda: 900 };
+    const f = encher(2, ["ana", "bia"], (c) => pesos[c] ?? 0);
+    await expect(f.naVez("", quem("duda"), async () => undefined)).rejects.toMatchObject({ codigo: "muitas_tentativas" });
+    const recusada = expect(f.outras[0]).rejects.toMatchObject({ codigo: "muitas_tentativas", status: 429 });
+    const nova = f.naVez("", quem("caio"), async () => void f.passos.push("caio"));
+    await recusada;
+    // Quem perdeu o lugar já saiu: ir embora depois não tira o de outra pessoa.
+    f.aborto[0]?.abort();
+    await f.acabar();
+    await nova;
+    expect(f.passos).toEqual(["caio", "bia"]);
+  });
+  it("quem espera há muito tempo é atendido, mesmo tendo calculado mais", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = encher(5, ["ana"], (c) => (c === "ana" ? 900 : 0));
+      vi.advanceTimersByTime(5_000);
+      const novas = ["bia", "caio"].map((c) => f.naVez("", quem(c), async () => void f.passos.push(c)));
+      await f.acabar();
+      await Promise.all(novas);
+      expect(f.passos).toEqual(["ana", "bia", "caio"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("quem vai embora sai da fila sem rodar, abre lugar na hora, e a ordem dos outros não muda", async () => {
     const f = encher(3, ["ana", "bia", "caio"]);
     const recusada = expect(f.outras[1]).rejects.toMatchObject({ codigo: "interrompido" });

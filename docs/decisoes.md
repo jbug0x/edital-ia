@@ -88,6 +88,7 @@ O plano avisa que o peso não foi informado. Se o edital traz peso, ele vale. De
 A ordem passa a ser: direção visual e sistema de design, telas, testes manuais e só então a IA, porque até testá-la custa dinheiro. Até lá, as telas usam os dados das fichas de `avaliacao/`. O front-end só começa depois que o dono escolher a direção visual, feita com a skill Impeccable.
 
 **D28. Direção visual: Gabarito, com o mapa da semana da Linha.** *(dono)*
+Substituída pela D34.
 O dia é um cartão-resposta, e terminar uma tarefa preenche a bolha. A semana usa o mapa de matérias por dia da direção Linha, no visual do Gabarito. A paleta é a Caneta azul. O tema segue o aparelho, por recomendação da equipe.
 
 **D29. Motor do plano: números iniciais, a ajustar com uso real.** *(equipe, hipótese)*
@@ -129,6 +130,11 @@ A conta guarda o edital conferido, as respostas e o que foi feito, e o servidor 
 - **Dois aparelhos:** mudanças em lugares diferentes são juntadas. Na mesma resposta, nada é sobrescrito, e a pessoa decide.
 - **No navegador:** só o id do edital aberto por último.
 - **Limite conhecido:** se a resposta ao criar um edital se perder, tentar de novo pode criar um repetido. A pessoa pode apagar.
+
+**D34. Direção visual: Pilha.** *(dono, 30/12/2026)*
+O dono achou o Gabarito feio e com cara de IA ao abrir no computador, e escolheu a Pilha entre três direções novas (`prototipo/direcoes-2/`). Cada tarefa é um livro, e a espessura é o tempo. O dia é uma pilha e a semana, uma prateleira.
+- **Tema único:** a Pilha é escura por natureza. O site deixa de seguir o tema do aparelho. *(equipe)*
+- **Muitas matérias:** a capa junta cor e estampa, para não repetir igual, e o nome da matéria aparece sempre em texto. *(equipe)*
 
 ## Em aberto
 | Questão | Resolver até |

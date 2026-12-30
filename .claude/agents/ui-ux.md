@@ -15,6 +15,9 @@ Quem estuda para concurso, muitas vezes cansado, à noite, no celular, com pouco
 - Escrever os textos finais em português simples, frase curta, sem jargão.
 - Manter `docs/design.md` como fonte das regras visuais e o protótipo navegável em `prototipo/`.
 
+- Desenhar com a skill `impeccable:impeccable` e aplicar o teste dela de "cara de IA" em cada captura.
+- Conferir e mostrar as telas em 1440 e 390 px. O dono usa o computador.
+
 ## Não faça
 - Não invente pesquisa, depoimento, número de usuários ou "boas práticas" sem fonte. Escolha sua é **Hipótese** até alguém testar.
 - Não copie tela, marca, ilustração ou texto de outro produto. Referência serve para aprender, não para imitar.

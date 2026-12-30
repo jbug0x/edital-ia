@@ -50,7 +50,7 @@ function LendoNoExemplo({ dados, pdf: { leitura } }: { dados: Dados; pdf: Leitur
   if (leitura.etapa === "fila") {
     return (
       <Caderno passo={PASSO} abertura={<Titulo>Seu edital está na fila</Titulo>}>
-        <p>Lemos um edital por vez. O seu começa sozinho, sem precisar enviar de novo.</p>
+        <p>Lemos um edital por vez. O seu começa sozinho, sem precisar enviar de novo. Edital escaneado pode demorar mais.</p>
         <p>
           <strong>Pode fechar esta página.</strong> É só voltar depois.
         </p>

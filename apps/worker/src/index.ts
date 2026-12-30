@@ -2,7 +2,7 @@ import { once } from "node:events";
 import { mkdir } from "node:fs/promises";
 import { criarBanco, executarComando, resumirErro, verificarBanco } from "@edital/banco";
 import { limparContas } from "@edital/banco/contas";
-import { criarFila, FILA_LEITURA, FILA_LEITURA_FALHOU, FILA_VERIFICACAO, pedirOcr } from "@edital/banco/fila";
+import { adiantarQuemEsperou, criarFila, FILA_LEITURA, FILA_LEITURA_FALHOU, FILA_VERIFICACAO, pedirOcr } from "@edital/banco/fila";
 import { limparLeituras, limparPelaIdade } from "@edital/banco/pdfs";
 import { lerAmbienteDoWorker } from "./ambiente.ts";
 import { aguardarLeitor } from "./leitor.ts";
@@ -32,13 +32,19 @@ async function executar() {
     });
     if (pasta) {
       await mkdir(pasta, { recursive: true, mode: 0o700 });
+      let adiantado: string | undefined;
       // Um item por vez: o leitor também só atende um.
       await fila.work(FILA_LEITURA, async ([item]) => {
         if (!item) return;
         const inicio = performance.now();
         const sinal = AbortSignal.any([parar.signal, item.signal]);
-        const fim = await lerPdf({ db, pasta, urlLeitor: URL_LEITOR, sinal, pedirOcr: (i) => pedirOcr(fila, i) }, item.data);
-        console.log(`${FILA_LEITURA}: item ${item.id}, ${fim}, em ${Math.round(performance.now() - inicio)} ms`);
+        try {
+          const fim = await lerPdf({ db, pasta, urlLeitor: URL_LEITOR, sinal, pedirOcr: (i) => pedirOcr(fila, db, i) }, item.data);
+          console.log(`${FILA_LEITURA}: item ${item.id}, ${fim}, em ${Math.round(performance.now() - inicio)} ms`);
+        } finally {
+          // Depois de um atrasado vem um da ordem normal, para eles não tomarem a fila.
+          adiantado = item.id === adiantado ? undefined : await adiantarQuemEsperou(db).catch(() => undefined);
+        }
       });
       await fila.work(FILA_LEITURA_FALHOU, async ([item]) => {
         if (!item) return;

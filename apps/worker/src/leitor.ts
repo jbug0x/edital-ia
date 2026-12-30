@@ -75,7 +75,7 @@ export type OpcoesDoLeitor = {
   sinal?: AbortSignal;
   /** Deve passar do TEMPO_LIMITE_S do leitor, para o motivo da falha chegar até aqui. */
   prazoMs?: number;
-  /** Quanto esperar por um leitor que não atende, porque está reiniciando. Conta no prazo. */
+  /** Quanto esperar por um leitor que não atende, porque está reiniciando ou soltando o PDF anterior. Conta no prazo. */
   esperaMs?: number;
   /** O mesmo LIMITE_MB do leitor, para recusar aqui sem enviar o arquivo. */
   limiteMb?: number;
@@ -123,18 +123,20 @@ function enviarUmaVez(url: URL, pdf: Uint8Array, sinal: AbortSignal): Promise<{ 
 }
 
 /**
- * Leitor reiniciando não atende a conexão: espera e envia de novo. Se ele caiu depois de receber o
+ * Leitor reiniciando não atende a conexão, e o que ainda limpa o PDF cancelado responde ocupado: espera e envia de novo. Se ele caiu depois de receber o
  * PDF, a falha segue adiante, porque o próprio arquivo pode ser a causa.
  */
 async function enviarEsperando(url: URL, pdf: Uint8Array, sinal: AbortSignal, esperaMs: number) {
   const fim = Date.now() + esperaMs;
   for (;;) {
+    const acabou = () => sinal.aborted || Date.now() + INTERVALO_MS > fim;
     try {
-      return await enviarUmaVez(url, pdf, sinal);
+      const resposta = await enviarUmaVez(url, pdf, sinal);
+      if (resposta.status !== 503 || acabou()) return resposta;
     } catch (erro) {
-      if (!(erro instanceof SemConexao) || sinal.aborted || Date.now() + INTERVALO_MS > fim) throw erro;
-      await esperar(INTERVALO_MS, undefined, { signal: sinal });
+      if (!(erro instanceof SemConexao) || acabou()) throw erro;
     }
+    await esperar(INTERVALO_MS, undefined, { signal: sinal });
   }
 }
 

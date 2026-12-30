@@ -43,6 +43,18 @@ test("envia o PDF inteiro e devolve as páginas", async () => {
   expect(pedidoFeito).toBe("POST /extrair?ocr=0 application/pdf");
 });
 
+test("leitor ainda ocupado com o PDF anterior: espera e envia de novo, sem devolver o item", async () => {
+  let vezes = 0;
+  atender = (pedido, resposta) => {
+    pedido.resume().on("end", () => {
+      if (++vezes === 1) resposta.writeHead(503).end(JSON.stringify({ erro: "ocupado" }));
+      else resposta.end(JSON.stringify({ totalPaginas: 1, paginas: [pagina(1)] }));
+    });
+  };
+  expect((await extrairTexto(url, PDF)).paginas).toEqual([pagina(1)]);
+  await expect((vezes = 0, extrairTexto(url, PDF, { esperaMs: 0 }))).rejects.toThrow("leitor: ocupado");
+});
+
 test("pede as imagens pelos números", async () => {
   let caminho = "";
   responder(200, { imagens: [imagem(1), imagem(5)] });
@@ -62,7 +74,7 @@ test.each([
   [504, "tempo_esgotado", false],
 ])("traduz %d %s", async (status, codigo, passageiro) => {
   responder(status, { erro: codigo });
-  await expect(extrairTexto(url, PDF)).rejects.toMatchObject({ codigo, passageiro });
+  await expect(extrairTexto(url, PDF, { esperaMs: 0 })).rejects.toMatchObject({ codigo, passageiro });
 });
 
 test.each([

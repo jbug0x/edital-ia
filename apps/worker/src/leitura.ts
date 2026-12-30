@@ -33,8 +33,8 @@ export type Leitura = {
   pasta: string;
   urlLeitor: string;
   sinal: AbortSignal;
-  /** Põe o item de novo na fila, para o OCR. */
-  pedirOcr: (item: ItemDeLeitura) => Promise<void>;
+  /** Põe o item de novo na fila, para o OCR. Falso se a fila não aceitou. */
+  pedirOcr: (item: ItemDeLeitura) => Promise<boolean>;
   leitor?: Omit<OpcoesDoLeitor, "sinal">;
   conferirMs?: number;
 };
@@ -124,13 +124,14 @@ export async function lerPdf(leitura: Leitura, dados: unknown): Promise<string> 
       await apagarSeNinguemEspera(db, pasta, item.edital);
       return "já não era esperada";
     }
-    const lido = await ler(leitura, item);
-    if (lido === "precisa_de_ocr" && (await mudar(db, item, { situacao: "recebido" }))) {
-      await leitura.pedirOcr(item);
-      return "de volta à fila, para o OCR";
+    let lido = await ler(leitura, item);
+    if (lido === "precisa_de_ocr") {
+      if (!(await mudar(db, item, { situacao: "recebido" }))) lido = "cancelada";
+      else if (await leitura.pedirOcr(item)) return "de volta à fila, para o OCR";
+      // Sem item na fila, ninguém mais leria este PDF.
+      else lido = "falha_interna";
     }
     if (lido === "cancelada") fim = lido;
-    else if (lido === "precisa_de_ocr") fim = "cancelada";
     else if (typeof lido === "string") fim = (await mudar(db, item, { situacao: "falhou", falha: lido })) ? lido : "cancelada";
     else fim = (await mudar(db, item, { situacao: "pronto" }, lido)) ? `pronta, ${lido.length} páginas` : "cancelada";
   } catch (erro) {

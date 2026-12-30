@@ -35,8 +35,8 @@ afterEach(async () => {
   await rm(pasta, { recursive: true, force: true });
 });
 
-const emPedacos = (...partes: (string | Uint8Array)[]) =>
-  new ReadableStream<Uint8Array>({
+const emPedacos = (...partes: (string | Uint8Array<ArrayBuffer>)[]) =>
+  new ReadableStream<Uint8Array<ArrayBuffer>>({
     pull(controle) {
       const parte = partes.shift();
       if (parte === undefined) controle.close();
@@ -64,7 +64,7 @@ describe("receberPdf", () => {
 
   it("aceita exatamente 50 MB e para no primeiro pedaço além, sem ler o resto", async () => {
     const pedaco = new Uint8Array(MB);
-    const cheio = () => ["%PDF-", new Uint8Array(MB - 5), ...Array<Uint8Array>(49).fill(pedaco)];
+    const cheio = () => ["%PDF-", new Uint8Array(MB - 5), ...Array<Uint8Array<ArrayBuffer>>(49).fill(pedaco)];
     await receberPdf(emPedacos(...cheio()), destino, sinal());
     expect((await readFile(destino)).byteLength).toBe(50 * MB);
     const resto = ["x", pedaco, pedaco];
@@ -143,7 +143,7 @@ describe("receberPdf", () => {
 });
 
 describe("comLugar", () => {
-  const cabecalhos = (n?: number | string) => new Headers(n === undefined ? {} : { "content-length": String(n) });
+  const cabecalhos = (n?: number | string, body: ReadableStream<Uint8Array<ArrayBuffer>> | null = emPedacos("%PDF-1.7 ", "resto"), signal = sinal()) => ({ headers: new Headers(n === undefined ? {} : { "content-length": String(n) }), body, signal });
   const vaga = (conta: string, n?: number | string, fn: () => Promise<unknown> = async () => "ok") => comLugar(pasta, conta, randomUUID(), cabecalhos(n), fn);
   const segurar = () => {
     let soltar!: () => void;
@@ -200,13 +200,15 @@ describe("comLugar", () => {
     const passar = (s: number) => (agora += s * 1000);
 
     /** Um envio que só acaba quando o teste manda, ou quando perde o lugar. */
-    const abrir = async (conta: string, tamanho = 100) => {
+    const abrir = async (conta: string, tamanho = 100, corpo?: ReadableStream<Uint8Array<ArrayBuffer>>) => {
+      let texto = "";
       let lugar!: Lugar;
       let acabar!: () => void;
       let entrou!: () => void;
       const dentro = new Promise<void>((ok) => (entrou = ok));
-      const fim = comLugar(pasta, conta, randomUUID(), cabecalhos(tamanho), (l) => {
+      const fim = comLugar(pasta, conta, randomUUID(), cabecalhos(tamanho, corpo), async (l, recebido) => {
         lugar = l;
+        if (corpo) texto = await new Response(recebido).text();
         entrou();
         return new Promise<string>((ok, falhar) => {
           acabar = () => ok("ok");
@@ -215,7 +217,7 @@ describe("comLugar", () => {
       }).catch((e: { codigo: string; extra?: object }) => ({ codigo: e.codigo, ...e.extra }));
       await Promise.race([dentro, fim]);
       let total = 0;
-      return { fim, acabar: () => acabar(), mandar: (bytes: number) => lugar.chegou((total += bytes)), saiu: () => lugar.sinal.aborted };
+      return { fim, texto: () => texto, acabar: () => acabar(), mandar: (bytes: number) => lugar.chegou((total += bytes)), saiu: () => lugar.sinal.aborted };
     };
     const lotar = (tamanho?: number, n: number = LIMITES.pdf.juntos) => Promise.all(Array.from({ length: n }, (_, i) => abrir(`c${i}`, tamanho)));
     const encerrar = (envios: Awaited<ReturnType<typeof abrir>>[]) => (envios.forEach((e) => e.acabar()), Promise.all(envios.map((e) => e.fim)));
@@ -230,6 +232,58 @@ describe("comLugar", () => {
       const fins = await encerrar([...envios.filter((_, i) => i !== 3), nova]);
       expect(fins).toEqual(Array(6).fill("ok"));
     });
+    it("quem chega só tira alguém depois de mostrar o começo de um PDF, e o corpo segue inteiro", async () => {
+      const envios = await lotar();
+      passar(carenciaS + 1);
+      const nenhum = () => expect(envios.some((e) => e.saiu())).toBe(false);
+      expect(await (await abrir("a", 100, emPedacos("isto não é um PDF"))).fim).toMatchObject({ codigo: "nao_e_pdf" });
+      expect(await (await abrir("a", 100, emPedacos("x".repeat(1024), "%PDF-1.7"))).fim).toMatchObject({ codigo: "nao_e_pdf" });
+      nenhum();
+      const nova = await abrir("a", 100, emPedacos("%P", "DF-1.7", " o resto"));
+      expect([nova.texto(), envios.filter((e) => e.saiu()).length]).toEqual(["%PDF-1.7 o resto", 1]);
+      await encerrar([...envios, nova]);
+    });
+    it("mostrar o começo tem prazo e teto, uma vez por conta, e quem desiste abre lugar", async () => {
+      const envios = await lotar();
+      passar(carenciaS + 1);
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const { provando, provaS } = LIMITES.lentos;
+      const parado = () => new ReadableStream<Uint8Array<ArrayBuffer>>();
+      const tentar = (conta: string, quem = sinal()) => comLugar(pasta, conta, randomUUID(), cabecalhos(1, parado(), quem), async () => "ok").catch((e: { codigo: string }) => e.codigo);
+      const foi = new AbortController();
+      const esperas = Array.from({ length: provando }, (_, i) => tentar(`p${i}`, i ? undefined : foi.signal));
+      expect(await tentar("p1")).toBe("leitura_em_andamento");
+      expect(await tentar("outra")).toBe("ocupado");
+      foi.abort();
+      expect(await esperas[0]).toBe("interrompido");
+      const depois = tentar("outra");
+      vi.advanceTimersByTime(provaS * 1000);
+      expect(await Promise.all([...esperas, depois])).toEqual(Array(provando + 1).fill("interrompido"));
+      expect(envios.some((e) => e.saiu())).toBe(false);
+      vi.useRealTimers();
+      await encerrar(envios);
+    });
+    it("quem tem 1 Mbps não sai, nem com uma pausa curta", async () => {
+      const envios = await lotar();
+      for (let s = 0; s < 60; s += 5) {
+        passar(5);
+        // De 25 a 40 s, nada chega.
+        if (s < 25 || s >= 40) for (const e of envios) e.mandar(5 * 125_000);
+        if (s >= 10) expect(await (await abrir("nova")).fim, `${s} s`).toMatchObject({ codigo: "ocupado" });
+      }
+      expect(await encerrar(envios)).toEqual(Array(6).fill("ok"));
+    });
+    it("quem perde o lugar não gasta o tempo dele, por mais vezes que isso aconteça", async () => {
+      for (let i = 0; i < 4; i++) {
+        const envios = await lotar();
+        passar(LIMITES.pdf.prazoS - 1);
+        for (const e of envios.slice(1)) e.mandar(ritmo * LIMITES.pdf.prazoS);
+        const nova = await abrir("nova");
+        expect(envios[0]?.saiu()).toBe(true);
+        await encerrar([...envios.slice(1), nova]);
+      }
+      expect(await vaga("c0", 1)).toBe("ok");
+    });
     it("ninguém sai antes da carência nem acima do ritmo: quem chega é que espera", async () => {
       const envios = await lotar();
       passar(carenciaS - 1);
@@ -243,8 +297,8 @@ describe("comLugar", () => {
       const envios = await lotar();
       passar(carenciaS + 1);
       for (const e of envios) e.mandar(20 * MB);
-      for (let i = 0; i < 2; i++) {
-        passar(carenciaS + 1);
+      for (let s = 0; s < LIMITES.lentos.medidaS + carenciaS; s += carenciaS) {
+        passar(carenciaS);
         for (const [n, e] of envios.entries()) e.mandar(n ? 2 * MB : 1);
       }
       const nova = await abrir("nova");

@@ -34,7 +34,7 @@ const comPaginas = (...textos: string[]) =>
 
 let pasta: string;
 let parar: AbortController;
-const leitura = (mais: Partial<Leitura> = {}): Leitura => ({ db, pasta, urlLeitor, sinal: parar.signal, pedirOcr: async (i) => void devolvidos.push(i), conferirMs: 50, leitor: { esperaMs: 0 }, ...mais });
+const leitura = (mais: Partial<Leitura> = {}): Leitura => ({ db, pasta, urlLeitor, sinal: parar.signal, pedirOcr: async (i) => devolvidos.push(i) > 0, conferirMs: 50, leitor: { esperaMs: 0 }, ...mais });
 
 async function novo(dono = ana, corpo = "%PDF-1.7 de teste") {
   const { rows } = await admin.query<{ id: string }>("insert into edital.editais (usuario_id) values ($1) returning id", [dono]);
@@ -172,7 +172,13 @@ describe("leitura em duas passagens", () => {
     expect(await lerPdf(leitura(), { ...item, ocr: true })).toBe("falha_interna");
     expect(devolvidos).toEqual([]);
   });
-  it("se a fila não aceita de volta, a tentativa falha e o PDF continua guardado", async () => {
+  it("se não ficou nenhum item na fila, a leitura termina com falha, e o PDF sai", async () => {
+    responder = comJson(422, { erro: "precisa_de_ocr" });
+    const item = await novo();
+    expect(await lerPdf(leitura({ pedirOcr: async () => false }), item)).toBe("falha_interna");
+    expect([await situacaoDe(item.edital), await readdir(pasta)]).toEqual([{ situacao: "falhou", falha: "falha_interna" }, []]);
+  });
+  it("se a fila cai na hora da volta, a tentativa falha e o PDF continua guardado", async () => {
     responder = comJson(422, { erro: "precisa_de_ocr" });
     const item = await novo();
     await expect(lerPdf(leitura({ pedirOcr: () => Promise.reject(new Error("caiu")) }), item)).rejects.toThrow();
@@ -383,6 +389,24 @@ describe("o worker de verdade, com a fila", () => {
     await ate(async () => (await Promise.all(itens.map((i) => situacaoDe(i.edital)))).every((s) => s.situacao === "pronto"), 40_000);
     expect(ordem).toEqual(["texto", "ocr", "ocr"]);
     expect(await readdir(pasta)).toEqual([]);
+  }, 60_000);
+
+  it("quem esperou demais se alterna com quem acabou de chegar", async () => {
+    const ordem: string[] = [];
+    const nomes = new Map<string, string>();
+    responder = (r) => void admin.query("select id from edital.editais where situacao = 'processando' and usuario_id = $1", [ana]).then(({ rows }) => {
+      ordem.push(nomes.get(rows[0]?.id) ?? "?");
+      comPaginas("ok")(r);
+    });
+    for (const nome of ["novo 1", "novo 2", "novo 3", "novo 4", "velho 1", "velho 2"]) {
+      const { edital } = await publicar();
+      nomes.set(edital, nome);
+      if (nome.startsWith("velho")) await admin.query("update fila.job set priority = -1000, created_on = created_on - interval '1 hour' where data ->> 'edital' = $1", [edital]);
+    }
+    subir();
+    await ate(() => ordem.length === 6, 40_000);
+    expect(ordem).toEqual(["novo 1", "velho 1", "novo 2", "velho 2", "novo 3", "novo 4"]);
+    await ate(async () => (await readdir(pasta)).length === 0);
   }, 60_000);
 
   it("morto no meio e religado, lê de novo e grava uma vez", async () => {

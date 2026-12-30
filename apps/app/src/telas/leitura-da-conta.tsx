@@ -104,7 +104,7 @@ function Leitura({ conta, id }: { conta: EditaisDaConta; id: string }) {
   }
   return (
     <Pagina titulo={TITULOS[andamento.etapa]}>
-      <p>{andamento.etapa === "fila" ? "Lemos um edital por vez. O seu começa sozinho, sem precisar enviar de novo." : "Edital escaneado demora mais: pode levar alguns minutos."}</p>
+      <p>{andamento.etapa === "fila" ? "Lemos um edital por vez. O seu começa sozinho, sem precisar enviar de novo. Edital escaneado pode demorar mais." : "Edital escaneado demora mais: pode levar alguns minutos."}</p>
       <p>
         <strong>Pode fechar esta página.</strong> A leitura continua, e o resultado fica na sua conta.
       </p>

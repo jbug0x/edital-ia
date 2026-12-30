@@ -34,7 +34,8 @@ export async function apagarPdfs(ids: string[]): Promise<void> {
 /** Falhou e ninguém digitou nada nele: não serve para mais nada, e o próximo envio toma o lugar. */
 const semProveito = (conta: Conta) => and(eq(editais.usuarioId, conta.id), eq(editais.situacao, "falhou"), isNull(editais.dados));
 
-async function conferirVaga(tx: Transacao, conta: Conta): Promise<void> {
+/** Lança se a conta não pode enviar agora. Devolve quantos ela já enviou nas últimas 24 horas. */
+async function conferirVaga(tx: Transacao, conta: Conta): Promise<number> {
   if ((await emLeitura(tx, conta)).length) throw new ErroDosEditais("leitura_em_andamento");
   const [{ n: hoje, espera } = { n: 0, espera: 0 }] = await tx
     .select({
@@ -47,6 +48,7 @@ async function conferirVaga(tx: Transacao, conta: Conta): Promise<void> {
   if (hoje >= LIMITES.pdf.porDia) throw new ErroDosEditais("envios_demais", { esperarS: Math.max(1, espera) });
   const [total] = await tx.select({ n: count() }).from(editais).where(and(eq(editais.usuarioId, conta.id), sql`not (${semProveito(conta)})`));
   if ((total?.n ?? 0) >= LIMITES.editais) throw new ErroDosEditais("limite_atingido");
+  return hoje;
 }
 
 const receber = rota("escrita", { limite: "enviar" }, async ({ conta, pedido, sinal }) => {
@@ -59,18 +61,18 @@ const receber = rota("escrita", { limite: "enviar" }, async ({ conta, pedido, si
 
   const id = randomUUID();
   const [parte, pdf] = [caminhoDaParte(pasta, id), caminhoDoPdf(pasta, id)];
-  await comLugar(pasta, conta.id, id, pedido.headers, async (lugar) => {
+  await comLugar(pasta, conta.id, id, pedido, async (lugar, corpo) => {
     try {
-      await receberPdf(pedido.body, parte, AbortSignal.any([sinal, lugar.sinal]), (total) => lugar.chegou(total));
+      await receberPdf(corpo, parte, AbortSignal.any([sinal, lugar.sinal]), (total) => lugar.chegou(total));
       const fila = await obterFila();
       await rename(/* turbopackIgnore: true */ parte, pdf);
       await comContaLogada(async (tx) => {
         await travarConta(tx, conta);
-        await conferirVaga(tx, conta);
+        const enviados = await conferirVaga(tx, conta);
         await tx.delete(editais).where(semProveito(conta));
         await tx.insert(editais).values({ id, usuarioId: conta.id });
         await tx.insert(envios).values({ editalId: id, usuarioId: conta.id });
-        await pedirLeitura(fila, tx, { edital: id, usuario: conta.id });
+        await pedirLeitura(fila, tx, { edital: id, usuario: conta.id }, enviados);
       });
     } catch (erro) {
       await Promise.all([apagarArquivo(parte), apagarArquivo(pdf)]);

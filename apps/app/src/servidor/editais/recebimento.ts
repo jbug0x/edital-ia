@@ -6,7 +6,7 @@ import { ErroDosEditais } from "./erros";
 import { LIMITES } from "./limites";
 
 const { juntos, espaco, prazoS, paradoS } = LIMITES.pdf;
-const { ritmo, carenciaS, janelaS, perdidoS } = LIMITES.lentos;
+const { ritmo, carenciaS, medidaS, provando, provaS, janelaS, perdidoS } = LIMITES.lentos;
 const LIMITE = LIMITES.pdf.megabytes * 1024 * 1024;
 /** Alguns PDFs trazem bytes antes do cabeçalho. O leitor também aceita até 1024. */
 const INICIO = 1024;
@@ -22,9 +22,8 @@ class Envio {
   acabar!: () => void;
   readonly desde = performance.now();
   #total = 0;
-  /** O total em dois momentos, para medir o ritmo de agora, e não a média: quem começa rápido e para também é lento. */
-  #anterior: Marca | undefined;
-  #ultima: Marca = { em: this.desde, total: 0 };
+  /** O total em alguns momentos, para medir o ritmo de agora, e não a média: quem começa rápido e para também é lento. */
+  #marcas: Marca[] = [{ em: this.desde, total: 0 }];
 
   /** `bytes`: o espaço que ele pode ocupar no volume. */
   constructor(readonly conta: string, readonly bytes: number) {
@@ -33,14 +32,16 @@ class Envio {
   chegou(total: number): void {
     this.#total = total;
     const agora = performance.now();
-    if (agora - this.#ultima.em < carenciaS * 1000) return;
-    this.#anterior = this.#ultima;
-    this.#ultima = { em: agora, total };
+    if (agora - (this.#marcas.at(-1)?.em ?? 0) < carenciaS * 1000) return;
+    this.#marcas.push({ em: agora, total });
+    // Basta uma mais velha que a medida.
+    while (agora - (this.#marcas[1]?.em ?? agora) >= medidaS * 1000) this.#marcas.shift();
   }
-  /** Bytes por segundo, medidos em pelo menos `carenciaS`. Antes disso, undefined: ainda não dá para dizer que é lento. */
+  /** Bytes por segundo nos últimos `medidaS`, ou desde o começo. Antes de `carenciaS`, undefined: ainda não dá para dizer que é lento. */
   ritmo(): number | undefined {
     const agora = performance.now();
-    const marca = agora - this.#ultima.em >= carenciaS * 1000 ? this.#ultima : this.#anterior;
+    if (agora - this.desde < carenciaS * 1000) return undefined;
+    const marca = this.#marcas.findLast((m) => agora - m.em >= medidaS * 1000) ?? this.#marcas[0];
     return marca && ((this.#total - marca.total) * 1000) / (agora - marca.em);
   }
   cederLugar(): void {
@@ -49,10 +50,13 @@ class Envio {
 }
 export type Lugar = Pick<Envio, "sinal" | "chegou">;
 
-/** Por edital, os envios que estão chegando. Por conta, o tempo de lugar gasto à toa. No global pelo mesmo motivo de vez.ts. */
-type Envios = { chegando: Map<string, Envio>; perdidos: Map<string, { em: number; s: number }[]> };
+/**
+ * Por edital, os envios que estão chegando. Por conta, quem ainda mostra o começo do PDF e o tempo de lugar gasto à toa. No global pelo mesmo
+ * motivo de vez.ts.
+ */
+type Envios = { chegando: Map<string, Envio>; provas: Set<string>; perdidos: Map<string, { em: number; s: number }[]> };
 const global = globalThis as typeof globalThis & { enviosDoApp?: Envios };
-const envios = () => (global.enviosDoApp ??= { chegando: new Map(), perdidos: new Map() });
+const envios = () => (global.enviosDoApp ??= { chegando: new Map(), provas: new Set(), perdidos: new Map() });
 
 const cheio = () => new ErroDaConta("ocupado", { esperarS: 60 });
 
@@ -73,15 +77,12 @@ function conferirPerdidos(conta: string): void {
   throw new ErroDaConta("muitas_tentativas", { esperarS: Math.max(1, Math.ceil(janelaS - (agora - (volta?.em ?? agora)) / 1000)) });
 }
 
-/**
- * Tira do caminho os envios mais lentos até liberar `lugares` e `bytes`. Se nem todos os lentos juntos bastam, não tira nenhum e lança. O
- * lugar já é de quem chamou quando a função volta, e a promessa espera os arquivos deles saírem do disco.
- */
-function abrirEspaco(lugares: number, bytes: number): Promise<unknown> {
+/** Os envios mais lentos que, juntos, liberam `lugares` e `bytes`. Lança se nem todos bastam. */
+function quemSai(lugares: number, bytes: number, menos?: Envio): { edital: string; envio: Envio }[] {
   const { chegando } = envios();
   const lentos = [...chegando]
     .map(([edital, envio]) => ({ edital, envio, ritmo: envio.ritmo() }))
-    .filter((e): e is typeof e & { ritmo: number } => e.ritmo !== undefined && e.ritmo < ritmo)
+    .filter((e): e is typeof e & { ritmo: number } => e.envio !== menos && e.ritmo !== undefined && e.ritmo < ritmo)
     .sort((a, b) => a.ritmo - b.ritmo);
   const saem: typeof lentos = [];
   for (const lento of lentos) {
@@ -91,11 +92,69 @@ function abrirEspaco(lugares: number, bytes: number): Promise<unknown> {
     bytes -= lento.envio.bytes;
   }
   if (lugares > 0 || bytes > 0) throw cheio();
+  return saem;
+}
+
+/** Tira esses envios do caminho. O lugar já vagou quando a função volta, e a promessa espera os arquivos deles saírem do disco. */
+function tirar(saem: ReturnType<typeof quemSai>): Promise<unknown> {
   for (const { edital, envio } of saem) {
-    chegando.delete(edital);
+    envios().chegando.delete(edital);
     envio.cederLugar();
   }
   return Promise.all(saem.map((s) => s.envio.fim));
+}
+
+/**
+ * Lê só o começo do corpo e confere que é de um PDF. Devolve o corpo inteiro, com o começo de volta. Sem isto, bastaria abrir um pedido vazio
+ * para tirar o lugar de alguém.
+ */
+async function provar(conta: string, { body, signal }: Pedido): Promise<NonNullable<Pedido["body"]>> {
+  const { provas } = envios();
+  const leitor = body?.getReader();
+  if (!leitor) throw new ErroDosEditais("nao_e_pdf");
+  if (provas.has(conta)) throw new ErroDosEditais("leitura_em_andamento");
+  if (provas.size >= provando) throw cheio();
+  provas.add(conta);
+  const desistir = () => void leitor.cancel().catch(() => undefined);
+  let parou = signal.aborted;
+  const parar = () => {
+    parou = true;
+    desistir();
+  };
+  const prazo = setTimeout(parar, provaS * 1000);
+  signal.addEventListener("abort", parar);
+  const lidos: Uint8Array<ArrayBuffer>[] = [];
+  try {
+    if (parou) desistir();
+    let inicio = Buffer.alloc(0);
+    while (inicio.length < INICIO && !inicio.includes("%PDF-")) {
+      const { done, value } = await leitor.read().catch(() => ({ done: true, value: undefined }));
+      if (parou) throw new ErroDaConta("interrompido");
+      if (done || !value) break;
+      lidos.push(value);
+      inicio = Buffer.concat([inicio, value.subarray(0, INICIO - inicio.length)]);
+    }
+    if (!inicio.includes("%PDF-")) {
+      desistir();
+      throw new ErroDosEditais("nao_e_pdf");
+    }
+  } finally {
+    provas.delete(conta);
+    clearTimeout(prazo);
+    signal.removeEventListener("abort", parar);
+  }
+  return new ReadableStream(
+    {
+      async pull(controle) {
+        const guardado = lidos.shift();
+        const { done, value } = guardado ? { done: false, value: guardado } : await leitor.read();
+        if (value) controle.enqueue(value);
+        else if (done) controle.close();
+      },
+      cancel: (motivo) => leitor.cancel(motivo),
+    },
+    { highWaterMark: 0 },
+  );
 }
 
 /** O tamanho declarado, se existir. Serve só para recusar cedo e reservar espaço: quem manda é o que chega. */
@@ -104,33 +163,65 @@ function tamanhoDeclarado(cabecalhos: Headers): number | undefined {
   return texto !== null && /^\d{1,15}$/.test(texto) ? Number(texto) : undefined;
 }
 
+type Pedido = Pick<Request, "headers" | "body" | "signal">;
+
 /**
  * Segura um lugar e o espaço no volume enquanto `fn` roda. Um envio por conta de cada vez. Com tudo cheio, quem chega fica com o lugar do
- * envio mais lento, se houver um lento demais. O tempo do envio que não termina conta para a conta dele.
+ * envio mais lento, se houver um lento demais e depois de mostrar o começo de um PDF. O tempo do envio que não termina conta para a conta
+ * dele, menos quando foi o lugar que lhe tiraram. `fn` lê o corpo que recebe, e não o do pedido.
  */
-export async function comLugar<T>(pasta: string, conta: string, edital: string, cabecalhos: Headers, fn: (lugar: Lugar) => Promise<T>): Promise<T> {
-  const declarado = tamanhoDeclarado(cabecalhos);
+export async function comLugar<T>(pasta: string, conta: string, edital: string, pedido: Pedido, fn: (lugar: Lugar, corpo: Pedido["body"]) => Promise<T>): Promise<T> {
+  const declarado = tamanhoDeclarado(pedido.headers);
   if (declarado !== undefined && declarado > LIMITE) throw new ErroDosEditais("grande_demais");
   const { chegando, perdidos } = envios();
-  if ([...chegando.values()].some((e) => e.conta === conta)) throw new ErroDosEditais("leitura_em_andamento");
+  const conferirConta = () => {
+    if ([...chegando.values()].some((e) => e.conta === conta)) throw new ErroDosEditais("leitura_em_andamento");
+  };
+  conferirConta();
   conferirPerdidos(conta);
+  let { body } = pedido;
+  let provado = false;
+  const provarUmaVez = async () => {
+    if (!provado) body = await provar(conta, pedido);
+    provado = true;
+  };
+
+  const faltam = () => chegando.size - juntos + 1;
+  if (faltam() > 0) {
+    // Se ninguém pode sair, a pessoa sabe logo.
+    quemSai(faltam(), 0);
+    await provarUmaVez();
+    conferirConta();
+  }
   const envio = new Envio(conta, declarado ?? LIMITE);
-  const livre = abrirEspaco(chegando.size - juntos + 1, 0);
+  const livre = tirar(quemSai(faltam(), 0));
   // Reserva antes de esperar qualquer coisa, para dois pedidos juntos não contarem com o mesmo lugar nem com o mesmo espaço.
   chegando.set(edital, envio);
   let terminou = false;
   try {
     await livre;
-    const parados = (await listarPdfs(pasta)).filter((a) => !chegando.has(a.edital));
-    const ocupado = [...parados, ...chegando.values()].reduce((soma, a) => soma + a.bytes, 0);
-    await abrirEspaco(0, ocupado - espaco);
-    const resultado = await fn(envio);
+    const sobra = async () => {
+      const parados = (await listarPdfs(pasta)).filter((a) => !chegando.has(a.edital));
+      return [...parados, ...chegando.values()].reduce((soma, a) => soma + a.bytes, 0) - espaco;
+    };
+    let excesso = await sobra();
+    if (excesso > 0) {
+      quemSai(0, excesso, envio);
+      if (!provado) {
+        await provarUmaVez();
+        excesso = await sobra();
+      }
+      await tirar(quemSai(0, excesso, envio));
+    }
+    const resultado = await fn(envio, body);
     terminou = true;
     return resultado;
   } finally {
     chegando.delete(edital);
     envio.acabar();
-    if (!terminou) perdidos.set(conta, [...(perdidos.get(conta) ?? []), { em: performance.now(), s: (performance.now() - envio.desde) / 1000 }]);
+    if (!terminou && !envio.sinal.aborted) {
+      perdidos.set(conta, [...(perdidos.get(conta) ?? []), { em: performance.now(), s: (performance.now() - envio.desde) / 1000 }]);
+    }
   }
 }
 

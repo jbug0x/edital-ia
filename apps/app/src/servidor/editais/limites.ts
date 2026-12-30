@@ -34,7 +34,7 @@ export const LIMITES = {
    * `juntas` é no site inteiro, e cada conta tem uma por vez. Cada uma guarda na memória o texto de um edital (até 2 MB), e nunca o total.
    * `paradoS`: tempo sem ninguém ler o próximo pedaço de 64 KB. `prazoS`: até o fim do arquivo, que tem até 20 MB de texto.
    */
-  exportar: { janelaS: 60 * MINUTO, conta: 5, juntas: 20, paradoS: 20, prazoS: 600 },
+  exportar: { janelaS: 60 * MINUTO, conta: 5, juntas: 20, paradoS: 60, prazoS: 600 },
   /** Respostas que ainda não chegaram inteiras a quem pediu. O teto de bytes só recusa as maiores que `pequena`. */
   emAberto: { conta: 20, bytes: 150 * MB, pequena: 64 * KB, prazoS: 120 },
   /** Quem espera a vez de calcular, na mesma conta e no total. Só um cálculo roda por vez, e quem calculou menos passa na frente. */
@@ -46,11 +46,12 @@ export const LIMITES = {
    */
   pdf: { megabytes: 50, paginas: 300, escaneadas: 40, porDia: 5, prazoS: 240, paradoS: 20, juntos: 6, espaco: 300 * MB },
   /**
-   * Quem dá lugar quando os envios lotam: o mais lento abaixo de `ritmo` bytes por segundo (131 kbps), depois de `carenciaS`. Um edital de
-   * 1 MB nesse ritmo leva 1 minuto. `perdidoS`: o tempo que uma conta pode ocupar por hora com envios que não terminam. São dois do prazo
+   * Quem dá lugar quando os envios lotam: o mais lento abaixo de `ritmo` bytes por segundo (0,5 Mbps), depois de `carenciaS`. O ritmo é o dos
+   * últimos `medidaS`, para uma pausa curta de quem tem 1 Mbps não derrubar o envio. Quem chega mostra antes o começo de um PDF: `provando`
+   * pessoas por vez, em até `provaS`. `perdidoS`: o tempo que uma conta pode ocupar por hora com envios que não terminam. São dois do prazo
    * inteiro, e ainda sobra para tentar de novo.
    */
-  lentos: { ritmo: 16 * KB, carenciaS: 10, janelaS: 60 * MINUTO, perdidoS: 500 },
+  lentos: { ritmo: 64 * KB, carenciaS: 10, medidaS: 40, provando: 12, provaS: 10, janelaS: 60 * MINUTO, perdidoS: 500 },
   /** Planos prontos na memória. */
   prontos: 32 * MB,
 } as const;

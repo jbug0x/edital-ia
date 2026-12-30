@@ -156,15 +156,20 @@ Os números ficam em `apps/app/src/servidor/editais/limites.ts`. Os do motor nã
 - **Limite conhecido:** os tetos do envio são de um processo só, como na D35.
 
 **D37. O envio, o leitor e a exportação são divididos entre as pessoas.** *(líder, 30/12/2026)*
-- **Vaga de envio:** com lugar livre, a conexão lenta segue até os 240 s. Com as 6 vagas ou os 300 MB cheios e alguém novo chegando, sai o envio mais lento abaixo de 16 KB/s (131 kbps), medido nos últimos 10 a 20 s. Ninguém sai antes de 10 s. Quem sai recebe 503 `ocupado`, com 60 s de espera. Se todos forem rápidos, quem chega é que espera.
+- **Vaga de envio:** com lugar livre, a conexão lenta segue até os 240 s. Com as 6 vagas ou os 300 MB cheios e alguém novo chegando, sai o envio mais lento abaixo de 64 KB/s (0,5 Mbps), medido nos últimos 40 a 50 s, ou desde o começo. Ninguém sai antes de 10 s. Quem sai recebe 503 `ocupado`, com 60 s de espera, e não gasta o tempo perdido. Se todos forem rápidos, quem chega é que espera. A 1 Mbps ninguém sai, nem com pausa de 15 s depois dos primeiros 25; com pausa maior ou mais cedo, a média pode cair abaixo do mínimo.
+- **Prova de quem chega:** para tirar alguém, o pedido precisa mostrar antes o `%PDF-` nos primeiros 1024 bytes, em até 10 s. São até 12 pessoas nessa espera, uma vez por conta. As outras recebem `ocupado`.
 - **Tempo perdido:** envios que não terminam somam até 500 s por conta em 1 hora. São duas quedas do prazo inteiro, e ainda sobra uma tentativa. Acima disso, 429 com `Retry-After`.
 - **OCR:** 20 s por página e 360 s no total. Página que estoura fica como `nao_lida`, só com o texto digital que já tinha, e a tela diz quais são. Mais de 3 fazem a leitura falhar com `tempo_esgotado`.
 - **Folga do OCR:** 40 páginas, repetidas de dois editais escaneados reais com 21, levaram 128 s com 1 CPU, 234 s com meia e 286 s com 0,4, sempre com todas lidas. A página honesta mais demorada levou 3,8 s com 1 CPU. O total também cobre 9 s por página, perto do pior ritmo já anotado (D18, de 7 a 10 s). Falta medir na VPS e no PC do dono.
 - **Duas passagens:** a primeira só lê o texto digital, em até 60 s. O PDF que precisa de OCR volta para a fila com prioridade menor, então quem tem só texto espera no máximo o OCR que já começou. Dos 22 PDFs de `avaliacao/`, 16 ficam só na primeira.
+- **Ordem na fila:** na primeira passagem, quem já enviou mais nas últimas 24 horas fica atrás. No OCR, vale o número de OCRs da conta nas últimas 24 horas, contado nos itens que a fila guarda por um dia.
+- **Espera máxima:** depois de 15 min, o item mais antigo passa na frente, alternando com um da ordem normal. Assim, a espera é de 15 min mais duas leituras para cada item que já esperava antes dele. Cada leitura leva até 420 s, e cada conta só tem um item por vez.
+- **Item que não entra:** se a fila não aceita o OCR e não há um à espera, a leitura termina com `falha_interna`.
+- **Leitor ainda ocupado:** depois de um cancelamento, ele leva um instante para limpar. O worker tenta de novo a cada segundo, por até 90 s, em vez de devolver o item à fila por 30 s.
 - **Ordem dos prazos:** página de OCR (20 s), OCR (360 s), leitor (420 s), worker (520 s, que são os 420 mais 90 de espera por um leitor ocupado e 10 de folga), fila (600 s) e limpeza dos PDFs (só o que nenhuma leitura espera). Um teste confere a ordem até a fila.
-- **Exportação:** sai em partes, um edital por vez, cada um em uma transação curta que acaba antes de a pessoa receber. A vaga, uma por conta e 20 no site, só volta quando a entrega acaba. Quem fica 20 s sem ler, ou passa de 600 s, perde o resto. Se a conta sai no meio, o arquivo para no meio.
+- **Exportação:** sai em partes, um edital por vez, cada um em uma transação curta que acaba antes de a pessoa receber. A vaga, uma por conta e 20 no site, só volta quando a entrega acaba. Quem fica 60 s sem ler, ou passa de 600 s, perde o resto. São 60 s porque o sistema guarda alguns MB já enviados e só pede mais depois de esvaziá-los. Se a conta sai no meio, o arquivo para no meio.
 - **Arquivo do PDF:** o worker só mexe nele se o edital for da conta do item, ou se nenhuma leitura o espera.
-- **Limites conhecidos:** vagas e tempo perdido são de um processo só e somem se ele reiniciar. Muitos PDFs de texto seguidos atrasam os escaneados.
+- **Limites conhecidos:** vagas e tempo perdido são de um processo só e somem se ele reiniciar. A ordem da fila só compara o uso de cada conta.
 
 ## Em aberto
 | Questão | Resolver até |

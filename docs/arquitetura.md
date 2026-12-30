@@ -21,7 +21,7 @@ Redes separadas: o leitor só fala com o worker, e o postgres só com app e work
 ## Caminho de um edital
 1. O app valida o upload, grava o PDF em um volume temporário e, na mesma transação do edital, cria um item na fila do Postgres. O item só leva os ids do edital e da conta.
 2. O worker pega o item e envia o PDF ao leitor pela rede interna. O volume é só do app e do worker.
-3. O leitor devolve o texto separado por página. Se houver página sem texto, o PDF volta para o fim da fila e passa por OCR na segunda vez (D37). O worker guarda o texto na tabela `paginas`.
+3. O leitor devolve o texto separado por página. Se houver página sem texto, o PDF volta para a fila, atrás dos que só têm texto, e passa por OCR na segunda vez. Quem já usou mais nas últimas 24 horas fica atrás, e quem espera há mais de 15 min é adiantado (D37). O worker guarda o texto na tabela `paginas`.
 4. O worker procura o hash do PDF. Se já houver extração, reaproveita e não chama a IA.
 5. Se não houver, a IA extrai os dados no schema, com página de origem.
 6. O código valida o resultado. Só os trechos que falham vão para o modelo mais forte.

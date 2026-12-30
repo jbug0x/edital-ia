@@ -112,6 +112,18 @@ describe("enviar", () => {
     expect((await pedir(ana, listar)).corpo).toMatchObject({ editais: [{ id, situacao: "pronto", versao: 0 }] });
   });
 
+  it("cada envio do dia deixa o próximo mais atrás na fila, sem contar os das outras contas", async () => {
+    const ordem: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const id = await enviado(ana);
+      ordem.push((await admin.query("select priority from fila.job where data ->> 'edital' = $1", [id])).rows[0].priority);
+      await mudar(id, "falhou", "corrompido");
+    }
+    expect(ordem.map((n) => n - (ordem[0] ?? 0))).toEqual([0, -1, -2]);
+    const id = await enviado(bia);
+    expect((await admin.query("select priority from fila.job where data ->> 'edital' = $1", [id])).rows).toEqual([{ priority: ordem[0] }]);
+  });
+
   it("desligado, responde 404 mesmo com sessão, e não guarda nada", async () => {
     expect(envioParaAsTelas().ligado).toBe(true);
     for (const valor of ["", "0", "true"]) {

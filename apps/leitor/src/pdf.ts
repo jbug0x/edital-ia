@@ -27,6 +27,8 @@ const TEXTO_DE_PAGINA_CHEIA = 1_500;
 const COBERTURA_MINIMA = 0.1;
 /** Abaixo disto, o OCR só achou sujeira. */
 const MINIMO_DO_OCR = 5;
+/** Páginas que podem ficar sem OCR por falta de tempo. Passou disso, o edital sairia furado demais: a leitura inteira falha. */
+export const NAO_LIDAS_MAXIMO = 3;
 
 const TEXTO_MAXIMO = 10 * MEGA;
 const TEXTO_DE_OCR_MAXIMO = MEGA;
@@ -138,7 +140,7 @@ async function lerTextos(trabalho: Trabalho, total: number): Promise<string[]> {
 }
 
 /** Gera a imagem de uma página na pasta do pedido e devolve o caminho. */
-async function renderizar(trabalho: Trabalho, numero: number, formato: "pgm" | "jpg"): Promise<string> {
+async function renderizar(trabalho: Trabalho, numero: number, formato: "pgm" | "jpg", tempoMs = 60_000): Promise<string> {
   const raiz = join(trabalho.pasta, "pagina");
   const opcoes =
     formato === "pgm"
@@ -149,23 +151,29 @@ async function renderizar(trabalho: Trabalho, numero: number, formato: "pgm" | "
       trabalho,
       "pdftoppm",
       [...opcoes, "-f", `${numero}`, "-l", `${numero}`, "-singlefile", trabalho.pdf, raiz],
-      { tempoMs: 60_000, saidaMaxima: MEGA },
+      { tempoMs, saidaMaxima: MEGA },
     ),
   );
   return `${raiz}.${formato}`;
 }
 
-async function lerComOcr(trabalho: Trabalho, numero: number): Promise<string> {
-  const imagem = await renderizar(trabalho, numero, "pgm");
+/** Gera a imagem e lê, tudo dentro de `tempoMs`. Devolve undefined se não deu tempo: o que já tinha sido lido é descartado. */
+async function lerComOcr(trabalho: Trabalho, numero: number, tempoMs: number): Promise<string | undefined> {
+  const fim = performance.now() + tempoMs;
   try {
+    const imagem = await renderizar(trabalho, numero, "pgm", tempoMs);
     const resultado = await rodar(trabalho, "tesseract", [imagem, "stdout", "-l", "por", "--dpi", "300"], {
-      tempoMs: 120_000,
+      tempoMs: Math.max(1, fim - performance.now()),
       saidaMaxima: TEXTO_DE_OCR_MAXIMO,
     });
     exigirSucesso(resultado);
     return limpar(resultado.saida.toString("utf8"));
+  } catch (erro) {
+    // Com o sinal abortado, quem acabou foi o pedido inteiro, e não a página.
+    if (erro instanceof ErroDoLeitor && erro.codigo === "tempo_esgotado" && !trabalho.sinal.aborted) return undefined;
+    throw erro;
   } finally {
-    await rm(imagem, { force: true });
+    await rm(join(trabalho.pasta, "pagina.pgm"), { force: true });
   }
 }
 
@@ -191,7 +199,10 @@ export function juntar(digital: string, lido: string): Pick<PaginaExtraida, "ori
   return { origem, texto: `${digital}\n\n${novo}` };
 }
 
-export async function extrairPaginas(trabalho: Trabalho, documento: Documento, limiteOcr: number): Promise<PaginaExtraida[]> {
+/** `limite`: páginas em imagem aceitas. `paginaMs` e `totalMs`: teto de cada página e de todas juntas. `permitido`: falso só confere se precisa. */
+export type OpcoesDeOcr = { limite: number; paginaMs: number; totalMs: number; permitido: boolean };
+
+export async function extrairPaginas(trabalho: Trabalho, documento: Documento, ocr: OpcoesDeOcr): Promise<PaginaExtraida[]> {
   const textos = await lerTextos(trabalho, documento.total);
   const coberturas = await medirCoberturas(trabalho, documento.areas);
   const precisaDeOcr = textos.map((texto, indice) => {
@@ -200,13 +211,23 @@ export async function extrairPaginas(trabalho: Trabalho, documento: Documento, l
     return caracteres < POUCO_TEXTO || (caracteres < TEXTO_DE_PAGINA_CHEIA && cobertura >= COBERTURA_MINIMA);
   });
   // Recusa antes de começar, em vez de gastar o prazo inteiro para falhar no fim.
-  if (precisaDeOcr.filter(Boolean).length > limiteOcr) throw new ErroDoLeitor("ocr_demais");
+  const emImagem = precisaDeOcr.filter(Boolean).length;
+  if (emImagem > ocr.limite) throw new ErroDoLeitor("ocr_demais");
+  if (emImagem && !ocr.permitido) throw new ErroDoLeitor("precisa_de_ocr");
 
   const paginas: PaginaExtraida[] = [];
+  const fim = performance.now() + ocr.totalMs;
+  let naoLidas = 0;
   for (const [indice, texto] of textos.entries()) {
     const numero = indice + 1;
-    if (precisaDeOcr[indice]) paginas.push({ numero, ...juntar(texto, await lerComOcr(trabalho, numero)) });
-    else paginas.push({ numero, origem: "texto", texto });
+    if (!precisaDeOcr[indice]) {
+      paginas.push({ numero, origem: "texto", texto });
+      continue;
+    }
+    const resta = Math.min(ocr.paginaMs, fim - performance.now());
+    const lido = resta > 0 ? await lerComOcr(trabalho, numero, resta) : undefined;
+    if (lido === undefined && ++naoLidas > NAO_LIDAS_MAXIMO) throw new ErroDoLeitor("tempo_esgotado");
+    paginas.push({ numero, ...(lido === undefined ? { origem: "nao_lida", texto } : juntar(texto, lido)) });
   }
   return paginas;
 }

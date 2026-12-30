@@ -6,7 +6,7 @@ import { CODIGOS } from "../servidor/conta/erros";
 import { CODIGOS as DOS_EDITAIS } from "../servidor/editais/erros";
 import { LIMITES as DO_SERVIDOR } from "../servidor/editais/limites";
 
-import { conferirArquivo, dizerMegabytes, explicarEnvio, explicarLeitura, recusarArquivo } from "./erros-de-pdf";
+import { conferirArquivo, dizerMegabytes, explicarEnvio, explicarLeitura, explicarNaoLidas, recusarArquivo } from "./erros-de-pdf";
 
 const limites = { megabytes: 50, paginas: 300, escaneadas: 40, porDia: 5 };
 /** O tipo obriga a lista a ficar completa. */
@@ -57,4 +57,9 @@ it("diz o andamento em MB, sem prometer o que ainda não foi", () => {
   expect(dizerMegabytes(37.9 * mb, 37.5 * mb)).toBe("37 de 38 MB");
   expect(dizerMegabytes(0.49 * mb, 1.2 * mb)).toBe("0,4 de 1,2 MB");
   expect(dizerMegabytes(0, 900)).toBe("0,0 de 0,1 MB");
+});
+
+it("diz quais páginas ficaram sem ler", () => {
+  expect(explicarNaoLidas([7])).toBe("Não conseguimos ler a página 7 por inteiro. Confira no PDF o que está nela.");
+  expect(explicarNaoLidas([2, 7, 9])).toContain("as páginas 2, 7 e 9 por inteiro");
 });

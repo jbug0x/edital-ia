@@ -102,7 +102,9 @@ services:
       LIMITE_MB: ${LIMITE_MB:-50}
       LIMITE_PAGINAS: ${LIMITE_PAGINAS:-300}
       LIMITE_PAGINAS_OCR: ${LIMITE_PAGINAS_OCR:-40}
-      TEMPO_LIMITE_S: ${TEMPO_LIMITE_S:-600}
+      TEMPO_LIMITE_S: ${TEMPO_LIMITE_S:-420}
+      TEMPO_OCR_S: ${TEMPO_OCR_S:-360}
+      TEMPO_PAGINA_OCR_S: ${TEMPO_PAGINA_OCR_S:-20}
     networks: [leitura]
     # O /tmp conta na memória do container.
     tmpfs: ["/tmp:size=256m,mode=1777,noexec,nosuid,nodev"]

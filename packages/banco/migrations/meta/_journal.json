@@ -50,6 +50,13 @@
       "when": 1798604538390,
       "tag": "0006_leitura_do_pdf",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798613533762,
+      "tag": "0007_pagina_nao_lida",
+      "breakpoints": true
     }
   ]
 }

@@ -8,9 +8,10 @@ import { montarPlano } from "../../dados/plano/tela";
 import { separarTextos, type RespostaDoPlano } from "../../dados/plano/transporte";
 import { ErroDaConta } from "../conta/erros";
 import { vazia } from "../conta/rota";
-import { comContaLogada, type Conta } from "../conta/sessao";
+import { comContaLogada, fixarSessao, type Conta } from "../conta/sessao";
 import { acompanhamentoDe, diaDeHoje, hojeDe, paraLinha, type Edital, type LinhaDeProgresso } from "./acompanhar";
 import { diaNoFuso, FUSO_PADRAO } from "./dia";
+import { comPartes } from "./entrega";
 import { ErroDosEditais } from "./erros";
 import { lerDados, lerGuardados, paraGuardar, paraOMotor, type DadosDoEdital, type Problema } from "./formato";
 import { apagarPdfs, EM_LEITURA, travarConta } from "./leitura";
@@ -129,8 +130,9 @@ export const editar = rota("escrita", { limite: "gravar", corpo: LIMITES.corpoDo
 export const apagar = rota("escrita", { limite: "gravar" }, async ({ conta, id }) => {
   const apagados = await comContaLogada((tx) => tx.delete(editais).where(doDono(conta, id)).returning({ id: editais.id }));
   if (!apagados.length) throw new ErroDosEditais("nao_encontrado");
-  await apagarPdfs([id]);
-  calculos().prontos.esquecer(conta.id, id);
+  // O id como o banco escreve, que é o nome do arquivo. O do endereço pode vir de outra forma.
+  await apagarPdfs(apagados.map((e) => e.id));
+  for (const e of apagados) calculos().prontos.esquecer(conta.id, e.id);
   return vazia(204);
 });
 
@@ -263,38 +265,40 @@ async function marcarTarefas(conta: Conta, id: string, acao: "marcar" | "marcar_
 
 /* /api/conta/exportar */
 
-/** Tudo que a pessoa pode levar (LGPD). Ficam fora só os hashes de senha e de sessão, que não servem para ela. */
-const juntarTudo = () =>
-  comContaLogada(async (tx, conta) => {
-    const { rows } = await tx.execute<{ criada_em: string }>(sql`select criada_em from edital.contas where id = ${conta.id}`);
-    const guardados = await tx.select().from(editais).where(eq(editais.usuarioId, conta.id)).orderBy(asc(editais.criadoEm));
-    const feitos = await tx.select().from(progresso).where(eq(progresso.usuarioId, conta.id)).orderBy(asc(progresso.feitaEm), asc(progresso.tarefa));
-    const lidas = await tx
-      .select({ editalId: paginas.editalId, numero: paginas.numero, origem: paginas.origem, texto: paginas.texto })
-      .from(paginas)
-      .where(eq(paginas.usuarioId, conta.id))
-      .orderBy(asc(paginas.numero));
-    return NextResponse.json(
-      {
-        geradoEm: new Date().toISOString(),
-        conta: { email: conta.email, criadaEm: new Date(rows[0]?.criada_em ?? NaN) },
-        editais: guardados.map((e) => ({
-          ...e,
-          progresso: feitos.filter((p) => p.editalId === e.id),
-          paginas: lidas.filter((p) => p.editalId === e.id).map(({ numero, origem, texto }) => ({ numero, origem, texto })),
-        })),
-      },
-      { headers: { "Content-Disposition": 'attachment; filename="meus-dados.json"' } },
-    );
+/**
+ * Tudo que a pessoa pode levar (LGPD), como pedaços de um JSON. Ficam fora só os hashes de senha e de sessão, que não servem para ela. Cada
+ * edital é lido inteiro em uma transação própria, que já acabou quando o pedaço sai: quem baixa devagar não segura o banco. O edital apagado no
+ * meio do caminho fica de fora.
+ */
+async function* tudoDaConta(ler: typeof comContaLogada): AsyncGenerator<string, void> {
+  const { conta, ids } = await ler(async (tx, { id, email }) => {
+    const { rows } = await tx.execute<{ criada_em: string }>(sql`select criada_em from edital.contas where id = ${id}`);
+    const lista = await tx.select({ id: editais.id }).from(editais).where(eq(editais.usuarioId, id)).orderBy(asc(editais.criadoEm), asc(editais.id));
+    return { conta: { email, criadaEm: new Date(rows[0]?.criada_em ?? NaN) }, ids: lista.map((e) => e.id) };
   });
-
-let exportando = 0;
-export const exportar = rota("leitura", { limite: "exportar" }, async () => {
-  if (exportando >= LIMITES.exportar.juntas) throw new ErroDaConta("ocupado", { esperarS: 30 });
-  exportando++;
-  try {
-    return await juntarTudo();
-  } finally {
-    exportando--;
+  yield `{"geradoEm":${JSON.stringify(new Date())},"conta":${JSON.stringify(conta)},"editais":[`;
+  let separador = "";
+  for (const id of ids) {
+    const lido = await ler(async (tx, dona) => {
+      const [edital] = await tx.select().from(editais).where(doDono(dona, id));
+      if (!edital) return undefined;
+      const lidas = await tx
+        .select({ numero: paginas.numero, origem: paginas.origem, texto: paginas.texto })
+        .from(paginas)
+        .where(and(eq(paginas.editalId, id), eq(paginas.usuarioId, dona.id)))
+        .orderBy(asc(paginas.numero));
+      return { edital: { ...edital, progresso: await lerProgresso(tx, dona, id) }, lidas };
+    });
+    if (!lido) continue;
+    // Uma página por vez: o texto de um edital vira JSON aos poucos.
+    yield `${separador}${JSON.stringify(lido.edital).slice(0, -1)},"paginas":[`;
+    for (const [i, pagina] of lido.lidas.entries()) yield `${i ? "," : ""}${JSON.stringify(pagina)}`;
+    yield "]}";
+    separador = ",";
   }
-});
+  yield "]}";
+}
+
+export const exportar = rota("leitura", { limite: "exportar", emPartes: true }, async ({ conta, pedido }) =>
+  comPartes(conta.id, pedido, { "Content-Type": "application/json", "Content-Disposition": 'attachment; filename="meus-dados.json"' }, tudoDaConta(await fixarSessao())),
+);

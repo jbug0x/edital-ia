@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { comUsuario, criarBanco } from "@edital/banco";
-import { criarFila, FILA_LEITURA, FILA_LEITURA_FALHOU, pedirLeitura } from "@edital/banco/fila";
+import { criarFila, FILA_LEITURA, FILA_LEITURA_FALHOU, pedirLeitura, type ItemDeLeitura } from "@edital/banco/fila";
 import { caminhoDoPdf } from "@edital/banco/pdfs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { abrirPool, apagarContas, criarContas, url } from "../../../packages/banco/testes/ajudas.ts";
@@ -22,6 +22,9 @@ const [ana, bia] = [randomUUID(), randomUUID()];
 /** Leitor de mentira: cada teste diz como ele responde. `pedidos` conta quantos PDFs chegaram inteiros. */
 let responder: (resposta: ServerResponse) => void;
 let pedidos = 0;
+/** O endereço de cada pedido, e os itens que voltaram para a fila. */
+let enderecos: string[] = [];
+let devolvidos: ItemDeLeitura[] = [];
 let desligados = 0;
 let servidor: Server;
 let urlLeitor: string;
@@ -31,7 +34,7 @@ const comPaginas = (...textos: string[]) =>
 
 let pasta: string;
 let parar: AbortController;
-const leitura = (mais: Partial<Leitura> = {}): Leitura => ({ db, pasta, urlLeitor, sinal: parar.signal, conferirMs: 50, leitor: { esperaMs: 0 }, ...mais });
+const leitura = (mais: Partial<Leitura> = {}): Leitura => ({ db, pasta, urlLeitor, sinal: parar.signal, pedirOcr: async (i) => void devolvidos.push(i), conferirMs: 50, leitor: { esperaMs: 0 }, ...mais });
 
 async function novo(dono = ana, corpo = "%PDF-1.7 de teste") {
   const { rows } = await admin.query<{ id: string }>("insert into edital.editais (usuario_id) values ($1) returning id", [dono]);
@@ -58,6 +61,7 @@ beforeAll(async () => {
     resposta.on("close", () => void (resposta.writableFinished || desligados++));
     pedido.resume().on("end", () => {
       pedidos++;
+      enderecos.push(pedido.url ?? "");
       responder(resposta);
     });
   });
@@ -67,7 +71,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   pasta = await mkdtemp(path.join(tmpdir(), "worker-pdfs-"));
   parar = new AbortController();
-  [pedidos, desligados] = [0, 0];
+  [pedidos, desligados, enderecos, devolvidos] = [0, 0, [], []];
   responder = comPaginas("um", "", "três");
 });
 afterEach(async () => {
@@ -129,6 +133,50 @@ describe("ler um PDF", () => {
   it.each([{}, { edital: "../../etc/passwd", usuario: ana }, { edital: ana, usuario: ana, extra: 1 }])("recusa item estranho na fila: %j", async (item) => {
     await expect(lerPdf(leitura(), item)).rejects.toThrow();
     expect(pedidos).toBe(0);
+  });
+});
+
+describe("item cujo edital é de outra conta", () => {
+  it.each([
+    ["ler", (item: ItemDeLeitura) => lerPdf(leitura(), item)],
+    ["desistir", (item: ItemDeLeitura) => desistirDoPdf(leitura(), item)],
+  ])("%s não apaga o PDF nem encerra a leitura dela", async (_caso, agir) => {
+    const daBia = await novo(bia);
+    await agir({ edital: daBia.edital, usuario: ana });
+    expect([await situacaoDe(daBia.edital), await readdir(pasta)]).toEqual([{ situacao: "recebido", falha: null }, [`${daBia.edital}.pdf`]]);
+    expect(await lerPdf(leitura(), daBia)).toBe("pronta, 3 páginas");
+  });
+  it("o PDF de um edital que não existe mais sai", async () => {
+    const item = await novo();
+    await admin.query("delete from edital.editais where id = $1", [item.edital]);
+    await lerPdf(leitura(), item);
+    expect(await readdir(pasta)).toEqual([]);
+  });
+});
+
+describe("leitura em duas passagens", () => {
+  it("o PDF que precisa de OCR volta para a fila com o arquivo, e a segunda passagem lê", async () => {
+    responder = comJson(422, { erro: "precisa_de_ocr" });
+    const item = await novo();
+    expect(await lerPdf(leitura(), item)).toBe("de volta à fila, para o OCR");
+    expect([await situacaoDe(item.edital), await readdir(pasta), devolvidos]).toEqual([{ situacao: "recebido", falha: null }, [`${item.edital}.pdf`], [item]]);
+    responder = comJson(200, { totalPaginas: 2, paginas: [{ numero: 1, origem: "ocr", texto: "um" }, { numero: 2, origem: "nao_lida", texto: "" }] });
+    expect(await lerPdf(leitura(), { ...item, ocr: true })).toBe("pronta, 2 páginas");
+    expect(enderecos).toEqual(["/extrair?ocr=0", "/extrair"]);
+    expect((await textosDe(item.edital)).map((p) => p.origem)).toEqual(["ocr", "nao_lida"]);
+    expect(await readdir(pasta)).toEqual([]);
+  });
+  it("na segunda passagem, o mesmo aviso é falha, e não outra volta", async () => {
+    responder = comJson(422, { erro: "precisa_de_ocr" });
+    const item = await novo();
+    expect(await lerPdf(leitura(), { ...item, ocr: true })).toBe("falha_interna");
+    expect(devolvidos).toEqual([]);
+  });
+  it("se a fila não aceita de volta, a tentativa falha e o PDF continua guardado", async () => {
+    responder = comJson(422, { erro: "precisa_de_ocr" });
+    const item = await novo();
+    await expect(lerPdf(leitura({ pedirOcr: () => Promise.reject(new Error("caiu")) }), item)).rejects.toThrow();
+    expect([await situacaoDe(item.edital), await readdir(pasta)]).toEqual([{ situacao: "recebido", falha: null }, [`${item.edital}.pdf`]]);
   });
 });
 
@@ -320,6 +368,22 @@ describe("o worker de verdade, com a fila", () => {
     await ate(async () => (await Promise.all(itens.map((i) => situacaoDe(i.edital)))).every((s) => s.situacao === "pronto"), 30_000);
     expect(maior).toBe(1);
   }, 45_000);
+
+  it("quem só tem texto passa na frente de quem precisa de OCR", async () => {
+    const ordem: string[] = [];
+    // O leitor de mentira não vê o conteúdo: os dois primeiros pedidos sem OCR são dos escaneados.
+    responder = (r) => {
+      const semOcr = enderecos.at(-1)?.includes("ocr=0");
+      if (semOcr && enderecos.length <= 2) return comJson(422, { erro: "precisa_de_ocr" })(r);
+      ordem.push(semOcr ? "texto" : "ocr");
+      comPaginas("ok")(r);
+    };
+    const itens = [await publicar(), await publicar(), await publicar()];
+    subir();
+    await ate(async () => (await Promise.all(itens.map((i) => situacaoDe(i.edital)))).every((s) => s.situacao === "pronto"), 40_000);
+    expect(ordem).toEqual(["texto", "ocr", "ocr"]);
+    expect(await readdir(pasta)).toEqual([]);
+  }, 60_000);
 
   it("morto no meio e religado, lê de novo e grava uma vez", async () => {
     responder = () => undefined;

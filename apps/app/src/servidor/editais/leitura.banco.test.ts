@@ -223,6 +223,21 @@ describe("cancelar, editar e apagar", () => {
     expect((await admin.query("select 1 from edital.paginas where edital_id = $1", [id])).rowCount).toBe(0);
   });
 
+  it("o id em maiúsculas é o mesmo edital: apagar leva o PDF junto, e as outras rotas respondem igual", async () => {
+    const id = await enviado(ana);
+    expect(await andamento(ana, id.toUpperCase())).toEqual([200, { etapa: "fila" }]);
+    expect((await pedir(ana, apagar, { id: id.toUpperCase() })).status).toBe(204);
+    expect([await readdir(pasta), await editaisDe(ana)]).toEqual([[], []]);
+  });
+
+  it("diz quais páginas ficaram sem ler, só quando há alguma", async () => {
+    const id = await enviado(ana);
+    await guardarTexto(ana, id, "um", "dois", "três");
+    expect(await andamento(ana, id)).toEqual([200, { etapa: "pronta", paginas: 3 }]);
+    await admin.query("update edital.paginas set origem = 'nao_lida' where edital_id = $1 and numero <> 2", [id]);
+    expect(await andamento(ana, id)).toEqual([200, { etapa: "pronta", paginas: 3, naoLidas: [1, 3] }]);
+  });
+
   it("não edita o que está sendo lido, e edita depois", async () => {
     const id = await enviado(ana);
     const corpo = { versao: 0, dados: dadosDeTeste() };
@@ -283,21 +298,55 @@ describe("acompanhar e exportar", () => {
     expect(corpo["editais"]).toMatchObject([{ id, situacao: "pronto", paginas: [{ numero: 1, origem: "texto", texto: "página um da Ana" }, { numero: 2 }], progresso: [] }]);
     expect(texto).not.toContain("Bia");
   });
-  it("só 2 exportações ao mesmo tempo no site, e o lugar volta", async () => {
-    const contas = [ana, bia, await novaPessoa()];
-    // Com a tabela trancada, as duas primeiras ficam no meio do caminho.
-    const tranca = await admin.connect();
-    await tranca.query("begin; lock table edital.paginas in access exclusive mode");
-    try {
-      const primeiras = contas.slice(0, 2).map((c) => pedir(c, exportar));
-      await vi.waitFor(async () => expect((await admin.query("select 1 from pg_locks where relation = 'edital.paginas'::regclass and not granted")).rowCount).toBe(2));
-      expect(resumo(await pedir(contas[2] as Pessoa, exportar))).toEqual([503, { erro: "ocupado" }]);
-      await tranca.query("commit");
-      expect((await Promise.all(primeiras)).map((r) => r.status)).toEqual([200, 200]);
-    } finally {
-      tranca.release(true);
-    }
+  it("a exportação junta vários editais na ordem, com o progresso, em um JSON válido", async () => {
+    const primeiro = await enviado(ana);
+    await guardarTexto(ana, primeiro, 'aspas " e \\ e \n');
+    const { corpo: digitado } = await pedir(ana, criar, { corpo: { dados: dadosDeTeste() } });
+    const { corpo, cabecalhos } = await pedir(ana, exportar);
+    expect(corpo).toMatchObject({ geradoEm: expect.any(String), conta: { criadaEm: expect.any(String) }, editais: [{ id: primeiro, paginas: [{ texto: 'aspas " e \\ e \n' }] }, { id: digitado["id"], paginas: [], progresso: [] }] });
+    expect(Object.keys(corpo)).toEqual(["geradoEm", "conta", "editais"]);
+    expect([cabecalhos.get("content-type"), cabecalhos.get("cache-control")]).toEqual(["application/json", expect.stringContaining("no-store")]);
+    expect((await pedir(bia, exportar)).corpo["editais"]).toEqual([]);
+  });
+  const abrir = (quem: Pessoa) => {
+    const pedido = new NextRequest(`${SITE}/api/teste`, { headers: { "cf-connecting-ip": "10.0.0.1", cookie: `__Host-sessao=${quem.sessao}` } });
+    return navegador.run(quem.sessao, () => (exportar as Rota)(pedido, { params: undefined }));
+  };
+  it(`só ${LIMITES.exportar.juntas} exportações ao mesmo tempo no site, e o lugar volta só no fim da entrega`, async () => {
+    const contas = [ana, bia];
+    while (contas.length <= LIMITES.exportar.juntas) contas.push(await novaPessoa());
+    const ultima = contas.pop() as Pessoa;
+    const abertas = await Promise.all(contas.map(abrir));
+    expect(abertas.map((r) => r.status)).toEqual(contas.map(() => 200));
+    // Nenhuma foi lida até aqui: gerar o arquivo não devolve o lugar.
+    expect(resumo(await pedir(ultima, exportar))).toEqual([503, { erro: "ocupado" }]);
+    await abertas[0]?.text();
+    expect((await pedir(ultima, exportar)).status).toBe(200);
+    await Promise.all(abertas.slice(1).map((r) => r.body?.cancel()));
     expect((await pedir(ana, exportar)).status).toBe(200);
+  });
+  it("enquanto a pessoa lê, nenhuma transação fica aberta, e o que mudou no meio vale", async () => {
+    const id = await enviado(ana);
+    await guardarTexto(ana, id, "um");
+    const { corpo: digitado } = await pedir(ana, criar, { corpo: { dados: dadosDeTeste() } });
+    const resposta = await abrir(ana);
+    const leitor = resposta.body?.getReader();
+    const lidos: Uint8Array[] = [];
+    // O começo do arquivo e o do primeiro edital.
+    for (let i = 0; i < 2; i++) lidos.push((await leitor?.read())?.value as Uint8Array);
+    const abertas = "select 1 from pg_stat_activity where usename = $1 and state like 'idle in transaction%'";
+    expect((await admin.query(abertas, [obterBanco().$client.options.user ?? new URL(process.env["URL_BANCO_APP"] ?? "").username])).rowCount).toBe(0);
+    await admin.query("delete from edital.editais where id = $1", [digitado["id"]]);
+    for (let p = await leitor?.read(); p && !p.done; p = await leitor?.read()) lidos.push(p.value);
+    const { editais } = JSON.parse(Buffer.concat(lidos).toString()) as { editais: { id: string }[] };
+    expect(editais.map((e) => e.id)).toEqual([id]);
+
+    const outra = (await abrir(ana)).body?.getReader();
+    await outra?.read();
+    await admin.query("delete from edital.contas where id = $1", [ana.id]);
+    await expect((async () => {
+      while (!(await outra?.read())?.done);
+    })()).rejects.toThrow("parou no meio");
   });
 });
 

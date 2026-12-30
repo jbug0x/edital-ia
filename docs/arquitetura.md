@@ -21,7 +21,7 @@ Redes separadas: o leitor só fala com o worker, e o postgres só com app e work
 ## Caminho de um edital
 1. O app valida o upload, grava o PDF em um volume temporário e, na mesma transação do edital, cria um item na fila do Postgres. O item só leva os ids do edital e da conta.
 2. O worker pega o item e envia o PDF ao leitor pela rede interna. O volume é só do app e do worker.
-3. O leitor devolve o texto separado por página. Página sem texto passa por OCR. O worker guarda o texto na tabela `paginas`.
+3. O leitor devolve o texto separado por página. Se houver página sem texto, o PDF volta para o fim da fila e passa por OCR na segunda vez (D37). O worker guarda o texto na tabela `paginas`.
 4. O worker procura o hash do PDF. Se já houver extração, reaproveita e não chama a IA.
 5. Se não houver, a IA extrai os dados no schema, com página de origem.
 6. O código valida o resultado. Só os trechos que falham vão para o modelo mais forte.
@@ -34,11 +34,12 @@ O PDF também é apagado quando o processamento falha de vez, a pessoa cancela o
 | Rota | Resposta |
 |---|---|
 | `POST /api/editais/pdf`, com o PDF cru no corpo e `Content-Type: application/pdf` | 202 `{ id }` |
-| `GET /api/editais/[id]/leitura`, a cada 3 s | 200 `{ etapa: "fila" }`, `{ etapa: "lendo" }`, `{ etapa: "pronta", paginas }` ou `{ etapa: "falhou", codigo }` |
+| `GET /api/editais/[id]/leitura`, a cada 3 s | 200 `{ etapa: "fila" }`, `{ etapa: "lendo" }`, `{ etapa: "pronta", paginas, naoLidas? }` ou `{ etapa: "falhou", codigo }` |
 | `DELETE /api/editais/[id]` | 204. Cancela em qualquer etapa |
 
 - Erro vem como `{ erro }`. No envio: 409 `leitura_em_andamento` ou `limite_atingido`, 413 `grande_demais`, 415 `nao_e_pdf` ou `formato_recusado`, 408 `interrompido`, 429 `envios_demais` ou `muitas_tentativas` e 503 `ocupado`. Os dois últimos trazem `Retry-After`.
 - `codigo` é um destes: `nao_e_pdf`, `grande_demais`, `paginas_demais`, `ocr_demais`, `protegido_por_senha`, `corrompido`, `tempo_esgotado` ou `falha_interna`.
+- `naoLidas` traz os números das páginas em que o OCR não acabou a tempo, e só vem se houver alguma.
 - O leitor não informa em que página está, então não há progresso além da etapa.
 - Durante a leitura, editar o edital responde 409. Com o envio desligado, a rota de envio responde 404.
 

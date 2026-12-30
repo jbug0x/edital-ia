@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import type { Andamento, EditaisDaConta } from "@/dados/tipos";
 import { anunciar } from "@/lib/anunciar";
 import type { Falha } from "@/lib/conta";
-import { explicarLeitura } from "@/lib/erros-de-pdf";
+import { explicarLeitura, explicarNaoLidas } from "@/lib/erros-de-pdf";
 import { useExigir, useFoco, useSalvar } from "@/lib/ganchos";
 import { etapaDe, pdfPendente } from "@/lib/leitura";
 
@@ -74,10 +74,12 @@ function Leitura({ conta, id }: { conta: EditaisDaConta; id: string }) {
     );
   }
   if (andamento.etapa === "pronta") {
-    const n = andamento.paginas;
+    const { naoLidas = [] } = andamento;
+    const n = andamento.paginas - naoLidas.length;
     return (
       <Pagina titulo={`Lemos ${n} ${n === 1 ? "página" : "páginas"}`}>
         <p>O texto do edital está guardado na sua conta.</p>
+        {naoLidas.length > 0 && <p>{explicarNaoLidas(naoLidas)}</p>}
         <p>A parte que separa as matérias e a data da prova ainda está em construção. Por enquanto, quem digita esses dados é você.</p>
         <Button asChild>
           <Link href={`/cargo?edital=${id}`}>Digitar os dados</Link>

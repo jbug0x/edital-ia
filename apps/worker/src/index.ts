@@ -2,7 +2,7 @@ import { once } from "node:events";
 import { mkdir } from "node:fs/promises";
 import { criarBanco, executarComando, resumirErro, verificarBanco } from "@edital/banco";
 import { limparContas } from "@edital/banco/contas";
-import { criarFila, FILA_LEITURA, FILA_LEITURA_FALHOU, FILA_VERIFICACAO } from "@edital/banco/fila";
+import { criarFila, FILA_LEITURA, FILA_LEITURA_FALHOU, FILA_VERIFICACAO, pedirOcr } from "@edital/banco/fila";
 import { limparLeituras, limparPelaIdade } from "@edital/banco/pdfs";
 import { lerAmbienteDoWorker } from "./ambiente.ts";
 import { aguardarLeitor } from "./leitor.ts";
@@ -36,7 +36,8 @@ async function executar() {
       await fila.work(FILA_LEITURA, async ([item]) => {
         if (!item) return;
         const inicio = performance.now();
-        const fim = await lerPdf({ db, pasta, urlLeitor: URL_LEITOR, sinal: AbortSignal.any([parar.signal, item.signal]) }, item.data);
+        const sinal = AbortSignal.any([parar.signal, item.signal]);
+        const fim = await lerPdf({ db, pasta, urlLeitor: URL_LEITOR, sinal, pedirOcr: (i) => pedirOcr(fila, i) }, item.data);
         console.log(`${FILA_LEITURA}: item ${item.id}, ${fim}, em ${Math.round(performance.now() - inicio)} ms`);
       });
       await fila.work(FILA_LEITURA_FALHOU, async ([item]) => {

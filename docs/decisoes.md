@@ -56,7 +56,7 @@ Pedido do dono. Nada é publicado, e o produto da primeira versão não muda.
 O protótipo navegável é aprovado antes de virar código na etapa 4. Assim, mudar de ideia custa pouco.
 
 **D18. Limites do leitor: 50 MB, 300 páginas e 40 páginas de OCR.**
-Com editais reais e 1 CPU, o OCR levou de 7 a 10 s por página, e uma página digital leva centésimos. O limite de OCR recusa o arquivo logo, em vez de fazer a pessoa esperar 10 minutos e falhar. Medir de novo na VPS antes de aumentar.
+Com editais reais e 1 CPU, o OCR levou de 7 a 10 s por página, e uma página digital leva centésimos. O limite de OCR recusa o arquivo logo, em vez de fazer a pessoa esperar 10 minutos e falhar. Medir de novo na VPS antes de aumentar. Os prazos do OCR estão na D37.
 
 **D19. O leitor usa `pdftotext -layout`.**
 No modo normal, o número de questões e o peso se separam da disciplina nas tabelas. Conferido com 5 editais reais.
@@ -154,6 +154,17 @@ Os números ficam em `apps/app/src/servidor/editais/limites.ts`. Os do motor nã
 - **Fila:** uma leitura por vez, até 5 novas tentativas se o leitor estiver fora. Falha do próprio PDF não repete.
 - **Texto:** até 2 MB por edital. O maior dos 21 de `avaliacao/` tem 384 KB. Some com o edital ou a conta, ou em 7 dias se ninguém concluir.
 - **Limite conhecido:** os tetos do envio são de um processo só, como na D35.
+
+**D37. O envio, o leitor e a exportação são divididos entre as pessoas.** *(líder, 30/12/2026)*
+- **Vaga de envio:** com lugar livre, a conexão lenta segue até os 240 s. Com as 6 vagas ou os 300 MB cheios e alguém novo chegando, sai o envio mais lento abaixo de 16 KB/s (131 kbps), medido nos últimos 10 a 20 s. Ninguém sai antes de 10 s. Quem sai recebe 503 `ocupado`, com 60 s de espera. Se todos forem rápidos, quem chega é que espera.
+- **Tempo perdido:** envios que não terminam somam até 500 s por conta em 1 hora. São duas quedas do prazo inteiro, e ainda sobra uma tentativa. Acima disso, 429 com `Retry-After`.
+- **OCR:** 20 s por página e 360 s no total. Página que estoura fica como `nao_lida`, só com o texto digital que já tinha, e a tela diz quais são. Mais de 3 fazem a leitura falhar com `tempo_esgotado`.
+- **Folga do OCR:** 40 páginas, repetidas de dois editais escaneados reais com 21, levaram 128 s com 1 CPU, 234 s com meia e 286 s com 0,4, sempre com todas lidas. A página honesta mais demorada levou 3,8 s com 1 CPU. O total também cobre 9 s por página, perto do pior ritmo já anotado (D18, de 7 a 10 s). Falta medir na VPS e no PC do dono.
+- **Duas passagens:** a primeira só lê o texto digital, em até 60 s. O PDF que precisa de OCR volta para a fila com prioridade menor, então quem tem só texto espera no máximo o OCR que já começou. Dos 22 PDFs de `avaliacao/`, 16 ficam só na primeira.
+- **Ordem dos prazos:** página de OCR (20 s), OCR (360 s), leitor (420 s), worker (520 s, que são os 420 mais 90 de espera por um leitor ocupado e 10 de folga), fila (600 s) e limpeza dos PDFs (só o que nenhuma leitura espera). Um teste confere a ordem até a fila.
+- **Exportação:** sai em partes, um edital por vez, cada um em uma transação curta que acaba antes de a pessoa receber. A vaga, uma por conta e 20 no site, só volta quando a entrega acaba. Quem fica 20 s sem ler, ou passa de 600 s, perde o resto. Se a conta sai no meio, o arquivo para no meio.
+- **Arquivo do PDF:** o worker só mexe nele se o edital for da conta do item, ou se nenhuma leitura o espera.
+- **Limites conhecidos:** vagas e tempo perdido são de um processo só e somem se ele reiniciar. Muitos PDFs de texto seguidos atrasam os escaneados.
 
 ## Em aberto
 | Questão | Resolver até |

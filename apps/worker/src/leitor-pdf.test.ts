@@ -39,6 +39,8 @@ test("envia o PDF inteiro e devolve as páginas", async () => {
   expect((await extrairTexto(url, PDF)).paginas).toEqual([pagina(1), pagina(2)]);
   expect(pedidoFeito).toBe("POST /extrair application/pdf");
   expect(Buffer.concat(recebido)).toEqual(PDF);
+  await extrairTexto(url, PDF, { ocr: false });
+  expect(pedidoFeito).toBe("POST /extrair?ocr=0 application/pdf");
 });
 
 test("pede as imagens pelos números", async () => {

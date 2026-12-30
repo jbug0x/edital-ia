@@ -10,8 +10,11 @@ export const FILA_LEITURA = "edital.leitura";
 /** Recebe o item de FILA_LEITURA que falhou em todas as tentativas, inclusive porque o worker morreu no meio. */
 export const FILA_LEITURA_FALHOU = "edital.leitura-falhou";
 
-/** O que vai na fila: só ids, nunca texto nem dado pessoal. O id do edital também é o nome do PDF no disco. */
-export type ItemDeLeitura = { edital: string; usuario: string };
+/**
+ * O que vai na fila: só ids, nunca texto nem dado pessoal. O id do edital também é o nome do PDF no disco. `ocr`: o texto digital não basta, e
+ * esta é a segunda passagem.
+ */
+export type ItemDeLeitura = { edital: string; usuario: string; ocr?: true };
 
 const DIA_S = 86_400;
 /**
@@ -29,8 +32,8 @@ export const FILAS: ({ name: string } & Omit<Queue, "name">)[] = [
     retryDelay: 30,
     retryBackoff: true,
     retryDelayMax: 300,
-    // Mais que o prazo do worker para uma leitura (leitor.ts).
-    expireInSeconds: 720,
+    // Mais que o prazo do worker para uma leitura (leitor.ts). A ordem dos prazos está na D37.
+    expireInSeconds: 600,
     // Worker que morre no meio é percebido em até 1 min e meio, e não só quando o prazo acima vence.
     heartbeatSeconds: 30,
     deleteAfterSeconds: DIA_S,
@@ -40,6 +43,14 @@ export const FILAS: ({ name: string } & Omit<Queue, "name">)[] = [
 /** Põe o PDF na fila dentro da transação que cria o edital: ou os dois ficam, ou nenhum. */
 export async function pedirLeitura(fila: PgBoss, tx: Transacao, item: ItemDeLeitura): Promise<void> {
   if (!(await fila.send(FILA_LEITURA, item, { db: fromDrizzle(tx, sql) }))) throw new Error("A fila não aceitou o item");
+}
+
+/**
+ * Devolve à fila o PDF que precisa de OCR, atrás de todos os que ainda não passaram pela primeira leitura: quem tem um PDF só de texto não
+ * espera pelos escaneados dos outros. O id do edital vira o do item, para repetir a chamada não criar dois.
+ */
+export async function pedirOcr(fila: PgBoss, { edital, usuario }: ItemDeLeitura): Promise<void> {
+  await fila.send(FILA_LEITURA, { edital, usuario, ocr: true }, { id: edital, priority: -1 });
 }
 
 /**

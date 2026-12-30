@@ -4,8 +4,9 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { caminhoDoPdf } from "@edital/banco/pdfs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ErroDaConta } from "../conta/erros";
 import { LIMITES } from "./limites";
-import { comLugar, receberPdf } from "./recebimento";
+import { comLugar, receberPdf, type Lugar } from "./recebimento";
 
 vi.mock("server-only", () => ({}));
 const disco = vi.hoisted(() => ({ cheio: false }));
@@ -121,6 +122,19 @@ describe("receberPdf", () => {
     expect(await p3.fim).toBe("interrompido");
   });
 
+  it("quem perde o lugar recebe o motivo, e o total que chegou é informado", async () => {
+    const cedeu = new AbortController();
+    const totais: number[] = [];
+    let mandar!: (t: string) => void;
+    const corpo = new ReadableStream<Uint8Array>({ start: (c) => void (mandar = (t) => c.enqueue(new TextEncoder().encode(t))) });
+    const fim = receberPdf(corpo, destino, cedeu.signal, (t) => void totais.push(t)).catch((e: unknown) => e);
+    mandar("%PDF-");
+    mandar("xy");
+    await vi.waitFor(() => expect(totais).toEqual([5, 7]));
+    cedeu.abort(new ErroDaConta("ocupado", { esperarS: 60 }));
+    expect(await fim).toMatchObject({ codigo: "ocupado", extra: { esperarS: 60 } });
+  });
+
   it("disco cheio vira ocupado, e o log só leva o código", async () => {
     disco.cheio = true;
     await expect(receberPdf(emPedacos("%PDF-"), destino, sinal())).rejects.toMatchObject({ codigo: "ocupado", status: 503 });
@@ -172,5 +186,103 @@ describe("comLugar", () => {
     await aberto;
     expect(await vaga("bia", 11 * MB)).toBe("ok");
     expect(await readdir(pasta)).toHaveLength(1);
+  });
+
+  describe("com tudo cheio e alguém novo chegando", () => {
+    const KB = 1024;
+    const { ritmo, carenciaS, janelaS, perdidoS } = LIMITES.lentos;
+    let agora = 0;
+    beforeEach(() => {
+      agora += 10 * janelaS * 1000;
+      vi.spyOn(performance, "now").mockImplementation(() => agora);
+    });
+    afterEach(() => void vi.mocked(performance.now).mockRestore());
+    const passar = (s: number) => (agora += s * 1000);
+
+    /** Um envio que só acaba quando o teste manda, ou quando perde o lugar. */
+    const abrir = async (conta: string, tamanho = 100) => {
+      let lugar!: Lugar;
+      let acabar!: () => void;
+      let entrou!: () => void;
+      const dentro = new Promise<void>((ok) => (entrou = ok));
+      const fim = comLugar(pasta, conta, randomUUID(), cabecalhos(tamanho), (l) => {
+        lugar = l;
+        entrou();
+        return new Promise<string>((ok, falhar) => {
+          acabar = () => ok("ok");
+          l.sinal.addEventListener("abort", () => falhar(l.sinal.reason as Error));
+        });
+      }).catch((e: { codigo: string; extra?: object }) => ({ codigo: e.codigo, ...e.extra }));
+      await Promise.race([dentro, fim]);
+      let total = 0;
+      return { fim, acabar: () => acabar(), mandar: (bytes: number) => lugar.chegou((total += bytes)), saiu: () => lugar.sinal.aborted };
+    };
+    const lotar = (tamanho?: number, n: number = LIMITES.pdf.juntos) => Promise.all(Array.from({ length: n }, (_, i) => abrir(`c${i}`, tamanho)));
+    const encerrar = (envios: Awaited<ReturnType<typeof abrir>>[]) => (envios.forEach((e) => e.acabar()), Promise.all(envios.map((e) => e.fim)));
+
+    it("sai o mais lento, com um erro que diz quanto esperar, e só ele", async () => {
+      const envios = await lotar();
+      passar(carenciaS + 1);
+      for (const [i, e] of envios.entries()) e.mandar(i === 3 ? 10 : i === 4 ? 500 : ritmo * 60);
+      const nova = await abrir("nova");
+      expect(envios.map((e) => e.saiu())).toEqual([false, false, false, true, false, false]);
+      expect(await envios[3]?.fim).toEqual({ codigo: "ocupado", esperarS: 60 });
+      const fins = await encerrar([...envios.filter((_, i) => i !== 3), nova]);
+      expect(fins).toEqual(Array(6).fill("ok"));
+    });
+    it("ninguém sai antes da carência nem acima do ritmo: quem chega é que espera", async () => {
+      const envios = await lotar();
+      passar(carenciaS - 1);
+      expect(await (await abrir("nova")).fim).toMatchObject({ codigo: "ocupado" });
+      passar(2);
+      for (const e of envios) e.mandar(ritmo * 12);
+      expect(await (await abrir("nova")).fim).toMatchObject({ codigo: "ocupado" });
+      expect(await encerrar(envios)).toEqual(Array(6).fill("ok"));
+    });
+    it("vale o ritmo de agora: quem começou rápido e parou também é lento", async () => {
+      const envios = await lotar();
+      passar(carenciaS + 1);
+      for (const e of envios) e.mandar(20 * MB);
+      for (let i = 0; i < 2; i++) {
+        passar(carenciaS + 1);
+        for (const [n, e] of envios.entries()) e.mandar(n ? 2 * MB : 1);
+      }
+      const nova = await abrir("nova");
+      expect(envios.map((e) => e.saiu())).toEqual([true, false, false, false, false, false]);
+      await encerrar([...envios, nova]);
+    });
+    it("com lugar livre, o lento continua", async () => {
+      const lento = await abrir("c0");
+      passar(200);
+      const nova = await abrir("nova");
+      expect(lento.saiu()).toBe(false);
+      expect(await encerrar([lento, nova])).toEqual(["ok", "ok"]);
+    });
+    it("por falta de espaço, sai quem precisar sair, e ninguém se nem isso bastar", async () => {
+      const cheios = Math.floor(LIMITES.pdf.espaco / (50 * MB)) - 1;
+      const envios = await lotar(50 * MB, cheios);
+      await writeFile(caminhoDoPdf(pasta, randomUUID()), "x".repeat(KB));
+      passar(carenciaS + 1);
+      for (const e of envios.slice(1)) e.mandar(ritmo * 60);
+      const nova = await abrir("nova", 50 * MB);
+      expect([envios[0]?.saiu(), await envios[0]?.fim]).toMatchObject([true, { codigo: "ocupado" }]);
+      // O que está parado no disco não sai do caminho de ninguém.
+      const guardado = caminhoDoPdf(pasta, randomUUID());
+      await writeFile(guardado, "");
+      await truncate(guardado, 100 * MB);
+      expect(await (await abrir("outra", 50 * MB)).fim).toMatchObject({ codigo: "ocupado" });
+      expect(await encerrar([...envios.slice(1), nova])).toEqual(Array(cheios).fill("ok"));
+    });
+    it("quem gasta tempo demais com envios que não terminam espera, e duas quedas não bastam para isso", async () => {
+      const cair = (conta: string, s: number) => comLugar(pasta, conta, randomUUID(), cabecalhos(1), async () => (passar(s), Promise.reject(new Error("caiu")))).catch(() => undefined);
+      for (let i = 0; i < 2; i++) await cair("ana", LIMITES.pdf.prazoS);
+      expect(await vaga("ana", 1)).toBe("ok");
+      await cair("ana", perdidoS - 2 * LIMITES.pdf.prazoS);
+      const erro = await vaga("ana", 1).catch((e: unknown) => e);
+      expect(erro).toMatchObject({ codigo: "muitas_tentativas", status: 429 });
+      expect(await vaga("bia", 1)).toBe("ok");
+      passar((erro as { extra: { esperarS: number } }).extra.esperarS);
+      expect(await vaga("ana", 1)).toBe("ok");
+    });
   });
 });

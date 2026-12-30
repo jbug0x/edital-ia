@@ -47,6 +47,15 @@ describe("POST /extrair", () => {
     for (const pagina of paginas) expect(Object.keys(pagina).sort()).toEqual(["numero", "origem", "texto"]);
   });
 
+  test("com ocr=0, lê o PDF digital e avisa quando há página em imagem", async () => {
+    expect(await leitor.enviar("/extrair?ocr=0", DOIS)).toMatchObject({ status: 200, corpo: { totalPaginas: 2 } });
+    const comImagem = criarPdf([digital(1), { imagem: desenharTexto(["PAGINA EM IMAGEM"]) }]);
+    expect(await leitor.enviar("/extrair?ocr=0", comImagem)).toMatchObject({ status: 422, corpo: { erro: "precisa_de_ocr" } });
+    for (const consulta of ["ocr=1", "ocr=", "ocr=0&ocr=0"]) {
+      expect(await leitor.enviar(`/extrair?${consulta}`, DOIS), consulta).toMatchObject({ status: 400, corpo: { erro: "pedido_invalido" } });
+    }
+  });
+
   test("página digitalizada com só um rodapé digital passa por OCR", async () => {
     const { paginas } = await extrair([{ imagem: desenharTexto(["PAGINA EM IMAGEM"]), linhas: ["Folha 1"] }]);
     expect(paginas[0]?.origem).toBe("ocr");

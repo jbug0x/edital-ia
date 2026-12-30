@@ -238,3 +238,87 @@ describe("respostas a caminho", () => {
     expect(await vagas("caio")).toBe(TODAS);
   });
 });
+
+describe("arquivo em partes", () => {
+  afterEach(() => void vi.useRealTimers());
+  const preparar = async () => {
+    const { comPartes } = await import("./entrega");
+    const { LIMITES } = await import("./limites");
+    let geradas = 0;
+    let fechados = 0;
+    async function* partes(n = 50, tamanho = 100_000): AsyncGenerator<string, void> {
+      try {
+        for (let i = 0; i < n; i++) yield (geradas++, String.fromCharCode(97 + (i % 26)).repeat(tamanho));
+      } finally {
+        fechados++;
+      }
+    }
+    const pedir = (conta: string, { method = "GET", signal = new AbortController().signal, de = partes() } = {}) => comPartes(conta, { method, signal }, { "x-teste": "1" }, de);
+    const livre = (conta: string) => vi.waitFor(async () => void (await (await pedir(conta, { de: partes(1) })).body?.cancel()));
+    return { limites: LIMITES.exportar, partes, pedir, livre, contar: () => ({ geradas, fechados }) };
+  };
+  it("chega inteiro, em pedaços pequenos, e cada parte só é gerada quando a anterior foi lida", async () => {
+    const { pedir, contar } = await preparar();
+    const resposta = await pedir("ana");
+    expect(resposta.headers.get("x-teste")).toBe("1");
+    const leitor = resposta.body?.getReader() as ReadableStreamDefaultReader<Uint8Array>;
+    let total = 0;
+    for (let i = 0; ; i++) {
+      const { done, value } = await leitor.read();
+      if (done) break;
+      expect(value.byteLength).toBeLessThanOrEqual(64 * 1024);
+      total += value.byteLength;
+      if (i === 2) expect(contar().geradas).toBeLessThanOrEqual(3);
+    }
+    expect([total, contar()]).toEqual([5_000_000, { geradas: 50, fechados: 1 }]);
+  });
+  it("o lugar fica preso até a entrega acabar: um por conta, e um teto no site", async () => {
+    const { limites, pedir, livre, partes } = await preparar();
+    const abertas = await Promise.all(Array.from({ length: limites.juntas }, (_, i) => pedir(`conta ${i}`)));
+    for (const quem of ["conta 0", "outra"]) await expect(pedir(quem)).rejects.toMatchObject({ codigo: "ocupado", status: 503 });
+    await abertas[0]?.text();
+    await livre("outra");
+    await abertas[1]?.body?.cancel();
+    await livre("conta 1");
+    const conexao = new AbortController();
+    const caiu = await pedir("conta 0", { signal: conexao.signal });
+    conexao.abort();
+    await livre("conta 0");
+    await expect(caiu.text()).rejects.toThrow("A conexão acabou");
+    await expect(pedir("conta 0", { signal: AbortSignal.abort(), de: partes() })).rejects.toMatchObject({ codigo: "interrompido" });
+    await Promise.all(abertas.slice(2).map((r) => r.body?.cancel()));
+  });
+  it("quem não lê perde o resto, quem lê devagar tem um prazo, e a geração para junto", async () => {
+    const { limites, pedir, livre, contar } = await preparar();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const parada = await pedir("bia");
+    vi.advanceTimersByTime(limites.paradoS * 1000);
+    await expect(parada.text()).rejects.toThrow("não foi lida a tempo");
+    const leitor = (await pedir("caio")).body?.getReader();
+    for (let s = 0; s < limites.prazoS - 10; s += 10) {
+      expect((await leitor?.read())?.done, `${s} s`).toBe(false);
+      vi.advanceTimersByTime(10_000);
+    }
+    vi.advanceTimersByTime(10_000);
+    await expect(leitor?.read()).rejects.toThrow("não foi lida a tempo");
+    vi.useRealTimers();
+    await livre("bia");
+    await livre("caio");
+    expect(contar().fechados).toBe(4);
+  });
+  it("falha antes da primeira parte é erro, falha no meio derruba o arquivo, e nenhuma prende o lugar", async () => {
+    const { pedir, livre } = await preparar();
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    async function* falha(antes: number): AsyncGenerator<string, void> {
+      for (let i = 0; i < antes; i++) yield "x";
+      throw new Error("texto secreto");
+    }
+    await expect(pedir("davi", { de: falha(0) })).rejects.toThrow("texto secreto");
+    const meio = await pedir("davi", { de: falha(2) });
+    await expect(meio.text()).rejects.toThrow("parou no meio");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("secreto");
+    log.mockRestore();
+    expect((await pedir("davi", { method: "HEAD" })).body).toBeNull();
+    await livre("davi");
+  });
+});

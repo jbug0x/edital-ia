@@ -1,6 +1,9 @@
 /** Formatos das respostas e códigos de erro das rotas POST /extrair e POST /paginas. */
-/** De onde veio a maior parte do texto da página. Uma página "texto" pode ter linhas lidas por OCR no fim. */
-export type Origem = "texto" | "ocr" | "vazia";
+/**
+ * De onde veio a maior parte do texto da página. Uma página "texto" pode ter linhas lidas por OCR no fim. Em "nao_lida", o OCR não acabou a
+ * tempo, e `texto` traz só o que era digital: a página pode ter mais.
+ */
+export type Origem = "texto" | "ocr" | "vazia" | "nao_lida";
 
 export type PaginaExtraida = { numero: number; origem: Origem; texto: string };
 
@@ -17,6 +20,8 @@ export const STATUS_POR_ERRO = {
   paginas_demais: 422,
   /** Páginas em imagem demais para ler no prazo. */
   ocr_demais: 422,
+  /** Só com "?ocr=0": há página em imagem, e quem pediu não quis esperar pelo OCR agora. */
+  precisa_de_ocr: 422,
   protegido_por_senha: 422,
   corrompido: 422,
   falha_interna: 500,

@@ -12,6 +12,11 @@ export type Limites = {
   limitePaginasOcr: number;
   /** Prazo do pedido inteiro, do recebimento ao fim do processamento. */
   tempoLimiteMs: number;
+  /** Prazo do pedido com "?ocr=0", que só lê o texto digital. */
+  tempoTextoMs: number;
+  /** Prazo de todas as páginas de OCR, e de cada uma. */
+  tempoOcrMs: number;
+  tempoPaginaOcrMs: number;
   /** Prazo para o corpo chegar. Curto, porque um cliente lento ocupa a única vaga. */
   tempoRecebimentoMs: number;
   /** Prazo para o cliente ler a resposta, pelo mesmo motivo. */
@@ -22,7 +27,10 @@ export const LIMITES_PADRAO: Limites = {
   limiteMb: 50,
   limitePaginas: 300,
   limitePaginasOcr: 40,
-  tempoLimiteMs: 600_000,
+  tempoLimiteMs: 420_000,
+  tempoTextoMs: 60_000,
+  tempoOcrMs: 360_000,
+  tempoPaginaOcrMs: 20_000,
   tempoRecebimentoMs: 30_000,
   tempoRespostaMs: 30_000,
 };
@@ -64,7 +72,14 @@ export function lerNumeros(consulta: string): number[] {
   return numeros;
 }
 
-type Medidas = { bytes?: number; paginas?: number; ocr?: number };
+/** "ocr=0" pede para não fazer OCR. Sem nada, faz. */
+export function lerOcr(consulta: string): boolean {
+  const valores = new URLSearchParams(consulta).getAll("ocr");
+  if (valores.length > 1 || (valores[0] !== undefined && valores[0] !== "0")) throw new ErroDoLeitor("pedido_invalido");
+  return valores.length === 0;
+}
+
+type Medidas = { bytes?: number; paginas?: number; ocr?: number; naoLidas?: number };
 type Rota = (trabalho: Trabalho, consulta: string, medidas: Medidas) => Promise<RespostaExtrair | RespostaPaginas>;
 
 /** `limpar` roda depois de cada PDF, antes de a resposta sair e de a vaga ser liberada. */
@@ -75,11 +90,14 @@ export function criarServidor({ limpar, ...opcoes }: Opcoes = {}): Server {
   let ocupado = false;
 
   const rotas: Record<string, Rota> = {
-    "/extrair": async (trabalho, _, medidas) => {
+    "/extrair": async (trabalho, consulta, medidas) => {
+      const permitido = lerOcr(consulta);
       const documento = await inspecionar(trabalho, limites.limitePaginas);
       medidas.paginas = documento.total;
-      const paginas = await extrairPaginas(trabalho, documento, limites.limitePaginasOcr);
+      const { limitePaginasOcr: limite, tempoPaginaOcrMs: paginaMs, tempoOcrMs: totalMs } = limites;
+      const paginas = await extrairPaginas(trabalho, documento, { limite, paginaMs, totalMs, permitido });
       medidas.ocr = paginas.filter((p) => p.origem === "ocr").length;
+      medidas.naoLidas = paginas.filter((p) => p.origem === "nao_lida").length;
       return { totalPaginas: documento.total, paginas };
     },
     "/paginas": async (trabalho, consulta, medidas) => {
@@ -137,7 +155,8 @@ export function criarServidor({ limpar, ...opcoes }: Opcoes = {}): Server {
     const inicio = performance.now();
     const medidas: Medidas = {};
     const cancelar = new AbortController();
-    const relogio = setTimeout(() => cancelar.abort(new ErroDoLeitor("tempo_esgotado")), limites.tempoLimiteMs);
+    const prazo = consulta === "ocr=0" ? Math.min(limites.tempoTextoMs, limites.tempoLimiteMs) : limites.tempoLimiteMs;
+    const relogio = setTimeout(() => cancelar.abort(new ErroDoLeitor("tempo_esgotado")), prazo);
     resposta.once("close", () => cancelar.abort(new Error("cliente desconectou")));
 
     let status = 200;
@@ -165,7 +184,7 @@ export function criarServidor({ limpar, ...opcoes }: Opcoes = {}): Server {
     }
     console.log(
       `${caminho} ${situacao} em ${Math.round(performance.now() - inicio)} ms` +
-        ` (bytes: ${medidas.bytes ?? "-"}, páginas: ${medidas.paginas ?? "-"}, ocr: ${medidas.ocr ?? "-"})`,
+        ` (bytes: ${medidas.bytes ?? "-"}, páginas: ${medidas.paginas ?? "-"}, ocr: ${medidas.ocr ?? "-"}, não lidas: ${medidas.naoLidas ?? "-"})`,
     );
     await entregar(pedido, resposta, status, corpo);
   }

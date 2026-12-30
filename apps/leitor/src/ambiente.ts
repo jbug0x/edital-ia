@@ -13,9 +13,11 @@ const ambiente = z.object({
   // O PDF fica no /tmp de 256 MB do container, junto com a imagem da página em OCR.
   LIMITE_MB: inteiro(1, 200).default(50),
   LIMITE_PAGINAS: inteiro(1, 5_000).default(300),
-  // Cada página em OCR leva de 7 a 10 s com 1 vCPU. Deve caber no TEMPO_LIMITE_S.
   LIMITE_PAGINAS_OCR: inteiro(0, 5_000).default(40),
-  TEMPO_LIMITE_S: inteiro(1, 3_600).default(600),
+  // Os números e a ordem dos prazos estão na D37. Mudar TEMPO_LIMITE_S pede mudar o prazo do worker e o da fila.
+  TEMPO_LIMITE_S: inteiro(1, 3_600).default(420),
+  TEMPO_OCR_S: inteiro(1, 3_600).default(360),
+  TEMPO_PAGINA_OCR_S: inteiro(1, 600).default(20),
   /** Definido só na imagem. Liga a limpeza entre um PDF e outro (ver isolamento.ts). */
   LEITOR_ISOLADO: z.enum(["0", "1"], "deve ser 0 ou 1").default("0"),
 });

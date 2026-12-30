@@ -59,9 +59,9 @@ const receber = rota("escrita", { limite: "enviar" }, async ({ conta, pedido, si
 
   const id = randomUUID();
   const [parte, pdf] = [caminhoDaParte(pasta, id), caminhoDoPdf(pasta, id)];
-  await comLugar(pasta, conta.id, id, pedido.headers, async () => {
+  await comLugar(pasta, conta.id, id, pedido.headers, async (lugar) => {
     try {
-      await receberPdf(pedido.body, parte, sinal);
+      await receberPdf(pedido.body, parte, AbortSignal.any([sinal, lugar.sinal]), (total) => lugar.chegou(total));
       const fila = await obterFila();
       await rename(/* turbopackIgnore: true */ parte, pdf);
       await comContaLogada(async (tx) => {
@@ -84,7 +84,7 @@ const receber = rota("escrita", { limite: "enviar" }, async ({ conta, pedido, si
 export const enviarPdf = (pedido: NextRequest, contexto: Parameters<typeof receber>[1]): Promise<NextResponse> =>
   pastaDeEnvio() ? receber(pedido, contexto) : responder(() => Promise.reject(new ErroDosEditais("nao_encontrado")));
 
-export type Andamento = { etapa: "fila" } | { etapa: "lendo" } | { etapa: "pronta"; paginas: number } | { etapa: "falhou"; codigo: FalhaDaLeitura };
+export type Andamento = { etapa: "fila" } | { etapa: "lendo" } | { etapa: "pronta"; paginas: number; /** Páginas em que o OCR não acabou a tempo. Só vem se houver. */ naoLidas?: number[] } | { etapa: "falhou"; codigo: FalhaDaLeitura };
 
 /** GET /api/editais/[id]/leitura. O leitor não diz em que página está, então aqui só há a etapa. Cancelar é apagar o edital. */
 export const verLeitura = rota("leitura", { limite: "acompanhar" }, ({ conta, id }) =>
@@ -97,9 +97,12 @@ export const verLeitura = rota("leitura", { limite: "acompanhar" }, ({ conta, id
     if (edital?.situacao === "recebido") return responderCom({ etapa: "fila" });
     if (edital?.situacao === "processando") return responderCom({ etapa: "lendo" });
     if (edital?.situacao === "falhou") return responderCom({ etapa: "falhou", codigo: edital.falha ?? "falha_interna" });
-    const [lidas] = await tx.select({ n: count() }).from(paginas).where(and(eq(paginas.editalId, id), eq(paginas.usuarioId, conta.id)));
+    const [lidas] = await tx
+      .select({ n: count(), naoLidas: sql<number[] | null>`array_agg(${paginas.numero} order by ${paginas.numero}) filter (where ${paginas.origem} = 'nao_lida')` })
+      .from(paginas)
+      .where(and(eq(paginas.editalId, id), eq(paginas.usuarioId, conta.id)));
     // Edital que a pessoa digitou não tem leitura.
     if (!edital || !lidas?.n) throw new ErroDosEditais("nao_encontrado");
-    return responderCom({ etapa: "pronta", paginas: lidas.n });
+    return responderCom({ etapa: "pronta", paginas: lidas.n, ...(lidas.naoLidas && { naoLidas: lidas.naoLidas }) });
   }),
 );

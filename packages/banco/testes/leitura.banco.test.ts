@@ -175,7 +175,7 @@ describe("limpeza das leituras", () => {
 it("banco:migrar criou as filas com as opções do código", async () => {
   const { rows } = await admin.query("select name, retry_limit, retry_delay, expire_seconds, heartbeat_seconds, dead_letter from fila.queue where name in ($1, $2) order by 1", [FILA_LEITURA, FILA_LEITURA_FALHOU]);
   expect(rows).toEqual([
-    { name: FILA_LEITURA, retry_limit: 5, retry_delay: 30, expire_seconds: 720, heartbeat_seconds: 30, dead_letter: FILA_LEITURA_FALHOU },
+    { name: FILA_LEITURA, retry_limit: 5, retry_delay: 30, expire_seconds: 600, heartbeat_seconds: 30, dead_letter: FILA_LEITURA_FALHOU },
     { name: FILA_LEITURA_FALHOU, retry_limit: 10, retry_delay: 30, expire_seconds: expect.any(Number), heartbeat_seconds: null, dead_letter: null },
   ]);
 });

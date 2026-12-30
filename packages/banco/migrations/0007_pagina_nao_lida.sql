@@ -1,0 +1,2 @@
+ALTER TABLE "edital"."paginas" DROP CONSTRAINT "paginas_validas";--> statement-breakpoint
+ALTER TABLE "edital"."paginas" ADD CONSTRAINT "paginas_validas" CHECK (numero >= 1 AND origem IN ('texto', 'ocr', 'vazia', 'nao_lida') AND octet_length(texto) <= 2097152);

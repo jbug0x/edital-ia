@@ -25,7 +25,7 @@ export async function aguardarLeitor(urlLeitor: string, sinal: AbortSignal, inte
 const respostaExtrair = z
   .object({
     totalPaginas: z.int().min(1),
-    paginas: z.array(z.object({ numero: z.int().min(1), origem: z.enum(["texto", "ocr", "vazia"]), texto: z.string() })),
+    paginas: z.array(z.object({ numero: z.int().min(1), origem: z.enum(["texto", "ocr", "vazia", "nao_lida"]), texto: z.string() })),
   })
   .refine(
     (r) => r.paginas.length === r.totalPaginas && r.paginas.every((p, i) => p.numero === i + 1),
@@ -43,6 +43,7 @@ const respostaErro = z.object({
     "nao_e_pdf",
     "paginas_demais",
     "ocr_demais",
+    "precisa_de_ocr",
     "protegido_por_senha",
     "corrompido",
     "falha_interna",
@@ -80,7 +81,8 @@ export type OpcoesDoLeitor = {
   limiteMb?: number;
 };
 
-const PRAZO_MS = 660_000;
+// O prazo do leitor (TEMPO_LIMITE_S, 420 s), mais a espera abaixo e folga para a resposta chegar. A ordem dos prazos está na D37.
+export const PRAZO_MS = 520_000;
 // O Docker espera até 1 minuto entre um reinício e outro.
 const ESPERA_MS = 90_000;
 const INTERVALO_MS = 1_000;
@@ -175,9 +177,12 @@ async function enviar<T>(url: URL, pdf: Uint8Array, formato: z.ZodType<T>, opcoe
   return resultado.data;
 }
 
-/** Texto de cada página do PDF, em ordem. Lança ErroDoLeitor, ou o motivo de `sinal` se ele abortar. */
-export function extrairTexto(urlLeitor: string, pdf: Uint8Array, opcoes: OpcoesDoLeitor = {}): Promise<RespostaExtrair> {
-  return enviar(new URL("/extrair", urlLeitor), pdf, respostaExtrair, opcoes);
+/**
+ * Texto de cada página do PDF, em ordem. Lança ErroDoLeitor, ou o motivo de `sinal` se ele abortar. Com `ocr` falso, um PDF com página em
+ * imagem volta logo como `precisa_de_ocr`.
+ */
+export function extrairTexto(urlLeitor: string, pdf: Uint8Array, { ocr = true, ...opcoes }: OpcoesDoLeitor & { ocr?: boolean } = {}): Promise<RespostaExtrair> {
+  return enviar(new URL(ocr ? "/extrair" : "/extrair?ocr=0", urlLeitor), pdf, respostaExtrair, opcoes);
 }
 
 /** Imagens das páginas pedidas (até 10), na ordem do pedido. Falha como `extrairTexto`. */

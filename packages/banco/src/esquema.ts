@@ -83,14 +83,15 @@ export const paginas = edital.table(
     usuarioId: uuid("usuario_id").notNull(),
     /** Página física do PDF, a partir de 1. */
     numero: smallint().notNull(),
-    origem: text({ enum: ["texto", "ocr", "vazia"] }).notNull(),
+    /** "nao_lida": o OCR não acabou a tempo, e o texto guardado pode estar incompleto. */
+    origem: text({ enum: ["texto", "ocr", "vazia", "nao_lida"] }).notNull(),
     texto: text().notNull(),
   },
   (t) => [
     primaryKey({ name: "paginas_pk", columns: [t.editalId, t.numero] }),
     foreignKey({ name: "paginas_do_edital", columns: [t.editalId, t.usuarioId], foreignColumns: [editais.id, editais.usuarioId] }).onDelete("cascade"),
     index("paginas_da_conta").on(t.usuarioId),
-    check("paginas_validas", sql`numero >= 1 AND origem IN ('texto', 'ocr', 'vazia') AND octet_length(texto) <= 2097152`),
+    check("paginas_validas", sql`numero >= 1 AND origem IN ('texto', 'ocr', 'vazia', 'nao_lida') AND octet_length(texto) <= 2097152`),
     pgPolicy("paginas_do_usuario", { to: [papelApp, papelWorker], using: donoDaLinha, withCheck: donoDaLinha }),
   ],
 );

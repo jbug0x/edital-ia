@@ -13,7 +13,7 @@ async function limparOuSair() {
 }
 
 try {
-  const { PORTA, LIMITE_MB, LIMITE_PAGINAS, LIMITE_PAGINAS_OCR, TEMPO_LIMITE_S, LEITOR_ISOLADO } = lerAmbiente();
+  const { PORTA, LIMITE_MB, LIMITE_PAGINAS, LIMITE_PAGINAS_OCR, TEMPO_LIMITE_S, TEMPO_OCR_S, TEMPO_PAGINA_OCR_S, LEITOR_ISOLADO } = lerAmbiente();
   const isolado = LEITOR_ISOLADO === "1";
   if (isolado) exigirContainer();
   const servidor = criarServidor({
@@ -21,6 +21,8 @@ try {
     limitePaginas: LIMITE_PAGINAS,
     limitePaginasOcr: LIMITE_PAGINAS_OCR,
     tempoLimiteMs: TEMPO_LIMITE_S * 1_000,
+    tempoOcrMs: TEMPO_OCR_S * 1_000,
+    tempoPaginaOcrMs: TEMPO_PAGINA_OCR_S * 1_000,
     ...(isolado && { limpar: limparOuSair }),
   });
   servidor.on("error", (erro) => {

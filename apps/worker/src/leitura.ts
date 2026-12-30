@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { setTimeout as esperar } from "node:timers/promises";
 import { comUsuario, ContaInexistente, editais, paginas, resumirErro, type Banco, type FalhaDaLeitura } from "@edital/banco";
 import type { ItemDeLeitura } from "@edital/banco/fila";
-import { apagarArquivo, caminhoDoPdf } from "@edital/banco/pdfs";
+import { apagarArquivo, apagarSeNinguemEspera, caminhoDoPdf } from "@edital/banco/pdfs";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { ErroDoLeitor, extrairTexto, type CodigoDoLeitor, type OpcoesDoLeitor, type RespostaExtrair } from "./leitor.ts";
@@ -24,9 +24,20 @@ const DO_ARQUIVO: Partial<Record<CodigoDoLeitor, FalhaDaLeitura>> = {
 };
 
 const EM_ANDAMENTO = ["recebido", "processando"] as const;
-const formatoDoItem = z.strictObject({ edital: z.guid(), usuario: z.guid() });
+// Minúsculas: o nome do arquivo é o id como o banco escreve.
+const id = z.guid().toLowerCase();
+const formatoDoItem = z.strictObject({ edital: id, usuario: id, ocr: z.literal(true).exactOptional() });
 
-export type Leitura = { db: Banco; pasta: string; urlLeitor: string; sinal: AbortSignal; leitor?: Omit<OpcoesDoLeitor, "sinal">; conferirMs?: number };
+export type Leitura = {
+  db: Banco;
+  pasta: string;
+  urlLeitor: string;
+  sinal: AbortSignal;
+  /** Põe o item de novo na fila, para o OCR. */
+  pedirOcr: (item: ItemDeLeitura) => Promise<void>;
+  leitor?: Omit<OpcoesDoLeitor, "sinal">;
+  conferirMs?: number;
+};
 type Mudanca = { situacao: "recebido" | "processando" | "pronto" | "falhou"; falha?: FalhaDaLeitura };
 
 /** Muda a situação só de uma leitura em andamento. Falso se ela já acabou, ou se o edital ou a conta não existem mais. */
@@ -73,7 +84,7 @@ async function vigiarCancelamento({ db, conferirMs = CONFERIR_MS }: Leitura, ite
   }
 }
 
-async function ler(leitura: Leitura, item: ItemDeLeitura): Promise<RespostaExtrair["paginas"] | FalhaDaLeitura | "cancelada"> {
+async function ler(leitura: Leitura, item: ItemDeLeitura): Promise<RespostaExtrair["paginas"] | FalhaDaLeitura | "cancelada" | "precisa_de_ocr"> {
   const { pasta, urlLeitor, sinal, leitor } = leitura;
   let pdf: Uint8Array;
   try {
@@ -87,10 +98,11 @@ async function ler(leitura: Leitura, item: ItemDeLeitura): Promise<RespostaExtra
   const fim = new AbortController();
   const vigia = vigiarCancelamento(leitura, item, cancelar, fim.signal);
   try {
-    return conferirPaginas(await extrairTexto(urlLeitor, pdf, { ...leitor, sinal: AbortSignal.any([sinal, cancelar.signal]) }));
+    return conferirPaginas(await extrairTexto(urlLeitor, pdf, { ...leitor, ocr: item.ocr === true, sinal: AbortSignal.any([sinal, cancelar.signal]) }));
   } catch (erro) {
     if (cancelar.signal.aborted) return "cancelada";
     if (!(erro instanceof ErroDoLeitor) || erro.passageiro) throw erro;
+    if (erro.codigo === "precisa_de_ocr" && !item.ocr) return erro.codigo;
     return DO_ARQUIVO[erro.codigo] ?? "falha_interna";
   } finally {
     fim.abort();
@@ -99,20 +111,28 @@ async function ler(leitura: Leitura, item: ItemDeLeitura): Promise<RespostaExtra
 }
 
 /**
- * Lê um PDF da fila, guarda o texto e apaga o arquivo. Pode rodar mais de uma vez para o mesmo item com o mesmo resultado. Lança só quando
+ * Lê um PDF da fila, guarda o texto e apaga o arquivo. O que precisa de OCR volta para a fila, com o arquivo guardado. Item cujo edital não é
+ * da conta não muda nada. Pode rodar mais de uma vez para o mesmo item com o mesmo resultado. Lança só quando
  * vale tentar de novo, e o PDF fica para a próxima vez. Devolve como acabou, para o log.
  */
 export async function lerPdf(leitura: Leitura, dados: unknown): Promise<string> {
   const item = formatoDoItem.parse(dados);
   const { db, pasta } = leitura;
-  let fim = "já não era esperada";
+  let fim: string;
   try {
-    if (await mudar(db, item, { situacao: "processando" })) {
-      const lido = await ler(leitura, item);
-      if (lido === "cancelada") fim = lido;
-      else if (typeof lido === "string") fim = (await mudar(db, item, { situacao: "falhou", falha: lido })) ? lido : "cancelada";
-      else fim = (await mudar(db, item, { situacao: "pronto" }, lido)) ? `pronta, ${lido.length} páginas` : "cancelada";
+    if (!(await mudar(db, item, { situacao: "processando" }))) {
+      await apagarSeNinguemEspera(db, pasta, item.edital);
+      return "já não era esperada";
     }
+    const lido = await ler(leitura, item);
+    if (lido === "precisa_de_ocr" && (await mudar(db, item, { situacao: "recebido" }))) {
+      await leitura.pedirOcr(item);
+      return "de volta à fila, para o OCR";
+    }
+    if (lido === "cancelada") fim = lido;
+    else if (lido === "precisa_de_ocr") fim = "cancelada";
+    else if (typeof lido === "string") fim = (await mudar(db, item, { situacao: "falhou", falha: lido })) ? lido : "cancelada";
+    else fim = (await mudar(db, item, { situacao: "pronto" }, lido)) ? `pronta, ${lido.length} páginas` : "cancelada";
   } catch (erro) {
     // Volta para a fila aos olhos da pessoa. Se o banco também caiu, a próxima tentativa parte de "processando" sem problema.
     await mudar(db, item, { situacao: "recebido" }).catch(() => false);
@@ -126,8 +146,10 @@ export async function lerPdf(leitura: Leitura, dados: unknown): Promise<string> 
 /** O item falhou em todas as tentativas. */
 export async function desistirDoPdf({ db, pasta }: Pick<Leitura, "db" | "pasta">, dados: unknown): Promise<void> {
   const item = formatoDoItem.parse(dados);
-  await mudar(db, item, { situacao: "falhou", falha: "falha_interna" }).catch((erro: unknown) => {
+  try {
+    await mudar(db, item, { situacao: "falhou", falha: "falha_interna" });
+    await apagarSeNinguemEspera(db, pasta, item.edital);
+  } catch (erro) {
     throw new Error(resumirErro(erro));
-  });
-  await apagarArquivo(caminhoDoPdf(pasta, item.edital));
+  }
 }

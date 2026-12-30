@@ -53,13 +53,23 @@ export async function limparPelaIdade(pasta: string): Promise<void> {
   }
 }
 
+/** Dos editais pedidos, os que ainda serão lidos, de qualquer conta. Só o worker pode chamar. A função do banco também faz a limpeza dela. */
+async function aindaEsperados(db: Banco, ids: string[]): Promise<Set<string>> {
+  const { rows } = await db.$client.query<{ id: string }>("select id from edital.limpar_leituras($1::uuid[]) id", [ids]);
+  return new Set(rows.map((r) => r.id));
+}
+
+/** Apaga o PDF, a menos que alguma conta ainda espere a leitura dele. Só o worker pode chamar. */
+export async function apagarSeNinguemEspera(db: Banco, pasta: string, edital: string): Promise<void> {
+  if (!(await aindaEsperados(db, [edital])).has(edital)) await apagarArquivo(caminhoDoPdf(pasta, edital));
+}
+
 /**
  * Só o worker pode chamar. Vence as leituras paradas, apaga os editais que ninguém concluiu em 7 dias e, na pasta, os PDFs que nenhuma
  * leitura espera. Sem pasta, faz só a parte do banco.
  */
 export async function limparLeituras(db: Banco, pasta: string | undefined): Promise<void> {
   const arquivos = pasta === undefined ? [] : (await listarPdfs(pasta)).filter((a) => a.idadeMs > NOVO_DEMAIS);
-  const { rows } = await db.$client.query<{ id: string }>("select id from edital.limpar_leituras($1::uuid[]) id", [arquivos.map((a) => a.edital)]);
-  const esperados = new Set(rows.map((r) => r.id));
+  const esperados = await aindaEsperados(db, arquivos.map((a) => a.edital));
   for (const { edital, inteiro, caminho } of arquivos) if (!inteiro || !esperados.has(edital)) await apagarArquivo(caminho);
 }

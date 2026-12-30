@@ -114,7 +114,7 @@ O PDF fica em `pdfs-locais`, fora do Git, só até a leitura acabar.
 
 Para conferir se o leitor do container funciona, inclusive o OCR: `node infra\scripts\conferir-leitor.ts`.
 
-Os limites do leitor (`LIMITE_MB`, `LIMITE_PAGINAS`, `LIMITE_PAGINAS_OCR` e `TEMPO_LIMITE_S`) ficam no `.env`. Mudou o valor, repita o comando que sobe o leitor. As telas dizem os valores de fábrica, que estão em `apps/app/src/servidor/editais/limites.ts`: mude os dois juntos.
+Os limites do leitor (`LIMITE_MB`, `LIMITE_PAGINAS`, `LIMITE_PAGINAS_OCR`, `TEMPO_LIMITE_S`, `TEMPO_OCR_S` e `TEMPO_PAGINA_OCR_S`) ficam no `.env`. Mudou o valor, repita o comando que sobe o leitor. As telas dizem os valores de fábrica, que estão em `apps/app/src/servidor/editais/limites.ts`: mude os dois juntos.
 
 Antes de um commit:
 

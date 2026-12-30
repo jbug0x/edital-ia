@@ -7,6 +7,8 @@ Lista do que será exigido. Cada item só conta como feito depois de testado, na
 - Leitor isolado: sem internet, sem banco e sem segredos.
 - Apagar o PDF depois da extração, inclusive em caso de falha.
 - O PDF fica em um volume em memória, só do app e do worker, com nome sorteado. O nome original não é guardado nem vai para log.
+- Item da fila cujo edital é de outra conta não apaga PDF nem muda leitura.
+- Página que o OCR não leu a tempo fica marcada como não lida. O texto que falta nunca é completado.
 - A fila leva só ids. O texto não vai para a fila, para log nem para mensagem de erro.
 - O texto do edital é dado, nunca instrução. A IA não recebe ferramentas nem segredos.
 - A saída da IA é validada pelo schema e tratada como texto não confiável na tela.
@@ -48,6 +50,7 @@ Fica no Postgres, no schema `edital`. O worker apaga de hora em hora o que vence
 - SSH e painel administrativo atrás do Cloudflare Access, com 2FA.
 - Limite de requisições em login, leitura, gravação, cálculo do plano, upload e IA.
 - Entrada, resposta, fila de cálculo e memória têm teto (D35).
+- Vaga de envio, tempo do leitor e exportação têm teto e são divididos entre as contas (D37).
 
 ## Segredos
 - Fora do Git. `.env.example` sem valores reais.

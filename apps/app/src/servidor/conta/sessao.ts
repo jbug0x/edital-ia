@@ -24,3 +24,16 @@ export async function comContaLogada<T>(fn: (tx: Transacao, conta: Conta) => Pro
   if (!conta) throw new ErroDaConta("sem_sessao");
   return comUsuario(obterBanco(), conta.id, (tx) => fn(tx, conta));
 }
+
+/**
+ * Como comContaLogada, para resposta que sai em partes: depois que ela começa, o cookie do pedido já não está à mão. Chame no pedido e use o
+ * que ela devolve em cada parte. A sessão é conferida de novo todas as vezes: quem saiu da conta não recebe o resto.
+ */
+export async function fixarSessao(): Promise<typeof comContaLogada> {
+  const token = (await cookies()).get(COOKIE_DA_SESSAO)?.value;
+  return async (fn) => {
+    const conta = await contaDaSessao(obterBanco(), token);
+    if (!conta) throw new ErroDaConta("sem_sessao");
+    return comUsuario(obterBanco(), conta.id, (tx) => fn(tx, conta));
+  };
+}

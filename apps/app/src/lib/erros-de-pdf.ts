@@ -45,6 +45,14 @@ export const explicarLeitura = (codigo: CodigoDeErro, limites: Limites): Texto =
     ? { titulo: "Este PDF tem texto demais", texto: "Envie só o edital de abertura, sem os anexos nem outros documentos no mesmo arquivo." }
     : explicarErro(codigo, limites);
 
+/** Páginas escaneadas que o leitor largou por falta de tempo. O que está nelas a pessoa precisa ver no PDF. */
+export function explicarNaoLidas(paginas: readonly number[]): string {
+  const lista = new Intl.ListFormat("pt-BR").format(paginas.map(String));
+  return paginas.length === 1
+    ? `Não conseguimos ler a página ${lista} por inteiro. Confira no PDF o que está nela.`
+    : `Não conseguimos ler as páginas ${lista} por inteiro. Confira no PDF o que está nelas.`;
+}
+
 /** Por que o envio não deu certo, e o que fazer. */
 export function explicarEnvio({ codigo, esperarS }: Pick<Falha, "codigo" | "esperarS">, limites: Limites): Texto {
   switch (codigo) {

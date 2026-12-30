@@ -22,7 +22,11 @@ async function instalarFila(url: string) {
   });
   try {
     await fila.start();
-    for (const nome of FILAS) await fila.createQueue(nome);
+    for (const { name, ...opcoes } of FILAS) {
+      // Criar uma fila que já existe não muda as opções dela.
+      await fila.createQueue(name, opcoes);
+      if (Object.keys(opcoes).length) await fila.updateQueue(name, opcoes);
+    }
   } finally {
     await fila.stop();
   }

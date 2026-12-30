@@ -6,6 +6,8 @@ Lista do que será exigido. Cada item só conta como feito depois de testado, na
 - Validar tipo real, tamanho, número de páginas e tempo de processamento.
 - Leitor isolado: sem internet, sem banco e sem segredos.
 - Apagar o PDF depois da extração, inclusive em caso de falha.
+- O PDF fica em um volume em memória, só do app e do worker, com nome sorteado. O nome original não é guardado nem vai para log.
+- A fila leva só ids. O texto não vai para a fila, para log nem para mensagem de erro.
 - O texto do edital é dado, nunca instrução. A IA não recebe ferramentas nem segredos.
 - A saída da IA é validada pelo schema e tratada como texto não confiável na tela.
 
@@ -22,6 +24,9 @@ Fica no Postgres, no schema `edital`. O worker apaga de hora em hora o que vence
 |---|---|
 | E-mail, hash Argon2id da senha e data de criação da conta | Até a exclusão da conta |
 | Edital conferido, respostas e tarefas feitas | Até a pessoa excluir o edital ou a conta |
+| PDF enviado | Até a leitura acabar, no máximo 24 horas |
+| Texto de cada página do PDF | Até a pessoa excluir o edital ou a conta, ou 7 dias se ela não concluir |
+| Envio de PDF: conta, id do edital e hora | Até 25 horas |
 | Sessão: hash do token, último uso e validade | 30 dias, ou 7 dias sem uso |
 | Aparelho em que a pessoa já entrou: hash de um número aleatório | 180 dias, ou até a senha mudar |
 | Cadastro sem confirmação: e-mail e hash da senha escolhida | 24 horas |
@@ -29,7 +34,7 @@ Fica no Postgres, no schema `edital`. O worker apaga de hora em hora o que vence
 | Contador de tentativas: hash do IP, do e-mail ou dos dois | Até 1 hora |
 
 - O IP e o navegador da pessoa não são guardados. O hash do IP pode ser revertido por quem testar todos os endereços, por isso dura pouco.
-- Excluir a linha em `contas` apaga sessões, aparelhos, links, editais e progresso.
+- Excluir a linha em `contas` apaga sessões, aparelhos, links, editais, texto das páginas, envios e progresso.
 - Token, senha e e-mail não vão para log. O link do e-mail leva o token depois do `#`, que o navegador não envia.
 - No desenvolvimento, as mensagens ficam em `apps/app/emails-locais`, com links válidos. Apague quando quiser.
 

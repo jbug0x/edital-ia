@@ -11,6 +11,9 @@
 # Mensagens que o site enviaria por e-mail, com links válidos (ENVIO_DE_EMAIL=arquivo)
 emails-locais/
 
+# PDFs que esperam a leitura (PASTA_DOS_PDFS)
+pdfs-locais/
+
 # Dependências e build
 node_modules/
 .next/

@@ -1,6 +1,6 @@
 # Arquitetura
 
-Este documento descreve o destino. Hoje existe a base (etapa 1): containers, redes, banco com RLS, fila e verificação de saúde. O leitor já extrai texto e imagens de PDF, mas ainda não está ligado à fila. O motor do cronograma existe em `packages/cronograma`, ainda sem ligação com o site. A IA ainda não existe.
+Este documento descreve o destino. Hoje existe a base (etapa 1): containers, redes, banco com RLS, fila e verificação de saúde. O caminho do PDF funciona do envio ao texto por página guardado, atrás de `ENVIO_DE_PDF` (D36), ainda sem tela. O motor do cronograma existe em `packages/cronograma`, ainda sem ligação com o site. A IA ainda não existe.
 
 ## Stack
 TypeScript estrito, Next.js, Tailwind, shadcn/ui, PostgreSQL com migrations e Docker Compose. As versões estão em `decisoes.md`. O login é código próprio, com o Argon2id do Node (D31).
@@ -19,16 +19,28 @@ VPS Contabo (4 vCPU, 8 GB) com Cloudflare Tunnel.
 Redes separadas: o leitor só fala com o worker, e o postgres só com app e worker.
 
 ## Caminho de um edital
-1. O app valida o upload, grava o PDF em um volume temporário e cria um item na fila do Postgres.
-2. O worker pega o item e envia o PDF ao leitor pela rede interna.
-3. O leitor devolve o texto separado por página. Página sem texto passa por OCR.
+1. O app valida o upload, grava o PDF em um volume temporário e, na mesma transação do edital, cria um item na fila do Postgres. O item só leva os ids do edital e da conta.
+2. O worker pega o item e envia o PDF ao leitor pela rede interna. O volume é só do app e do worker.
+3. O leitor devolve o texto separado por página. Página sem texto passa por OCR. O worker guarda o texto na tabela `paginas`.
 4. O worker procura o hash do PDF. Se já houver extração, reaproveita e não chama a IA.
 5. Se não houver, a IA extrai os dados no schema, com página de origem.
 6. O código valida o resultado. Só os trechos que falham vão para o modelo mais forte.
-7. O leitor gera as imagens das páginas citadas, e o PDF é apagado.
+7. O leitor gera as imagens das páginas citadas, e o PDF é apagado. Hoje ele é apagado no passo 3, porque os passos 4 a 8 ainda não existem.
 8. A pessoa confere. As correções ficam só na conta dela, separadas da extração compartilhada.
 
-O PDF também é apagado quando o processamento falha de vez. Uma limpeza periódica remove o que sobrar.
+O PDF também é apagado quando o processamento falha de vez, a pessoa cancela ou exclui a conta. Uma limpeza de hora em hora remove o que sobrar.
+
+### API do envio
+| Rota | Resposta |
+|---|---|
+| `POST /api/editais/pdf`, com o PDF cru no corpo e `Content-Type: application/pdf` | 202 `{ id }` |
+| `GET /api/editais/[id]/leitura`, a cada 3 s | 200 `{ etapa: "fila" }`, `{ etapa: "lendo" }`, `{ etapa: "pronta", paginas }` ou `{ etapa: "falhou", codigo }` |
+| `DELETE /api/editais/[id]` | 204. Cancela em qualquer etapa |
+
+- Erro vem como `{ erro }`. No envio: 409 `leitura_em_andamento` ou `limite_atingido`, 413 `grande_demais`, 415 `nao_e_pdf` ou `formato_recusado`, 408 `interrompido`, 429 `envios_demais` ou `muitas_tentativas` e 503 `ocupado`. Os dois últimos trazem `Retry-After`.
+- `codigo` é um destes: `nao_e_pdf`, `grande_demais`, `paginas_demais`, `ocr_demais`, `protegido_por_senha`, `corrompido`, `tempo_esgotado` ou `falha_interna`.
+- O leitor não informa em que página está, então não há progresso além da etapa.
+- Durante a leitura, editar o edital responde 409. Com o envio desligado, a rota de envio responde 404.
 
 As imagens das páginas citadas somem quando a pessoa confirma os dados ou após 7 dias. Depois disso, ficam o trecho de texto e o número da página.
 

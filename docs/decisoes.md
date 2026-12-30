@@ -146,6 +146,15 @@ Os números ficam em `apps/app/src/servidor/editais/limites.ts`. Os do motor nã
 - **Abas:** sair ou trocar de conta limpa as outras abas do navegador. Sessão vencida não apaga o que a pessoa digitou.
 - **Limite conhecido:** a fila e a memória de planos são de um processo só. Com mais de um, cada um tem as suas.
 
+**D36. O PDF vai do envio ao texto guardado, ainda sem IA.** *(líder, 30/12/2026)*
+- **Chave:** `ENVIO_DE_PDF=1` liga. Em produção nasce desligado, e o envio responde 404.
+- **Envio:** PDF cru no corpo, gravado em fluxo, com até 50 MB, 240 s no total e 20 s sem nenhum byte. O tamanho que vale é o que chega.
+- **Limites:** uma leitura por vez e 5 envios em 24 horas por conta. No site inteiro, 6 envios ao mesmo tempo e 300 MB guardados. Leitura que falhou dá lugar ao próximo envio e não conta nos 10 editais, mas conta nos 5 do dia.
+- **Volume:** 320 MB em memória, só do app e do worker. Se os dois param juntos, os PDFs somem e a leitura falha com `falha_interna`: a pessoa envia de novo.
+- **Fila:** uma leitura por vez, até 5 novas tentativas se o leitor estiver fora. Falha do próprio PDF não repete.
+- **Texto:** até 2 MB por edital. O maior dos 21 de `avaliacao/` tem 384 KB. Some com o edital ou a conta, ou em 7 dias se ninguém concluir.
+- **Limite conhecido:** os tetos do envio são de um processo só, como na D35.
+
 ## Em aberto
 | Questão | Resolver até |
 |---|---|

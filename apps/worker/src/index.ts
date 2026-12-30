@@ -1,9 +1,12 @@
 import { once } from "node:events";
+import { mkdir } from "node:fs/promises";
 import { criarBanco, executarComando, resumirErro, verificarBanco } from "@edital/banco";
 import { limparContas } from "@edital/banco/contas";
-import { criarFila, FILA_VERIFICACAO } from "@edital/banco/fila";
+import { criarFila, FILA_LEITURA, FILA_LEITURA_FALHOU, FILA_VERIFICACAO } from "@edital/banco/fila";
+import { limparLeituras, limparPelaIdade } from "@edital/banco/pdfs";
 import { lerAmbienteDoWorker } from "./ambiente.ts";
 import { aguardarLeitor } from "./leitor.ts";
+import { desistirDoPdf, lerPdf } from "./leitura.ts";
 import { limparDeHoraEmHora } from "./limpeza.ts";
 import { criarServidorDeSaude, ENDERECO_DE_SAUDE } from "./saude.ts";
 
@@ -12,7 +15,7 @@ process.once("SIGTERM", () => parar.abort());
 process.once("SIGINT", () => parar.abort());
 
 async function executar() {
-  const { URL_BANCO_WORKER, URL_LEITOR, PORTA_SAUDE } = lerAmbienteDoWorker();
+  const { URL_BANCO_WORKER, URL_LEITOR, PORTA_SAUDE, PASTA_DOS_PDFS: pasta } = lerAmbienteDoWorker();
   const { db, encerrar } = criarBanco(URL_BANCO_WORKER);
   const fila = criarFila(URL_BANCO_WORKER, "consome");
   fila.on("error", (erro) => {
@@ -27,10 +30,34 @@ async function executar() {
     await fila.work(FILA_VERIFICACAO, async (itens) => {
       for (const item of itens) console.log(`${FILA_VERIFICACAO}: item ${item.id} recebido`);
     });
+    if (pasta) {
+      await mkdir(pasta, { recursive: true, mode: 0o700 });
+      // Um item por vez: o leitor também só atende um.
+      await fila.work(FILA_LEITURA, async ([item]) => {
+        if (!item) return;
+        const inicio = performance.now();
+        const fim = await lerPdf({ db, pasta, urlLeitor: URL_LEITOR, sinal: AbortSignal.any([parar.signal, item.signal]) }, item.data);
+        console.log(`${FILA_LEITURA}: item ${item.id}, ${fim}, em ${Math.round(performance.now() - inicio)} ms`);
+      });
+      await fila.work(FILA_LEITURA_FALHOU, async ([item]) => {
+        if (!item) return;
+        await desistirDoPdf({ db, pasta }, item.data);
+        console.log(`${FILA_LEITURA_FALHOU}: item ${item.id} encerrado`);
+      });
+    } else console.log("Leitura de PDF desligada: falta PASTA_DOS_PDFS");
     saude.listen(PORTA_SAUDE, ENDERECO_DE_SAUDE);
     await once(saude, "listening");
     console.log("Worker pronto");
-    limparDeHoraEmHora(() => limparContas(db), parar.signal);
+    limparDeHoraEmHora("contas", () => limparContas(db), parar.signal);
+    limparDeHoraEmHora(
+      "leituras",
+      async () => {
+        // Primeiro a que não depende do banco.
+        if (pasta) await limparPelaIdade(pasta);
+        await limparLeituras(db, pasta);
+      },
+      parar.signal,
+    );
     if (!parar.signal.aborted) await once(parar.signal, "abort");
   } catch (erro) {
     // Pedido de parada durante a subida não é falha.

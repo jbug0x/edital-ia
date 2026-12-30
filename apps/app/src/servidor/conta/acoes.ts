@@ -9,12 +9,13 @@ import { obterBanco } from "../banco";
 import { apagarAparelho, apagarSessao, COOKIE_DA_SESSAO, COOKIE_DO_APARELHO, gravarAparelho, gravarSessao } from "./cookies";
 import { mensagens, obterEnvio, type Envio, type Mensagem } from "./email";
 import { enderecoDe, porEndereco } from "./endereco";
+import { apagarPdfs, emLeitura } from "../editais/leitura";
 import { calculos } from "../editais/vez";
 import { ErroDaConta, type CodigoDeErro } from "./erros";
 import { comCalculo, comContagem, comTentativa, exigirVaga, LIMITES } from "./limites";
 import { acao, vazia } from "./rota";
 import { conferirSenha, gerarHash } from "./senha";
-import { obterConta } from "./sessao";
+import { comContaLogada, obterConta } from "./sessao";
 import * as formatos from "./validacao";
 
 /**
@@ -205,12 +206,15 @@ export const excluir = acao(formatos.exclusao, async ({ pedido, dados: { senhaAt
   // O mesmo contador da troca: quem tomou a sessão não ganha mais palpites de senha por ter duas rotas.
   const { janelaS, sessao: porSessao } = LIMITES.trocar;
   const quem = await obterConta();
+  let pdfs: string[] = [];
   const excluida = await comTentativa(db, [{ nome: `trocar:sessao:${sessao}`, maximo: porSessao }], janelaS, async () => {
     if (!(await comCalculo(db, endereco, () => conferirSenha(endereco, senhaAtual, conta.senhaHash), true))) return undefined;
+    pdfs = await comContaLogada(emLeitura);
     if (!(await excluirConta(db, sessao, conta.senhaHash))) throw new ErroDaConta("sem_sessao");
     return true;
   });
   if (!excluida) throw new ErroDaConta("senha_atual_incorreta");
+  await apagarPdfs(pdfs);
   if (quem) calculos().prontos.esquecer(quem.id);
   const resposta = vazia(204);
   apagarSessao(resposta);

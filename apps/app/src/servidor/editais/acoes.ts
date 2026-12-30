@@ -1,5 +1,5 @@
 import "server-only";
-import { editais, progresso, type Transacao } from "@edital/banco";
+import { editais, paginas, progresso, type Transacao } from "@edital/banco";
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -13,6 +13,7 @@ import { acompanhamentoDe, diaDeHoje, hojeDe, paraLinha, type Edital, type Linha
 import { diaNoFuso, FUSO_PADRAO } from "./dia";
 import { ErroDosEditais } from "./erros";
 import { lerDados, lerGuardados, paraGuardar, paraOMotor, type DadosDoEdital, type Problema } from "./formato";
+import { apagarPdfs, EM_LEITURA, travarConta } from "./leitura";
 import { LIMITES } from "./limites";
 import { rota } from "./rota";
 import { calculos, emPartes, type Quem } from "./vez";
@@ -76,8 +77,7 @@ const criacao = z.strictObject({ dados: z.unknown() });
 export const criar = rota("escrita", { limite: "gravar", corpo: LIMITES.corpoDosDados }, async ({ corpo }) => {
   const dados = validarDados(validar(criacao, corpo).dados, null);
   return comContaLogada(async (tx, conta) => {
-    // Um por vez em cada conta, para dois pedidos juntos não passarem do limite.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${conta.id}, 1))`);
+    await travarConta(tx, conta);
     const [total] = await tx.select({ n: count() }).from(editais).where(eq(editais.usuarioId, conta.id));
     if ((total?.n ?? 0) >= LIMITES.editais) throw new ErroDosEditais("limite_atingido");
     const [novo] = await tx
@@ -102,6 +102,7 @@ export const editar = rota("escrita", { limite: "gravar", corpo: LIMITES.corpoDo
   const { versao, dados: brutos } = validar(edicao, corpo);
   return comContaLogada(async (tx, conta) => {
     const guardado = await lerEdital(tx, conta, id);
+    if (EM_LEITURA.some((s) => s === guardado.situacao)) throw new ErroDosEditais("leitura_em_andamento");
     if (guardado.versao !== versao) throw new ErroDosEditais("versao_antiga", { versao: guardado.versao });
     const dados = validarDados(brutos, guardado.inicio);
 
@@ -123,14 +124,14 @@ export const editar = rota("escrita", { limite: "gravar", corpo: LIMITES.corpoDo
   });
 });
 
-export const apagar = rota("escrita", { limite: "gravar" }, ({ id }) =>
-  comContaLogada(async (tx, conta) => {
-    const apagados = await tx.delete(editais).where(doDono(conta, id)).returning({ id: editais.id });
-    if (!apagados.length) throw new ErroDosEditais("nao_encontrado");
-    calculos().prontos.esquecer(conta.id, id);
-    return vazia(204);
-  }),
-);
+/** Também cancela a leitura: o worker percebe que o edital sumiu e para. */
+export const apagar = rota("escrita", { limite: "gravar" }, async ({ conta, id }) => {
+  const apagados = await comContaLogada((tx) => tx.delete(editais).where(doDono(conta, id)).returning({ id: editais.id }));
+  if (!apagados.length) throw new ErroDosEditais("nao_encontrado");
+  await apagarPdfs([id]);
+  calculos().prontos.esquecer(conta.id, id);
+  return vazia(204);
+});
 
 /* /api/plano/[id] */
 
@@ -262,18 +263,37 @@ async function marcarTarefas(conta: Conta, id: string, acao: "marcar" | "marcar_
 /* /api/conta/exportar */
 
 /** Tudo que a pessoa pode levar (LGPD). Ficam fora só os hashes de senha e de sessão, que não servem para ela. */
-export const exportar = rota("leitura", { limite: "exportar" }, () =>
+const juntarTudo = () =>
   comContaLogada(async (tx, conta) => {
     const { rows } = await tx.execute<{ criada_em: string }>(sql`select criada_em from edital.contas where id = ${conta.id}`);
     const guardados = await tx.select().from(editais).where(eq(editais.usuarioId, conta.id)).orderBy(asc(editais.criadoEm));
     const feitos = await tx.select().from(progresso).where(eq(progresso.usuarioId, conta.id)).orderBy(asc(progresso.feitaEm), asc(progresso.tarefa));
+    const lidas = await tx
+      .select({ editalId: paginas.editalId, numero: paginas.numero, origem: paginas.origem, texto: paginas.texto })
+      .from(paginas)
+      .where(eq(paginas.usuarioId, conta.id))
+      .orderBy(asc(paginas.numero));
     return NextResponse.json(
       {
         geradoEm: new Date().toISOString(),
         conta: { email: conta.email, criadaEm: new Date(rows[0]?.criada_em ?? NaN) },
-        editais: guardados.map((e) => ({ ...e, progresso: feitos.filter((p) => p.editalId === e.id) })),
+        editais: guardados.map((e) => ({
+          ...e,
+          progresso: feitos.filter((p) => p.editalId === e.id),
+          paginas: lidas.filter((p) => p.editalId === e.id).map(({ numero, origem, texto }) => ({ numero, origem, texto })),
+        })),
       },
       { headers: { "Content-Disposition": 'attachment; filename="meus-dados.json"' } },
     );
-  }),
-);
+  });
+
+let exportando = 0;
+export const exportar = rota("leitura", { limite: "exportar" }, async () => {
+  if (exportando >= LIMITES.exportar.juntas) throw new ErroDaConta("ocupado", { esperarS: 30 });
+  exportando++;
+  try {
+    return await juntarTudo();
+  } finally {
+    exportando--;
+  }
+});

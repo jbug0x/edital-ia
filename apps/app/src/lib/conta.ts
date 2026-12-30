@@ -48,6 +48,11 @@ const TEXTOS: Record<Codigo, Texto> = {
   plano_incompleto: { titulo: "Falta um dado para montar o plano", texto: "Informe a data da prova e pelo menos uma matéria." },
   tarefa_fora_do_plano: { titulo: "O plano mudou", texto: "Nada foi marcado. A tela já mostra o plano de agora." },
   limite_atingido: { titulo: "Sua conta chegou ao limite", texto: "Para continuar, apague um edital que você não usa mais." },
+  leitura_em_andamento: { titulo: "Já estamos lendo um edital seu", texto: "Espere a leitura acabar ou cancele antes de continuar." },
+  envios_demais: { titulo: "Você já enviou 5 PDFs em 24 horas", texto: "Tente de novo amanhã ou digite os dados do edital." },
+  // Os mesmos de lib/erros-de-pdf.ts, para quando a recusa vem do servidor.
+  nao_e_pdf: { titulo: "Este arquivo não é um PDF", texto: "Baixe o edital em PDF no site da banca." },
+  grande_demais: { titulo: "O arquivo passa de 50 MB", texto: "Veja se a banca oferece uma versão menor ou com os anexos separados." },
 };
 export const SEM_INTERNET: Falha = { codigo: "sem_internet", campos: {}, esperarS: 0 };
 

@@ -91,7 +91,7 @@ describe("acesso direto às tabelas de conta", () => {
           "ler_link", "pedir_cadastro", "pedir_redefinicao", "redefinir_senha", "senha_da_sessao", "tentar", "trocar_senha",
         ],
       },
-      { papel: "edital_worker", funcoes: ["limpar_contas"] },
+      { papel: "edital_worker", funcoes: ["limpar_contas", "limpar_leituras"] },
     ]);
   });
 

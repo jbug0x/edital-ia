@@ -26,11 +26,22 @@ export const LIMITES = {
   calcular: { janelaS: 15 * MINUTO, conta: 200 },
   /** Ver a lista e o edital. A tela relê os dois quando a pessoa volta para a aba. */
   ler: { janelaS: 15 * MINUTO, conta: 600 },
-  exportar: { janelaS: 60 * MINUTO, conta: 5 },
+  /** Perguntar em que pé está a leitura. A cada 3 s, são 300 em 15 min: sobra para duas abas. */
+  acompanhar: { janelaS: 15 * MINUTO, conta: 900 },
+  /** Tentativas de envio, inclusive as recusadas e as que param no meio. */
+  enviar: { janelaS: 60 * MINUTO, conta: 20 },
+  /** `juntas` é no site inteiro: com o texto de 10 editais, uma resposta pode passar de 20 MB. */
+  exportar: { janelaS: 60 * MINUTO, conta: 5, juntas: 2 },
   /** Respostas que ainda não chegaram inteiras a quem pediu. O teto de bytes só recusa as maiores que `pequena`. */
   emAberto: { conta: 20, bytes: 150 * MB, pequena: 64 * KB, prazoS: 120 },
   /** Quem espera a vez de calcular, na mesma conta e no total. Só um cálculo roda por vez, e quem calculou menos passa na frente. */
   fila: { conta: 5, total: 20, metadeS: 10 },
+  /**
+   * PDF. `megabytes` é o LIMITE_MB do leitor. `porDia` conta só os recebidos inteiros, em 24 horas. `prazoS`, para o arquivo todo chegar,
+   * fica abaixo dos 300 s em que o Node corta qualquer pedido: 50 MB chegam a tempo com 1,75 Mbps. `paradoS`: sem nenhum byte. `juntos` e
+   * `espaco` são do site inteiro, e `espaco` cabe no volume do Compose.
+   */
+  pdf: { megabytes: 50, porDia: 5, prazoS: 240, paradoS: 20, juntos: 6, espaco: 300 * MB },
   /** Planos prontos na memória. */
   prontos: 32 * MB,
 } as const;

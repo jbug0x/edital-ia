@@ -51,6 +51,9 @@ services:
     build: { context: ., dockerfile: infra/docker/Dockerfile, target: app }
     environment:
       URL_BANCO_APP: postgres://edital_app:local-app@postgres:5432/edital
+      ENVIO_DE_PDF: "1"
+      PASTA_DOS_PDFS: /pdfs
+    volumes: ["pdfs:/pdfs"]
     ports:
       - "127.0.0.1:${PORTA_APP:-3000}:3000"
     depends_on:
@@ -62,7 +65,8 @@ services:
       timeout: 5s
       retries: 6
       start_period: 20s
-    mem_limit: 512m
+    # Os PDFs que esperam a leitura contam nesta memória.
+    mem_limit: 768m
 
   worker:
     <<: *servico
@@ -70,6 +74,8 @@ services:
     environment:
       URL_BANCO_WORKER: postgres://edital_worker:local-worker@postgres:5432/edital
       URL_LEITOR: http://leitor:4000
+      PASTA_DOS_PDFS: /pdfs
+    volumes: ["pdfs:/pdfs"]
     depends_on:
       migracao: { condition: service_completed_successfully }
       leitor: { condition: service_healthy }
@@ -113,3 +119,7 @@ services:
 
 volumes:
   postgres:
+  # Os PDFs que esperam a leitura (D36), só no app e no worker. Fica na memória: some quando os dois param.
+  pdfs:
+    driver: local
+    driver_opts: { type: tmpfs, device: tmpfs, o: "size=320m,uid=1000,gid=1000,mode=0700,noexec,nosuid,nodev" }

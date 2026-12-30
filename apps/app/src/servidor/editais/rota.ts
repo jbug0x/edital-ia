@@ -14,11 +14,11 @@ import { LIMITES } from "./limites";
 
 type Opcoes = {
   /** Pedidos por pessoa. */
-  limite: "ler" | "gravar" | "calcular" | "exportar";
+  limite: "ler" | "gravar" | "calcular" | "acompanhar" | "enviar" | "exportar";
   /** Tamanho máximo do corpo. Sem ele, o corpo é ignorado. */
   corpo?: number;
 };
-type Contexto = { conta: Conta; id: string; corpo: unknown; /** Avisa quando a conexão acaba. */ sinal: AbortSignal };
+type Contexto = { conta: Conta; id: string; corpo: unknown; pedido: NextRequest; /** Avisa quando a conexão acaba. */ sinal: AbortSignal };
 /** Em rota sem [id] no endereço, o Next 16.5 entrega `params` indefinido, embora o tipo dele diga que há um objeto. */
 type Parametros = { params: Promise<{ id?: string }> | undefined };
 
@@ -43,7 +43,7 @@ export function rota(metodo: "leitura" | "escrita", { limite, corpo }: Opcoes, f
         // Id que nem é UUID responde como os outros que a pessoa não tem.
         if (id && !z.guid().safeParse(id).success) throw new ErroDosEditais("nao_encontrado");
         try {
-          return await fn({ conta, id, sinal: pedido.signal, corpo: corpo === undefined ? undefined : await lerCorpo(pedido, corpo) });
+          return await fn({ conta, id, pedido, sinal: pedido.signal, corpo: corpo === undefined ? undefined : await lerCorpo(pedido, corpo) });
         } catch (erro) {
           // Outro aparelho excluiu a conta ou o edital no meio do pedido.
           if (erro instanceof ContaInexistente) throw new ErroDaConta("sem_sessao");

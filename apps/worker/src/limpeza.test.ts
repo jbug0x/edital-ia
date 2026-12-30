@@ -11,7 +11,7 @@ it("roda ao começar e a cada hora, continua depois de falha e para com o sinal"
   const erros = vi.spyOn(console, "error").mockImplementation(() => undefined);
   const parar = new AbortController();
   const limpar = vi.fn().mockRejectedValueOnce(new Error("segredo na mensagem")).mockResolvedValue(undefined);
-  limparDeHoraEmHora(limpar, parar.signal);
+  limparDeHoraEmHora("contas", limpar, parar.signal);
   expect(limpar).toHaveBeenCalledTimes(1);
   await vi.advanceTimersByTimeAsync(2 * 3_600_000);
   expect(limpar).toHaveBeenCalledTimes(3);

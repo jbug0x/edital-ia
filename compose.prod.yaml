@@ -1,6 +1,6 @@
 # Produção: VPS com 4 vCPU e 8 GB, atrás do Cloudflare Tunnel.
 # Sem "ports:" em nenhum serviço: a única entrada é o cloudflared.
-# Os limites somam 3,75 vCPU e cerca de 5,3 GB. O resto fica para o sistema.
+# Os limites somam 3,75 vCPU e cerca de 5,5 GB. O resto fica para o sistema.
 # Este arquivo é preparação. O deploy vem em uma etapa futura.
 name: edital-prod
 
@@ -45,6 +45,10 @@ services:
       URL_DO_SITE: ${URL_DO_SITE:?defina URL_DO_SITE, com https}
       # O app só é alcançável pelo túnel, então este cabeçalho vem do Cloudflare.
       CONFIAR_CF_CONNECTING_IP: "1"
+      # Desligado até a leitura por IA existir (D36).
+      ENVIO_DE_PDF: ${ENVIO_DE_PDF:-0}
+      PASTA_DOS_PDFS: /pdfs
+    volumes: ["pdfs:/pdfs"]
     networks: [entrada, banco]
     depends_on:
       migracao: { condition: service_completed_successfully }
@@ -55,7 +59,8 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
-    mem_limit: 1g
+    # Os PDFs que esperam a leitura contam nesta memória.
+    mem_limit: 1280m
     cpus: 1
     pids_limit: 200
 
@@ -66,6 +71,8 @@ services:
     environment:
       URL_BANCO_WORKER: ${URL_BANCO_WORKER:?defina URL_BANCO_WORKER}
       URL_LEITOR: http://leitor:4000
+      PASTA_DOS_PDFS: /pdfs
+    volumes: ["pdfs:/pdfs"]
     networks: [banco, leitura, saida]
     depends_on:
       migracao: { condition: service_completed_successfully }
@@ -171,3 +178,7 @@ networks:
 
 volumes:
   postgres:
+  # Os PDFs que esperam a leitura (D36), só no app e no worker. Fica na memória: some quando os dois param.
+  pdfs:
+    driver: local
+    driver_opts: { type: tmpfs, device: tmpfs, o: "size=320m,uid=1000,gid=1000,mode=0700,noexec,nosuid,nodev" }

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
-import { APP, APP_COM_CONTAS, APP_SEM_BANCO } from "./ambiente.ts";
+import { APP, APP_COM_CONTAS, APP_SEM_BANCO, PASTA_DOS_PDFS } from "./ambiente.ts";
 
 // No PC, as variáveis vêm do .env da raiz. O que já está no ambiente tem preferência.
 const arquivoEnv = fileURLToPath(new URL("../.env", import.meta.url));
@@ -15,7 +15,16 @@ function servidor(url: string, urlBanco: string, urlDoSite: string) {
   return {
     command: "node --import tsx servidor.ts",
     url,
-    env: { PORT: new URL(url).port, HOSTNAME: "127.0.0.1", URL_BANCO_APP: urlBanco, URL_DO_SITE: urlDoSite, ENVIO_DE_EMAIL: "arquivo" },
+    env: {
+      PORT: new URL(url).port,
+      HOSTNAME: "127.0.0.1",
+      URL_BANCO_APP: urlBanco,
+      URL_DO_SITE: urlDoSite,
+      ENVIO_DE_EMAIL: "arquivo",
+      // Só o site com contas recebe PDF. O outro mostra o que a API responde com o envio desligado.
+      ENVIO_DE_PDF: urlDoSite ? "1" : "0",
+      PASTA_DOS_PDFS,
+    },
     reuseExistingServer: false,
     timeout: 60_000,
   };

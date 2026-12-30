@@ -14,6 +14,7 @@ export interface Servico {
 export interface Compose {
   services: Record<string, Servico>;
   networks?: Record<string, { internal?: boolean; external?: boolean } | null>;
+  volumes?: Record<string, { driver_opts?: Record<string, string> } | null>;
 }
 
 export function lerTexto(caminho: string): string {
@@ -123,6 +124,16 @@ export function problemasEmProducao(compose: Compose): string[] {
       for (const rede of redesDe(servico)) if (!ehInterna(compose, rede)) acusar(`rede ${rede} tem internet`);
       if (nome === "leitor" && redesDe(servico).length === 0) acusar("sem rede para falar com o worker");
     }
+  }
+
+  // Os PDFs são de quem os envia: só o app, que recebe, e o worker, que entrega ao leitor, chegam neles.
+  const opcoes = compose.volumes?.["pdfs"]?.driver_opts ?? {};
+  if (opcoes["type"] !== "tmpfs" || !/(^|,)size=\d+m(,|$)/.test(opcoes["o"] ?? "")) problemas.push("pdfs: volume sem tamanho limitado");
+  if (!/(^|,)mode=0700(,|$)/.test(opcoes["o"] ?? "") || !/noexec/.test(opcoes["o"] ?? "")) problemas.push("pdfs: volume aberto demais");
+  for (const [nome, servico] of servicos) {
+    const tem = lista(servico["volumes"]).some((v) => /^pdfs:|"source":"pdfs"/.test(v));
+    if (tem && nome !== "app" && nome !== "worker") problemas.push(`${nome}: recebe o volume dos PDFs`);
+    if (!tem && (nome === "app" || nome === "worker")) problemas.push(`${nome}: sem o volume dos PDFs`);
   }
 
   // Quem divide rede com quem. O resto do isolamento depende disto.

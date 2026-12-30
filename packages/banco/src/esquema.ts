@@ -14,8 +14,20 @@ export const edital = pgSchema("edital");
 // Fora de comUsuario a configuração é nula ou vazia: vira NULL e nenhuma linha passa.
 const donoDaLinha = sql`usuario_id = NULLIF(current_setting('app.usuario_id', true), '')::uuid`;
 
+const ligadaALimpeza = sql`current_setting('app.limpeza', true) = '1'`;
+const daLimpeza = sql`current_setting('app.limpeza', true) = '1' AND dados IS NULL`;
+
 /** Excluir a conta apaga a linha. */
 const daConta = () => uuid("usuario_id").references((): AnyPgColumn => contas.id, { onDelete: "cascade" });
+
+/**
+ * Por que a leitura do PDF parou. São os códigos do leitor que falam do arquivo, mais `falha_interna`, quando a culpa é nossa.
+ * O texto do CHECK repete a lista.
+ */
+export const FALHAS_DA_LEITURA = [
+  "nao_e_pdf", "grande_demais", "paginas_demais", "ocr_demais", "protegido_por_senha", "corrompido", "tempo_esgotado", "falha_interna",
+] as const;
+export type FalhaDaLeitura = (typeof FALHAS_DA_LEITURA)[number];
 
 /** Toda tabela com dado de usuário precisa de política aqui e de FORCE e grants em uma migration. */
 export const editais = edital.table(
@@ -26,6 +38,7 @@ export const editais = edital.table(
     situacao: text({ enum: ["recebido", "processando", "pronto", "falhou"] })
       .notNull()
       .default("recebido"),
+    falha: text({ enum: FALHAS_DA_LEITURA }),
     criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
     /**
      * O que a pessoa conferiu e respondeu. É lido e gravado sempre inteiro. O formato é o de
@@ -50,11 +63,50 @@ export const editais = edital.table(
       AND (dados_antes IS NULL OR (jsonb_typeof(dados_antes) = 'object' AND octet_length(dados_antes::text) <= 1000000))`),
     check("editais_inicio_valido", sql`inicio IS NULL OR dados IS NOT NULL`),
     check("editais_situacao_valida", sql`situacao IN ('recebido', 'processando', 'pronto', 'falhou')`),
+    check("editais_falha_valida", sql`(falha IS NULL OR situacao = 'falhou') AND falha IN
+      ('nao_e_pdf', 'grande_demais', 'paginas_demais', 'ocr_demais', 'protegido_por_senha', 'corrompido', 'tempo_esgotado', 'falha_interna')`),
     pgPolicy("editais_do_usuario", {
       to: [papelApp, papelWorker],
       using: donoDaLinha,
       withCheck: donoDaLinha,
     }),
+    // Só dentro de edital.limpar_leituras, que liga esta configuração, e só nos que ninguém concluiu.
+    pgPolicy("editais_da_limpeza", { to: papelDono, using: daLimpeza, withCheck: daLimpeza }),
+  ],
+);
+
+/** O texto de cada página do PDF, para a IA usar depois. É hostil: nunca vai para log, e na tela é só texto. */
+export const paginas = edital.table(
+  "paginas",
+  {
+    editalId: uuid("edital_id").notNull(),
+    usuarioId: uuid("usuario_id").notNull(),
+    /** Página física do PDF, a partir de 1. */
+    numero: smallint().notNull(),
+    origem: text({ enum: ["texto", "ocr", "vazia"] }).notNull(),
+    texto: text().notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "paginas_pk", columns: [t.editalId, t.numero] }),
+    foreignKey({ name: "paginas_do_edital", columns: [t.editalId, t.usuarioId], foreignColumns: [editais.id, editais.usuarioId] }).onDelete("cascade"),
+    index("paginas_da_conta").on(t.usuarioId),
+    check("paginas_validas", sql`numero >= 1 AND origem IN ('texto', 'ocr', 'vazia') AND octet_length(texto) <= 2097152`),
+    pgPolicy("paginas_do_usuario", { to: [papelApp, papelWorker], using: donoDaLinha, withCheck: donoDaLinha }),
+  ],
+);
+
+/** Uma linha por PDF recebido, para o limite por dia. Não sai com o edital: apagar e enviar de novo também conta. Dura 24 h. */
+export const envios = edital.table(
+  "envios",
+  {
+    editalId: uuid("edital_id").primaryKey(),
+    usuarioId: daConta().notNull(),
+    enviadoEm: timestamp("enviado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("envios_da_conta").on(t.usuarioId),
+    pgPolicy("envios_do_usuario", { to: papelApp, using: donoDaLinha, withCheck: donoDaLinha }),
+    pgPolicy("envios_da_limpeza", { to: papelDono, using: ligadaALimpeza, withCheck: ligadaALimpeza }),
   ],
 );
 

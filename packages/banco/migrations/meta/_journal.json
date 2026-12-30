@@ -43,6 +43,13 @@
       "when": 1798296197816,
       "tag": "0005_guardar_plano",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798604538390,
+      "tag": "0006_leitura_do_pdf",
+      "breakpoints": true
     }
   ]
 }

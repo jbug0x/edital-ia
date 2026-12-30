@@ -112,6 +112,11 @@ jobs:
       # Antes das variáveis: o build não pode depender do banco.
       - run: npm run build
       - run: npx --no-install playwright install --with-deps chromium
+      # pdf.spec.ts sobe o worker e o leitor.
+      - name: Instalar poppler e tesseract
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-por fonts-liberation
       - name: Carregar as variáveis fictícias
         run: grep -E '^[A-Z_]+=' .env.example >> "$GITHUB_ENV"
       - run: npm run banco:preparar
@@ -157,6 +162,11 @@ jobs:
           node-version: 24
       - name: Extrair um PDF com texto e um só com imagem
         run: node infra/scripts/conferir-leitor.ts http://127.0.0.1:4000
+      - name: Conferir se só o app e o worker dividem a pasta dos PDFs
+        run: |
+          docker compose --profile completo exec -T app sh -c 'echo ok > /pdfs/conferir'
+          docker compose --profile completo exec -T worker rm /pdfs/conferir
+          docker compose --profile completo exec -T leitor sh -c '! test -e /pdfs'
       # Nada pode passar de um PDF para o seguinte. A imagem não tem pgrep, por isso a busca em /proc.
       - name: Conferir se o leitor limpa processos e arquivos entre dois PDFs
         run: |

@@ -81,6 +81,22 @@ Para testar com um PDF seu:
 curl.exe -H "Content-Type: application/pdf" --data-binary "@C:\caminho\edital.pdf" http://localhost:4000/extrair -o resultado.json
 ```
 
+### Enviar um PDF pelo site
+*(Roteiro não testado no Windows.)* Ainda não há tela. O `.env` precisa de `ENVIO_DE_PDF=1` e `PASTA_DOS_PDFS=../../pdfs-locais`, que já vêm no `.env.example`. Se o seu `.env` é antigo, acrescente as duas linhas e rode `npm.cmd run banco:migrar`.
+
+1. Suba o leitor e o worker com os comandos acima, e o site com `npm.cmd run dev`.
+2. Entre na sua conta em `http://localhost:3000`, abra as ferramentas do navegador (F12) e, em Console, cole:
+
+   ```js
+   const campo = Object.assign(document.createElement("input"), { type: "file" });
+   campo.onchange = async () => console.log(await (await fetch("/api/editais/pdf", { method: "POST", headers: { "Content-Type": "application/pdf" }, body: campo.files[0] })).json());
+   campo.click();
+   ```
+
+3. Com o `id` que apareceu, abra `http://localhost:3000/api/editais/ID/leitura`. No fim, o texto está no arquivo de Conta, "Baixar meus dados".
+
+O PDF fica em `pdfs-locais`, fora do Git, só até a leitura acabar.
+
 Para conferir se o leitor do container funciona, inclusive o OCR: `node infra\scripts\conferir-leitor.ts`.
 
 Os limites do leitor (`LIMITE_MB`, `LIMITE_PAGINAS`, `LIMITE_PAGINAS_OCR` e `TEMPO_LIMITE_S`) ficam no `.env`. Mudou o valor, repita o comando que sobe o leitor.
@@ -101,6 +117,8 @@ npx.cmd playwright install chromium   # só na primeira vez
 npm.cmd run build
 npm.cmd run teste:e2e
 ```
+
+Sem poppler e tesseract, os testes de leitura de PDF são pulados. Para rodar com o leitor do Docker no ar, defina antes `$env:URL_LEITOR_E2E = "http://localhost:4000"`.
 
 ## Tudo em containers
 Serve para conferir as imagens. Pare o `npm.cmd run dev` antes, porque os dois usam a porta 3000. O build é a parte pesada: feche o que não estiver usando.

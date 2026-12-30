@@ -18,6 +18,7 @@
 **/*.test.tsx
 **/*.tsbuildinfo
 **/emails-locais
+**/pdfs-locais
 **/.env
 **/.env.*
 **/*.pem

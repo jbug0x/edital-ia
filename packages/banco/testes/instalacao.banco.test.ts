@@ -136,6 +136,26 @@ describe("preparar e migrar", () => {
       expect(await tabelasDesprotegidas(novo)).toEqual([]);
     }), 120_000);
 
+  it("a migration 0006 preserva editais, planos e progresso que já existiam", () =>
+    comBancoVazio(async (ambiente, novo) => {
+      expect((await rodarScript("banco:preparar", ambiente)).codigo).toBe(0);
+      await migrarAte(6, ambiente.URL_BANCO_DONO);
+      const ana = randomUUID();
+      await criarContas(novo, [ana]);
+      await novo.query("insert into edital.editais (id, usuario_id, situacao, dados, versao, inicio) values ($1, $1, 'pronto', '{\"formato\": 1}', 3, '2026-12-01')", [ana]);
+      await novo.query("insert into edital.editais (usuario_id, situacao) values ($1, 'falhou')", [ana]);
+      await novo.query("insert into edital.progresso (edital_id, usuario_id, tarefa, data, minutos, terminou_assunto, tipo, materia, assunto) values ($1, $1, 't', '2026-12-01', 30, true, 'estudo', 'm', 'a')", [ana]);
+      const saida = await rodarScript("banco:migrar", ambiente);
+      expect(saida.codigo, saida.texto).toBe(0);
+      expect((await novo.query("select situacao, versao, falha from edital.editais order by versao")).rows).toEqual([
+        { situacao: "falhou", versao: 0, falha: null },
+        { situacao: "pronto", versao: 3, falha: null },
+      ]);
+      expect((await novo.query("select 1 from edital.progresso")).rowCount).toBe(1);
+      expect(await tabelasDesprotegidas(novo)).toEqual([]);
+      expect(await retrato(novo)).toEqual(await retrato(admin));
+    }), 120_000);
+
   it("a senha trocada na URL passa a valer", async () => {
     const original = url("URL_BANCO_APP");
     const nova = new URL(original);

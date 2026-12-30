@@ -11,11 +11,12 @@ function exemplo(): Compose {
     pids_limit: 100,
   };
   return {
+    volumes: { pdfs: { driver_opts: { type: "tmpfs", o: "size=320m,mode=0700,noexec" } } },
     networks: { borda: {}, saida: {}, dados: { internal: true }, leitura: { internal: true } },
     services: {
       cloudflared: { ...comum, environment: { TUNNEL_TOKEN: "x" }, networks: ["borda"] },
-      app: { ...comum, environment: { URL_BANCO_APP: "x" }, networks: ["borda", "dados"] },
-      worker: { ...comum, environment: ["URL_BANCO_WORKER=x"], networks: ["dados", "leitura", "saida"] },
+      app: { ...comum, volumes: ["pdfs:/pdfs"], environment: { URL_BANCO_APP: "x" }, networks: ["borda", "dados"] },
+      worker: { ...comum, volumes: ["pdfs:/pdfs"], environment: ["URL_BANCO_WORKER=x"], networks: ["dados", "leitura", "saida"] },
       leitor: { ...comum, ipc: "none", environment: { PORTA: 4000 }, networks: ["leitura"] },
       postgres: { ...comum, environment: { POSTGRES_PASSWORD: "x" }, networks: { dados: {} } },
       migracao: { ...comum, environment: { URL_BANCO_ADMIN: "x", URL_BANCO_DONO: "x" }, networks: ["dados"], restart: "no" },
@@ -35,6 +36,15 @@ describe("compose.prod.yaml", () => {
       .flatMap(([, servico]) => Object.keys(variaveis(servico)));
     expect(usadas).toEqual(expect.arrayContaining(["URL_BANCO_ADMIN", "URL_BANCO_DONO"]));
   });
+});
+
+it("o envio de PDF nasce desligado em produção, e o volume cabe o teto do app com folga", () => {
+  const { services, volumes } = lerCompose("compose.prod.yaml");
+  expect(services["app"] && variaveis(services["app"])["ENVIO_DE_PDF"]).toBe("${ENVIO_DE_PDF:-0}");
+  const teto = Number(/espaco: (\d+) \* MB/.exec(lerTexto("apps/app/src/servidor/editais/limites.ts"))?.[1]);
+  const volume = Number(/size=(\d+)m/.exec(volumes?.["pdfs"]?.driver_opts?.["o"] ?? "")?.[1]);
+  expect(teto).toBeGreaterThan(0);
+  expect(volume).toBeGreaterThan(teto);
 });
 
 describe("a conferência de produção acusa cada estrago", () => {
@@ -80,6 +90,11 @@ describe("a conferência de produção acusa cada estrago", () => {
     ["postgres: rede saida tem internet", (c) => (servico(c, "postgres").networks = ["dados", "saida"])],
     ["postgres divide rede com cloudflared", (c) => (servico(c, "cloudflared").networks = ["borda", "dados"])],
     ["migracao: migração não pode ficar reiniciando", (c) => (servico(c, "migracao")["restart"] = "always")],
+    ["leitor: recebe o volume dos PDFs", (c) => (servico(c, "leitor")["volumes"] = ["pdfs:/pdfs:ro"])],
+    ["postgres: recebe o volume dos PDFs", (c) => (servico(c, "postgres")["volumes"] = [{ type: "volume", source: "pdfs", target: "/x" }])],
+    ["worker: sem o volume dos PDFs", (c) => delete servico(c, "worker")["volumes"]],
+    ["pdfs: volume sem tamanho limitado", (c) => (c.volumes = { pdfs: null })],
+    ["pdfs: volume aberto demais", (c) => (c.volumes = { pdfs: { driver_opts: { type: "tmpfs", o: "size=320m,mode=0777,noexec" } } })],
     ["falta o serviço leitor", (c) => delete c.services["leitor"]],
   ])("%s", (problema, estragar) => {
     const compose = exemplo();

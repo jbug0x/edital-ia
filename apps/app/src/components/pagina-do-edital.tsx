@@ -42,7 +42,7 @@ export function PaginaDoEdital({ pagina }: { pagina: PaginaCitada }) {
       <dialog ref={dialogo} aria-labelledby={idDoTitulo}>
         <div className="dialogo-topo">
           <h2 id={idDoTitulo}>Página {pagina.numero}</h2>
-          <div className="passo-hora">
+          <div className="mais-menos">
             <button type="button" aria-label="Diminuir" onClick={() => ampliar(-1)}>
               −
             </button>

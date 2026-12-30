@@ -2,7 +2,7 @@
 const PULA = /^(nocoes|conhecimentos|lingua|de|da|do|das|dos|e|em|a|o|na|no)$/;
 
 /**
- * Sigla de 3 letras para o mapa: a primeira palavra que distingue a matéria. Se já foi usada, vale a palavra
+ * Sigla de 3 letras para o livro estreito: a primeira palavra que distingue a matéria. Se já foi usada, vale a palavra
  * seguinte. A ordem é a do edital, então a mesma lista dá sempre as mesmas siglas.
  */
 export function comSiglas<M extends { nome: string }>(materias: readonly M[]): (M & { sigla: string })[] {

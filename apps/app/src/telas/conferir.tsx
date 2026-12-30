@@ -11,8 +11,8 @@ import { ComDados } from "@/components/com-dados";
 import { DadoDoEdital } from "@/components/dado-do-edital";
 import { AvisoDeFalha } from "@/components/falha";
 import { PaginaDoEdital } from "@/components/pagina-do-edital";
-import { Bolha, Selo } from "@/components/sinais";
-import { Tela } from "@/components/tela";
+import { Selo } from "@/components/sinais";
+import { Caderno } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
 import type { Dados, MateriaConferida, Nivel, Prova, Respostas } from "@/dados/tipos";
@@ -30,7 +30,7 @@ type Aberta = { id: string; visto: Respostas | null; materia: MateriaConferida |
 const idDaPergunta = (id: string) => `falta-${id}`;
 
 export const TelaConferir = () => (
-  <ComDados titulo="Seu edital" larga>
+  <ComDados titulo="Seu edital" caderno>
     {(dados) => <Conferir dados={dados} />}
   </ComDados>
 );
@@ -129,8 +129,13 @@ function Conferir({ dados }: { dados: Dados }) {
   }
 
   return (
-    <Tela larga passo={{ numero: 2, nome: "conferir" }} aba={plano ? "/edital" : undefined}>
-      <div className="junto">
+    <Caderno
+      dupla
+      cor="lilas"
+      passo={{ numero: 2, nome: "conferir" }}
+      aba={plano ? "/edital" : undefined}
+      abertura={
+        <>
         <Titulo>{digitado ? DIGITADO : TITULO}</Titulo>
         <p>
           {[cargo, edital.orgao].filter(Boolean).join(", ")}.
@@ -143,7 +148,9 @@ function Conferir({ dados }: { dados: Dados }) {
             </>
           )}
         </p>
-      </div>
+        </>
+      }
+    >
       {semImagem && (
         <Aviso>
           <p>Passaram mais de 7 dias, e apagamos as imagens das páginas. Os dados e os números das páginas continuam aqui.</p>
@@ -180,7 +187,6 @@ function Conferir({ dados }: { dados: Dados }) {
           ))}
           {!faltaData && (
             <div className="respondida">
-              <Bolha cheia mini />
               <p>
                 Prova em <strong>{dataInteira(prova.data)}</strong> {prova.estimativa ? <Selo /> : <span className="suave">{digitado ? "informada" : "confirmada"} por você</span>}
               </p>
@@ -258,7 +264,7 @@ function Conferir({ dados }: { dados: Dados }) {
           {quantasFaltam ? "Continuar" : "Está tudo certo"}
         </Button>
       </div>
-    </Tela>
+    </Caderno>
   );
 }
 
@@ -291,20 +297,18 @@ function PerguntaDaData({ dados, aoUsar, aoCorrigir }: { dados: Dados; aoUsar: (
         />
       ) : (
         <div className="respostas">
-          <button type="button" className="resposta" onClick={() => aoUsar({ data: lida, estimativa: false })}>
-            <Bolha>S</Bolha>
-            <span>Sim, é esta</span>
+          <button type="button" className="botao" onClick={() => aoUsar({ data: lida, estimativa: false })}>
+            Sim, é esta
           </button>
           <button
             type="button"
-            className="resposta"
+            className="botao contorno"
             onClick={() => {
               setCorrigindo(true);
               aoCorrigir();
             }}
           >
-            <Bolha>N</Bolha>
-            <span>Não, corrigir</span>
+            Não, corrigir
           </button>
         </div>
       )}
@@ -346,15 +350,15 @@ function PerguntaDoPeso({ materia, dados, focar, aoInformar, aoDispensar }: Prop
       </p>
       {pagina && <PaginaDoEdital pagina={pagina} />}
       {outro ? (
-        <form onSubmit={usarOutro} noValidate className="pilha">
+        <form onSubmit={usarOutro} noValidate>
           <Campo id={idDoCampo} rotulo="Peso" curto inputMode="decimal" erro={erro} />
           <Button type="submit">Usar este peso</Button>
         </form>
       ) : (
         <div className="respostas pesos" role="group" aria-label={`Peso de ${materia.nome}`}>
           {[1, 2, 3, 4, 5].map((n) => (
-            <button key={n} type="button" className="resposta" aria-label={`Peso ${n}`} onClick={() => aoInformar(n)}>
-              <Bolha>{n}</Bolha>
+            <button key={n} type="button" className="botao contorno" aria-label={`Peso ${n}`} onClick={() => aoInformar(n)}>
+              {n}
             </button>
           ))}
           <button

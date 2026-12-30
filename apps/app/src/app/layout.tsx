@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { NOME_DO_APP } from "@edital/config";
 
-import { gabarito } from "@/fontes";
+import { FONTES } from "@/fontes";
 
 import "./globals.css";
 
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt-BR" className={gabarito.variable}>
+    <html lang="pt-BR" className={FONTES}>
       <body>
         <a className="pular" href="#conteudo">
           Pular para o conteúdo

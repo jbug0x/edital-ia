@@ -41,7 +41,7 @@ export function CampoData({ legenda, inicial, estimativa, hoje, aoUsar }: Props)
   }
 
   return (
-    <form onSubmit={enviar} noValidate className="pilha">
+    <form onSubmit={enviar} noValidate className="pilha-de-blocos">
       <fieldset className="campo" data-erro={erro ? "" : undefined}>
         <legend>{legenda}</legend>
         <p className="dica" id="data-dica">
@@ -71,7 +71,7 @@ export function CampoData({ legenda, inicial, estimativa, hoje, aoUsar }: Props)
           </p>
         )}
       </fieldset>
-      <label className="escolha caixa">
+      <label className="escolha">
         <input type="checkbox" name="estimativa" defaultChecked={estimativa} />
         <span>
           É uma estimativa minha

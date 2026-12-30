@@ -82,7 +82,7 @@ function Formulario({ materia, outrosAssuntos, ocupado, aoSalvar, aoTirar }: Pic
   }
 
   return (
-    <form onSubmit={enviar} noValidate className="pilha">
+    <form onSubmit={enviar} noValidate>
       <Campo id="nome" rotulo="Matéria" maxLength={LIMITES.letras} defaultValue={materia?.nome} erro={erros.nome} />
       <div className="campos-lado">
         <Campo id="questoes" rotulo="Questões" curto inputMode="numeric" defaultValue={escreverNumero(materia?.questoes ?? null)} erro={erros.questoes} />
@@ -99,6 +99,8 @@ function Formulario({ materia, outrosAssuntos, ocupado, aoSalvar, aoTirar }: Pic
           <label htmlFor="assuntos">Assuntos, um por linha</label>
           <textarea
             id="assuntos"
+            // Pelo teclado, o navegador só mostra a linha do cursor. Aqui entra o campo inteiro.
+            onFocus={(e) => e.currentTarget.scrollIntoView({ block: "nearest" })}
             name="assuntos"
             rows={Math.max(4, assuntos.length + 1)}
             defaultValue={assuntos.map((a) => a.nome).join("\n")}

@@ -6,7 +6,7 @@ import { somarDias, type DataISO } from "../../lib/tempo";
 import { avancar, comecar, gerar, marcar, montar, responder, type Acompanhamento } from "../plano/acompanhar";
 import { montarPlano } from "../plano/tela";
 import type { CodigoDeErro, Edital, Envio, Leitura, Tarefa } from "../tipos";
-import { aConferir, CARGO_DO_EXEMPLO, EDITAL, EDITAL_COM_14_MATERIAS, EDITAL_COM_ASSUNTO_LONGO, EDITAL_SEM_DATA, PROVA } from "./edital";
+import { aConferir, CARGO_DO_EXEMPLO, comProvaEm, EDITAL, EDITAL_COM_14_MATERIAS, EDITAL_COM_18_MATERIAS, EDITAL_COM_ASSUNTO_LONGO, EDITAL_SEM_DATA, PROVA } from "./edital";
 
 /** Terça. O exemplo começa sempre aqui, e só a pessoa passa o dia. O relógio de verdade não entra. */
 export const COMECO: DataISO = "2027-01-12";
@@ -142,6 +142,23 @@ export const ESTADOS = {
     },
   },
   "14-materias": { telas: ["/hoje", "/plano"], rotulo: "14 matérias", cena: () => comPlano(preenchido(EDITAL_COM_14_MATERIAS), { edital: EDITAL_COM_14_MATERIAS }) },
+  "dia-cheio": {
+    telas: ["/hoje", "/plano"],
+    rotulo: "18 matérias, 12 horas por dia",
+    cena: () => {
+      const a = preenchido(EDITAL_COM_18_MATERIAS, { seg: 720, ter: 720, qua: 720, qui: 720, sex: 720, sab: 720, dom: 720 });
+      return comPlano(viver(a, SABADO), { edital: EDITAL_COM_18_MATERIAS });
+    },
+  },
+  "40-semanas": { telas: ["/plano"], rotulo: "40 semanas", cena: () => comPlano(preenchido(comProvaEm(somarDias(COMECO, 279))), { edital: comProvaEm(somarDias(COMECO, 279)) }) },
+  "uma-semana": {
+    telas: ["/hoje", "/plano"],
+    rotulo: "Prova em 5 dias, 30 minutos por dia",
+    cena: () => {
+      const edital = comProvaEm(somarDias(COMECO, 5));
+      return comPlano(preenchido(edital, { seg: 30, ter: 30, qua: 30, qui: 30, sex: 30, sab: 30, dom: 30 }), { edital });
+    },
+  },
   carregando: { telas: ["/hoje", "/plano"], rotulo: "Carregando", cena: () => comPlano(undefined, { situacao: "carregando" }) },
   "nao-abriu": { telas: ["/hoje", "/plano"], rotulo: "Não abriu", cena: () => comPlano(undefined, { situacao: "erro" }) },
 } satisfies Record<string, { telas: string[]; rotulo: string; cena: () => Cena }>;

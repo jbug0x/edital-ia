@@ -167,7 +167,8 @@ test("digitar o edital, montar o plano, estudar, sair e encontrar tudo em outro 
   await expect(titulo(page)).toHaveText("Prefeitura Fictícia");
   await expect(main(page).getByText("informada por você")).toBeVisible();
   await expect(main(page)).not.toContainText(/não encontrad|página|null/);
-  await main(page).getByText("Português", { exact: true }).click();
+  // A pilha ao lado repete os nomes só como desenho: o da lista é que abre.
+  await main(page).getByRole("strong").filter({ hasText: /^Português$/ }).click();
   await expect(main(page).getByText("<b>Português três</b>")).toBeVisible();
   await semDefeito(page, "edital");
   expect(await page.evaluate(() => (window as { injetado?: unknown }).injetado)).toBeUndefined();

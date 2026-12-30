@@ -5,16 +5,19 @@ import type { ReactNode } from "react";
 
 import { ComDados } from "@/components/com-dados";
 import { dizerAssuntos, dizerQuestoes, dizerValor } from "@/components/dado-do-edital";
+import { MateriasEmPilha } from "@/components/passos-em-pilha";
 import { SeusEditais } from "@/components/seus-editais";
 import { Selo, Seta } from "@/components/sinais";
-import { Tela } from "@/components/tela";
+import { Caderno } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import type { Dados, MateriaConferida, Prova } from "@/dados/tipos";
+import { capaDe } from "@/lib/capas";
 import { dataInteira } from "@/lib/tempo";
+import { cn } from "@/lib/utils";
 import { SemPlano } from "@/telas/sem-plano";
 
 export const TelaEdital = () => (
-  <ComDados titulo="Edital" aba="/edital">
+  <ComDados titulo="Edital" aba="/edital" caderno>
     {(dados) => (dados.plano ? <Edital dados={dados} prova={dados.plano.prova} /> : <SemPlano titulo="Edital" conta={dados.conta} comLista />)}
   </ComDados>
 );
@@ -56,11 +59,17 @@ function Edital({ dados, prova }: { dados: Dados; prova: Prova }) {
   ];
   const linhas = digitado ? doEdital.slice(0, 1) : doEdital;
   return (
-    <Tela aba="/edital">
-      <div className="junto">
-        <Titulo>{edital.orgao ?? respostas.cargo}</Titulo>
-        {edital.orgao && <p>{respostas.cargo}</p>}
-      </div>
+    <Caderno
+      aba="/edital"
+      cor="azul"
+      pe={<MateriasEmPilha materias={materias} />}
+      abertura={
+        <>
+          <Titulo>{edital.orgao ?? respostas.cargo}</Titulo>
+          {edital.orgao && <p>{respostas.cargo}</p>}
+        </>
+      }
+    >
       <dl className="linhas">
         {linhas.map(([nome, valor]) => (
           <div key={nome}>
@@ -75,15 +84,18 @@ function Edital({ dados, prova }: { dados: Dados; prova: Prova }) {
           {materias.length} {materias.length === 1 ? "matéria" : "matérias"}, {dizerQuestoes(questoes)}, {dizerAssuntos(assuntos)}
         </p>
         <ul className="linhas">
-          {materias.map((m) => (
+          {materias.map((m, i) => (
             <li key={m.id}>
               <details>
                 <summary>
-                  <span>
-                    <strong>{m.nome}</strong>
-                    <br />
-                    <span className="suave pequeno">
-                      {dizerValor(m)}. {dizerAssuntos(m.assuntos.length)}
+                  <span className="com-capa">
+                    <i className={cn("amostra", capaDe(i))} aria-hidden="true" />
+                    <span>
+                      <strong>{m.nome}</strong>
+                      <br />
+                      <span className="suave pequeno">
+                        {dizerValor(m)}. {dizerAssuntos(m.assuntos.length)}
+                      </span>
                     </span>
                   </span>
                   <Seta />
@@ -107,7 +119,7 @@ function Edital({ dados, prova }: { dados: Dados; prova: Prova }) {
         </Link>
       </p>
       {dados.conta && <SeusEditais conta={dados.conta} />}
-    </Tela>
+    </Caderno>
   );
 }
 

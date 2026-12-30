@@ -137,7 +137,8 @@ test.describe("com os dados de exemplo", () => {
 
       await page.goto("/");
       await semViolacao(page, "início");
-      await main.getByRole("link", { name: "Enviar meu edital" }).click();
+      // O mesmo convite aparece no começo e no fim da página.
+      await main.getByRole("link", { name: "Enviar meu edital" }).first().click();
 
       await conferirTela(page, "/enviar", /Envie o edital/, true);
       const arquivo = main.locator("input[type=file]");
@@ -225,10 +226,11 @@ test.describe("com os dados de exemplo", () => {
       const abas = page.getByRole("navigation", { name: "Principal" });
       await abas.getByRole("link", { name: "Plano" }).click();
       await conferirTela(page, "/plano", /Semana 1 de 15/);
-      await expect(main.getByRole("cell", { name: "60 minutos, feita" })).toBeVisible();
+      // Na prateleira, cada tarefa é um item com assunto, tempo, matéria e se já foi feita, mesmo quando o desenho não tem letra.
+      await expect(main.getByRole("listitem").filter({ hasText: /^Interpretação de texto, 1h, Língua Portuguesa, feita$/ })).toBeVisible();
       await main.getByRole("button", { name: /quinta/ }).click();
       await expect(main.getByRole("heading", { name: "Quinta, 14/01" })).toBeVisible();
-      await semViolacao(page, "outro dia no mapa");
+      await semViolacao(page, "outro dia da semana");
       await abas.getByRole("link", { name: "Edital" }).click();
       await conferirTela(page, "/edital", /Prefeitura de Exemplópolis/);
       await expect(main.getByText("não encontrado no edital")).toBeVisible();
@@ -457,11 +459,62 @@ test.describe("com os dados de exemplo", () => {
     await expect(h1).toHaveText("Semana 1 de 15");
     await page.locator("#semana-3").focus();
     await page.keyboard.press("Enter");
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Enter");
     await expect(h1).toHaveText("Semana 3 de 15");
     await expect(page.getByRole("region", { name: "Semana 3" })).toBeFocused();
     await semViolacao(page, "outra semana");
+    await contexto.close();
+  });
+
+  test("com 18 matérias, cada capa é uma, e o nome aparece sempre em texto", async ({ browser }) => {
+    const { page, contexto } = await abrir(browser, APARELHOS.computador);
+    const main = page.getByRole("main");
+    await page.goto("/plano?exemplo=dia-cheio");
+    await main.getByText(/^Ver as outras \d+ matérias$/).click();
+    const linhas = main.locator(".tempo-materias > li").filter({ hasNotText: "Revisão geral" });
+    await expect(linhas).toHaveCount(18);
+    const vistas = await linhas.evaluateAll((itens) =>
+      itens.map((li) => {
+        const { backgroundColor, backgroundImage, backgroundSize, backgroundPosition } = getComputedStyle(li.querySelector("i") as Element);
+        return { nome: li.querySelector("strong")?.textContent, capa: [backgroundColor, backgroundImage, backgroundSize, backgroundPosition].join() };
+      }),
+    );
+    expect(new Set(vistas.map((v) => v.capa)).size).toBe(18);
+    expect(vistas.every((v) => v.nome)).toBe(true);
+    await contexto.close();
+  });
+
+  test("nome longo aparece inteiro em Hoje e no dia escolhido, do celular ao computador", async ({ browser }) => {
+    const { page, contexto } = await abrir(browser, APARELHOS.computador);
+    const cortados = () =>
+      page.locator("#agora, #agora *, .depois .titulo, .depois .nota, .do-dia .titulo, .do-dia .nota").evaluateAll((todos) =>
+        todos.filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible").map((e) => e.textContent),
+      );
+    for (const estado of ["assunto-longo", "dia-cheio"]) {
+      for (const width of [320, 390, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(`/hoje?exemplo=${estado}`);
+        await expect(page.locator("#agora")).toBeVisible();
+        expect(await cortados(), `/hoje, ${estado}, ${width}`).toEqual([]);
+        if (estado !== "dia-cheio") continue;
+        await page.goto(`/plano?exemplo=${estado}`);
+        await expect(page.locator("#dia-titulo")).toBeVisible();
+        expect(await cortados(), `/plano, ${estado}, ${width}`).toEqual([]);
+        // Livros não ficam um por cima do outro.
+        const caixas = await page.locator(".do-dia .livro").evaluateAll((l) => l.map((e) => e.getBoundingClientRect()).map(({ top, bottom }) => ({ top, bottom })));
+        caixas.slice(1).forEach((c, i) => expect(c.top).toBeGreaterThanOrEqual((caixas[i]?.bottom ?? 0) - 1));
+      }
+    }
+    await contexto.close();
+  });
+
+  test("no celular, o plano de 40 semanas continua curto, e dá para ver todas", async ({ browser }) => {
+    const { page, contexto } = await abrir(browser, APARELHOS.celular);
+    await page.goto("/plano?exemplo=40-semanas");
+    await expect(page.locator("#semana-10")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(4_500);
+    await botao(page, "Mostrar todas as 40 semanas").click();
+    await expect(page.locator("#semana-11")).toBeFocused();
+    await expect(page.locator("#semana-40")).toBeVisible();
     await contexto.close();
   });
 
@@ -474,8 +527,8 @@ test.describe("com os dados de exemplo", () => {
     "/nao-cabe": ["nao-cabe", "deixou-de-caber"],
     "/plano-pronto": ["comum"],
     "/o-que-mudou": ["depois-do-atraso", "semana-parada", "deixou-de-caber", "mudou-horas"],
-    "/hoje": ["comum", "14-materias", "semana-parada", "depois-da-prova", "revisao-geral", "revisao", "depois-do-atraso", "data-estimada", "assunto-longo", "folga", "dia-da-prova", "sem-plano", "carregando", "nao-abriu"],
-    "/plano": ["comum", "nao-cabe", "dia-da-prova", "depois-do-atraso", "data-estimada", "revisao-geral", "14-materias", "sem-plano", "carregando", "nao-abriu"],
+    "/hoje": ["comum", "14-materias", "dia-cheio", "uma-semana", "semana-parada", "depois-da-prova", "revisao-geral", "revisao", "depois-do-atraso", "data-estimada", "assunto-longo", "folga", "dia-da-prova", "sem-plano", "carregando", "nao-abriu"],
+    "/plano": ["comum", "dia-cheio", "40-semanas", "uma-semana", "nao-cabe", "dia-da-prova", "depois-do-atraso", "data-estimada", "revisao-geral", "14-materias", "sem-plano", "carregando", "nao-abriu"],
     "/edital": ["comum", "data-estimada"],
   };
   for (const [rota, estados] of Object.entries(ESTADOS)) {
@@ -486,7 +539,7 @@ test.describe("com os dados de exemplo", () => {
         const onde = `${rota}?exemplo=${estado}`;
         const resposta = await page.goto(onde);
         // A CSP de produção barra style no HTML, e a do desenvolvimento não acusa.
-        expect((await resposta?.text()) ?? "", onde).not.toMatch(/<(main|header|section|table|div|p|progress)[^>]* style="/);
+        expect((await resposta?.text()) ?? "", onde).not.toMatch(/<(main|header|section|table|div|p|progress|ol|ul|li|i|span|h1|h2|h3|button|a)[^>]* style="/);
         await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
         await expect(page.getByText("Voltar às minhas respostas"), "o estado foi aplicado").toBeAttached();
         for (const width of [320, 768, 1280]) {

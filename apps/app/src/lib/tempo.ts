@@ -30,7 +30,7 @@ export function tempo(minutos: number): string {
   return `${horas}h${resto ? dois(resto) : ""}`;
 }
 
-/** Para as colunas estreitas do mapa: "45m". */
+/** Para a beira da prateleira, que é estreita no celular: "45m". */
 export const tempoCurto = (minutos: number) => tempo(minutos).replace(" min", "m");
 
 export const diaDaSemana = (data: DataISO): DiaDaSemana => DIAS[emUtc(data).getUTCDay() as 0];

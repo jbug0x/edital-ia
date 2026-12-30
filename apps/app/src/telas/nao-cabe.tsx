@@ -8,14 +8,15 @@ import { ComDados } from "@/components/com-dados";
 import { dizerAssuntos, dizerValor } from "@/components/dado-do-edital";
 import { AvisoDeFalha } from "@/components/falha";
 import { Seta } from "@/components/sinais";
-import { Tela } from "@/components/tela";
+import { Caderno } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
 import type { Dados, Falta } from "@/dados/tipos";
 import { useExigir, useSalvar } from "@/lib/ganchos";
 import { diaEMes, tempo } from "@/lib/tempo";
+import { cn } from "@/lib/utils";
 
-export const TelaNaoCabe = () => <ComDados titulo="Seu plano">{(dados) => <NaoCabe dados={dados} />}</ComDados>;
+export const TelaNaoCabe = () => <ComDados titulo="Seu plano" caderno>{(dados) => <NaoCabe dados={dados} />}</ComDados>;
 
 function NaoCabe({ dados }: { dados: Dados }) {
   const { plano, respostas, responder } = dados;
@@ -32,16 +33,22 @@ function NaoCabe({ dados }: { dados: Dados }) {
     if (await salvar(responder({ soOMaisImportante: true }))) router.push("/hoje");
   }
   return (
-    <Tela passo={{ numero: 4, nome: "plano" }} aba={falta.porAtraso || respostas.soOMaisImportante ? "/plano" : undefined}>
-      <div className="junto">
+    <Caderno
+      passo={{ numero: 4, nome: "plano" }}
+      aba={falta.porAtraso || respostas.soOMaisImportante ? "/plano" : undefined}
+      cor="amarela"
+      abertura={
+        <>
         <Titulo>{falta.porAtraso ? `O que falta não cabe mais até ${ate}` : `Não cabe tudo até ${ate}`}</Titulo>
         <p>
           Com {tempo(falta.minutosPorSemana)} por semana, faltam <strong>{tempo(falta.minutos)}</strong>
           {falta.sugestoes.length ? ". Dá para resolver de dois jeitos." : ". Nem com 12h por dia cabe tudo."}
         </p>
-      </div>
+        </>
+      }
+    >
       <MaisHoras falta={falta} total={plano.totalDeAssuntos} />
-      <section className="pilha">
+      <section>
         <div className="junto">
           <h2>Ficar com o mais importante</h2>
           <p>
@@ -64,11 +71,14 @@ function NaoCabe({ dados }: { dados: Dados }) {
               <li key={id}>
                 <details>
                   <summary>
-                    <span>
-                      <strong>{materia.nome}</strong>
-                      <br />
-                      <span className="suave pequeno">
-                        {assuntos.length} de {dizerAssuntos(total)}. {materia.questoes !== null && "São "}{dizerValor(materia)}.
+                    <span className="com-capa">
+                      <i className={cn("amostra", materia.capa)} aria-hidden="true" />
+                      <span>
+                        <strong>{materia.nome}</strong>
+                        <br />
+                        <span className="suave pequeno">
+                          {assuntos.length} de {dizerAssuntos(total)}. {materia.questoes !== null && "São "}{dizerValor(materia)}.
+                        </span>
                       </span>
                     </span>
                     <Seta />
@@ -86,7 +96,7 @@ function NaoCabe({ dados }: { dados: Dados }) {
         <AvisoDeFalha falha={falha} aoSalvar />
         <Button onClick={() => void seguir()}>Seguir com o mais importante</Button>
       </section>
-    </Tela>
+    </Caderno>
   );
 }
 
@@ -96,14 +106,14 @@ function MaisHoras({ falta: { sugestoes }, total }: { falta: Falta; total: numbe
   if (!primeira) return null;
   const caber = total === 1 ? "cabe o assunto" : `cabem os ${total} assuntos`;
   return (
-    <section className="junto">
+    <section>
       <h2>Estudar {tempo(primeira.aMaisPorSemana)} a mais por semana</h2>
       <p>
         Assim {caber}
         {primeira.comRevisoes ? ", com as revisões." : ", sem garantir as revisões."}
         {segunda && ` Com ${tempo(segunda.aMaisPorSemana)} a mais, cabem também as revisões.`}
       </p>
-      <div className="acoes respiro">
+      <div className="acoes">
         {sugestoes.map((s) => (
           <Button key={String(s.comRevisoes)} asChild variante="contorno">
             <Link href={`/horas?mais=${s.aMaisPorSemana}`}>Ver com {tempo(s.aMaisPorSemana)} a mais</Link>

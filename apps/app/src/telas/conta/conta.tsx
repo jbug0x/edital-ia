@@ -7,7 +7,7 @@ import { CampoDeSenha } from "@/components/campo-de-senha";
 import { AvisoDeFalha } from "@/components/falha";
 import { FormularioDeConta } from "@/components/formulario-de-conta";
 import { LinkComRecarga } from "@/components/link-com-recarga";
-import { Tela } from "@/components/tela";
+import { Caderno, Palco } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
 import { Seta } from "@/components/sinais";
@@ -25,22 +25,27 @@ export function TelaConta({ email, limites }: { email: string; limites: LimitesD
   });
   if (excluida) return <ContaExcluida />;
   return (
-    <Tela aba="/conta">
-      <Titulo>Conta</Titulo>
-      <section>
-        <h2>Seus dados</h2>
-        <dl className="linhas">
-          <div>
-            <dt>E-mail</dt>
-            <dd className="quebra">{email}</dd>
-          </div>
-        </dl>
-        <BaixarDados />
-      </section>
-      <TrocarSenha {...dobra("senha")} email={email} limites={limites} />
-      <Sair />
-      <ExcluirConta {...dobra("excluir")} email={email} aoExcluir={() => setExcluida(true)} />
-    </Tela>
+    <Caderno aba="/conta" cor="lilas" dupla abertura={<Titulo>Conta</Titulo>}>
+      <div className="colunas iguais">
+        <div className="corpo">
+          <section>
+            <h2>Seus dados</h2>
+            <dl className="linhas">
+              <div>
+                <dt>E-mail</dt>
+                <dd className="quebra">{email}</dd>
+              </div>
+            </dl>
+            <BaixarDados />
+          </section>
+          <TrocarSenha {...dobra("senha")} email={email} limites={limites} />
+        </div>
+        <div className="corpo">
+          <Sair />
+          <ExcluirConta {...dobra("excluir")} email={email} aoExcluir={() => setExcluida(true)} />
+        </div>
+      </div>
+    </Caderno>
   );
 }
 
@@ -66,7 +71,7 @@ function BaixarDados() {
     setBaixou(true);
   }
   return (
-    <div className="pilha respiro">
+    <div className="pilha-de-blocos">
       <p>Baixe um arquivo com o que está na sua conta: e-mail, editais, respostas e o que você marcou como feito.</p>
       <AvisoDeFalha falha={falha} />
       <Button variante="contorno" ocupado={ocupado} onClick={() => void baixar()}>
@@ -110,7 +115,7 @@ function ExcluirConta({ email, aoExcluir, ...dobra }: PropsDaDobra & { email: st
     <section>
       <h2>Excluir a conta</h2>
       <Dobra titulo="Quero excluir minha conta" {...dobra}>
-        <div className="dentro pilha">
+        <div className="dentro">
           <Aviso tipo="atencao">
             <p>A conta, os editais, os planos e o que você marcou como feito são apagados na hora, sem volta. Se quiser guardar algo, baixe seus dados antes.</p>
           </Aviso>
@@ -132,16 +137,16 @@ const EXCLUIDA = "Conta excluída";
 function ContaExcluida() {
   useOutraTela(EXCLUIDA);
   return (
-    <Tela>
+    <Palco>
       <Titulo>{EXCLUIDA}</Titulo>
-      <p>Seu e-mail, seus editais e seu progresso foram apagados.</p>
+      <p className="frase">Seu e-mail, seus editais e seu progresso foram apagados.</p>
       {/* Carrega a página inteira, para nada da conta ficar na memória. */}
       <p>
         <LinkComRecarga className="texto-acao" href="/">
           Ir para o início
         </LinkComRecarga>
       </p>
-    </Tela>
+    </Palco>
   );
 }
 
@@ -152,7 +157,7 @@ function TrocarSenha({ email, limites, aberto, aoMudar }: PropsDaDobra & { email
     <section>
       <h2>Senha</h2>
       {trocas > 0 && !aberto && (
-        <Aviso id="trocada" className="respiro">
+        <Aviso id="trocada">
           <p>Senha trocada. Os outros aparelhos saíram da conta.</p>
         </Aviso>
       )}
@@ -199,7 +204,7 @@ function Sair() {
     setOcupado(false);
   }
   return (
-    <section className="pilha">
+    <section>
       <h2>Sair</h2>
       <AvisoDeFalha falha={falha} />
       <Button variante="contorno" ocupado={ocupado} onClick={() => void sair("sair")}>

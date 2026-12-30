@@ -44,13 +44,14 @@ for (const [nome, caminho] of PAGINAS) {
       });
     }
 
-    test("o tema escuro muda o fundo", async ({ page }) => {
+    test("o tema é um só, escuro, qualquer que seja o do aparelho", async ({ page }) => {
       const fundo = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
       await page.emulateMedia({ colorScheme: "light" });
       await page.goto(caminho);
       const claro = await fundo();
+      expect(claro).toBe("rgb(14, 58, 45)");
       await page.emulateMedia({ colorScheme: "dark" });
-      expect(await fundo()).not.toBe(claro);
+      expect(await fundo()).toBe(claro);
     });
 
     test("não rola para o lado em 320px", async ({ page }) => {

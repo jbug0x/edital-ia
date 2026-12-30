@@ -5,7 +5,7 @@ import type { ChangeEvent } from "react";
 
 import { Aviso } from "@/components/aviso";
 import { ComDados } from "@/components/com-dados";
-import { Tela } from "@/components/tela";
+import { Caderno } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import type { Dados, LeituraDoPdf } from "@/dados/tipos";
 import { explicarErro } from "@/lib/erros-de-pdf";
@@ -14,7 +14,7 @@ import { DigitarEdital } from "@/telas/digitar-edital";
 const PASSO = { numero: 1, nome: "enviar" } as const;
 
 export const TelaEnviar = () => (
-  <ComDados titulo="Seu edital">
+  <ComDados titulo="Seu edital" caderno>
     {(dados) => (dados.pdf ? <Enviar dados={dados} pdf={dados.pdf} /> : dados.conta && <DigitarEdital conta={dados.conta} />)}
   </ComDados>
 );
@@ -25,18 +25,17 @@ function Enviar({ dados: { exemplo }, pdf }: { dados: Dados; pdf: LeituraDoPdf }
 
   if (envio.situacao === "enviando") {
     return (
-      <Tela passo={PASSO}>
-        <Titulo>Enviando o edital</Titulo>
-        <div className="junto">
+      <Caderno passo={PASSO} abertura={<Titulo>Enviando o edital</Titulo>}>
+        <div>
           <p>
-            <strong className="num">
+            <strong className="grande num">
               {envio.enviados} de {envio.total} MB
             </strong>
           </p>
           <progress className="barra" aria-label="Envio do arquivo" value={envio.enviados} max={envio.total} />
         </div>
         <p>Deixe esta página aberta até o envio terminar. Depois, pode fechar.</p>
-      </Tela>
+      </Caderno>
     );
   }
 
@@ -50,11 +49,15 @@ function Enviar({ dados: { exemplo }, pdf }: { dados: Dados; pdf: LeituraDoPdf }
   }
   const erro = envio.situacao === "erro" ? explicarErro(envio.codigo, limites) : null;
   return (
-    <Tela passo={PASSO}>
-      <div className="junto">
-        <Titulo>Envie o edital</Titulo>
-        <p>O PDF do edital de abertura, como a banca publicou. Pode ser escaneado.</p>
-      </div>
+    <Caderno
+      passo={PASSO}
+      abertura={
+        <>
+          <Titulo>Envie o edital</Titulo>
+          <p>O PDF do edital de abertura, como a banca publicou. Pode ser escaneado.</p>
+        </>
+      }
+    >
       {erro && (
         <Aviso tipo="erro" titulo={erro.titulo}>
           <p>{erro.texto}</p>
@@ -89,6 +92,6 @@ function Enviar({ dados: { exemplo }, pdf }: { dados: Dados; pdf: LeituraDoPdf }
       <p className="pequeno suave">
         Apagamos o PDF depois da leitura. Ficam só as imagens das páginas citadas, até você confirmar os dados ou por 7 dias.
       </p>
-    </Tela>
+    </Caderno>
   );
 }

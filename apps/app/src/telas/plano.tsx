@@ -7,27 +7,29 @@ import { useState, type ReactNode } from "react";
 import { Aviso } from "@/components/aviso";
 import { ComDados } from "@/components/com-dados";
 import { dizerAssuntos, dizerValor } from "@/components/dado-do-edital";
-import { EsqueletoDoMapa, MapaDaSemana, PainelDoDia } from "@/components/mapa-da-semana";
+import { Estante } from "@/components/estante";
 import { NOME_DO_NIVEL } from "@/components/nivel";
+import { PilhaDoDia, Prateleira, PrateleiraVazia } from "@/components/prateleira";
 import { Selo, Seta } from "@/components/sinais";
 import { Tela } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
-import type { AvisoDoPlano, Dados, Plano, Semana } from "@/dados/tipos";
+import type { AvisoDoPlano, Dados, MateriaDoPlano, Plano, Semana } from "@/dados/tipos";
 import { anunciar } from "@/lib/anunciar";
+import { tamRelativo } from "@/lib/capas";
 import { useExigir, useFoco } from "@/lib/ganchos";
 import { dataInteira, diaEMes, diasEntre, tempo } from "@/lib/tempo";
+import { cn } from "@/lib/utils";
 import { SemPlano } from "@/telas/sem-plano";
 
 export const TelaPlano = () => (
   <ComDados
     titulo="Sua semana"
     aba="/plano"
-    larga
     esperando={
       <>
         <p role="status">Abrindo sua semana</p>
-        <EsqueletoDoMapa />
+        <PrateleiraVazia />
       </>
     }
     falhou={(tentarDeNovo, oQueFazer) => (
@@ -39,19 +41,19 @@ export const TelaPlano = () => (
       </Aviso>
     )}
   >
-    {(dados) => (dados.plano ? <SemanaNoMapa dados={dados} plano={dados.plano} /> : <SemPlano titulo="Plano" conta={dados.conta} />)}
+    {(dados) => (dados.plano ? <ASemana dados={dados} plano={dados.plano} /> : <SemPlano titulo="Plano" conta={dados.conta} />)}
   </ComDados>
 );
 
 export const TelaPlanoPronto = () => (
-  <ComDados titulo="Seu plano" larga>
+  <ComDados titulo="Seu plano">
     {(dados) => <PlanoPronto dados={dados} />}
   </ComDados>
 );
 
 type Props = { dados: Dados; plano: Plano };
 
-/** O dia escolhido, que diz também a semana do mapa. */
+/** O dia escolhido, que diz também a semana da prateleira. */
 function useDiaEscolhido({ dados, plano }: Props) {
   const { semanas, semanaDeHoje } = plano;
   const pedido = useSearchParams().get("dia");
@@ -63,21 +65,23 @@ function useDiaEscolhido({ dados, plano }: Props) {
 }
 type Escolha = ReturnType<typeof useDiaEscolhido>;
 
-function SemanaNoMapa({ dados, plano }: Props) {
+function ASemana({ dados, plano }: Props) {
   const { prova, mudanca, situacao } = plano;
   const escolha = useDiaEscolhido({ dados, plano });
   const { semana } = escolha;
   const emRevisaoGeral = situacao === "encerrado" || plano.semanas[plano.semanaDeHoje]?.revisaoGeral;
   return (
-    <Tela aba="/plano" larga>
-      <header className="hoje-topo">
+    <Tela aba="/plano">
+      <header className="cabeca">
         <Titulo>
           Semana {semana.numero} de {plano.semanas.length}
         </Titulo>
-        <p className="suave">
-          {diaEMes(semana.de)} a {diaEMes(semana.ate)}, {tempo(semana.minutos)}
-          {semana.revisaoGeral && ". Revisão geral"}. Prova em <strong>{dataInteira(prova.data)}</strong> {prova.estimativa && <Selo />}
-        </p>
+        <div>
+          <p>
+            {diaEMes(semana.de)} a {diaEMes(semana.ate)}, {tempo(semana.minutos)}
+            {semana.revisaoGeral && ". Revisão geral"}. Prova em <strong>{dataInteira(prova.data)}</strong> {prova.estimativa && <Selo />}
+          </p>
+        </div>
       </header>
       {plano.falta && !dados.respostas.soOMaisImportante && (
         <Aviso tipo="atencao">
@@ -98,25 +102,50 @@ function SemanaNoMapa({ dados, plano }: Props) {
       <SemanaEDia dados={dados} plano={plano} escolha={escolha} />
       {/* Na revisão geral, quase tudo já passou: só a semana interessa. */}
       {!emRevisaoGeral && (
-        <div className="duas">
-          <div className="pilha">
-            <ProximasSemanas plano={plano} escolher={escolha.escolher} />
-            <Avisos dados={dados} plano={plano} />
-          </div>
-          <div className="pilha">
-            <TempoPorMateria plano={plano} />
-            <p className="acoes">
-              <Link className="texto-acao" href="/horas">
-                Mudar minhas horas
-              </Link>
-              <Link className="texto-acao" href="/quanto-ja-sabe">
-                Mudar o que já sei
-              </Link>
-            </p>
-          </div>
-        </div>
+        <Restante dados={dados} plano={plano} escolha={escolha} desde={plano.semanaDeHoje}>
+          <p className="acoes">
+            <Link className="texto-acao" href="/horas">
+              Mudar minhas horas
+            </Link>
+            <Link className="texto-acao" href="/quanto-ja-sabe">
+              Mudar o que já sei
+            </Link>
+          </p>
+        </Restante>
       )}
     </Tela>
+  );
+}
+
+/** Da semana escolhida até o dia da prova, e para onde vai o tempo. */
+function Restante({ dados, plano, escolha, desde, children }: Props & { escolha: Escolha; desde: number; children?: ReactNode }) {
+  const focar = useFoco();
+  return (
+    <>
+      {/* Na última semana, a prateleira de cima já é o plano inteiro. */}
+      {desde < plano.semanas.length - 1 && (
+      <section className="bloco">
+        <h2>Até a prova</h2>
+        <p className="intro">Aqui os livros estão em pé, e a largura é o tempo de cada matéria na semana.</p>
+        <Estante
+          plano={plano}
+          semanas={plano.semanas.slice(desde)}
+          atual={plano.semanas[plano.semanaDeHoje]?.numero}
+          aoEscolher={(s) => {
+            escolha.escolher(s.de);
+            focar(ID_DA_SEMANA);
+          }}
+        />
+      </section>
+      )}
+      <div className="bloco colunas">
+        <TempoPorMateria plano={plano} />
+        <div className="pilha-de-blocos">
+          <Avisos dados={dados} plano={plano} />
+          {children}
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -132,14 +161,14 @@ function CabeTudo({ dados, plano }: Props) {
   const escolha = useDiaEscolhido({ dados, plano });
   const diasDeGeral = revisaoGeral ? diasEntre(revisaoGeral.de, revisaoGeral.ate) + 1 : 0;
   return (
-    <Tela passo={{ numero: 4, nome: "plano" }} larga>
-      <div className="junto">
+    <Tela passo={{ numero: 4, nome: "plano" }}>
+      <header className="cabeca">
         <Titulo>Cabe tudo até {diaEMes(prova.data)}</Titulo>
+        <div>
         <p>
           {totalDeAssuntos === 1 ? "É" : "São"} {dizerAssuntos(totalDeAssuntos)} em {tempo(plano.minutos)}
           {diasDeGeral > 0 && `, com revisão geral ${diasDeGeral === 1 ? "no último dia" : `nos últimos ${diasDeGeral} dias`}`}. {prova.estimativa && <Selo />}
         </p>
-      </div>
       <div className="acoes">
         <Button asChild>
           <Link href="/hoje">Começar por hoje</Link>
@@ -148,21 +177,17 @@ function CabeTudo({ dados, plano }: Props) {
           Ver o edital organizado
         </Link>
       </div>
-      <SemanaEDia dados={dados} plano={plano} escolha={escolha} titulo />
-      <div className="duas">
-        <div className="pilha">
-          <ProximasSemanas plano={plano} escolher={escolha.escolher} />
-          <Avisos dados={dados} plano={plano} />
         </div>
-        <TempoPorMateria plano={plano} />
-      </div>
+      </header>
+      <SemanaEDia dados={dados} plano={plano} escolha={escolha} titulo />
+      <Restante dados={dados} plano={plano} escolha={escolha} desde={0} />
     </Tela>
   );
 }
 
-const ID_DO_MAPA = "semana-no-mapa";
+const ID_DA_SEMANA = "semana-escolhida";
 
-/** O mapa e, ao lado ou embaixo, as tarefas do dia escolhido. `titulo`: a tela não diz qual é a semana. */
+/** A prateleira da semana e, embaixo, as tarefas do dia escolhido. `titulo`: a tela não diz qual é a semana. */
 function SemanaEDia({ dados, plano, escolha: { semana, dia, escolher }, titulo = false }: Props & { escolha: Escolha; titulo?: boolean }) {
   const comum = { materias: plano.materias, feitas: dados.progresso.feitas, hoje: dados.hoje };
   const irPara = (posicao: number) => {
@@ -173,10 +198,10 @@ function SemanaEDia({ dados, plano, escolha: { semana, dia, escolher }, titulo =
   };
   const posicao = semana.numero - 1;
   return (
-    <section id={ID_DO_MAPA} tabIndex={-1} aria-label={`Semana ${semana.numero}`}>
+    <section id={ID_DA_SEMANA} className={cn("semana-escolhida", titulo && "bloco")} tabIndex={-1} aria-label={`Semana ${semana.numero}`}>
       {titulo && (
         <h2>
-          Semana {semana.numero} <span className="suave">{diaEMes(semana.de)} a {diaEMes(semana.ate)}</span>
+          Semana {semana.numero} <span className="quando-e">{diaEMes(semana.de)} a {diaEMes(semana.ate)}</span>
         </h2>
       )}
       {plano.semanas.length > 1 && (
@@ -191,85 +216,10 @@ function SemanaEDia({ dados, plano, escolha: { semana, dia, escolher }, titulo =
         </div>
       )}
       {dia && (
-        <div className="semana-grade">
-          <MapaDaSemana {...comum} dias={semana.dias} dia={dia.data} aoEscolher={escolher} />
-          <PainelDoDia {...comum} dia={dia} />
-        </div>
-      )}
-    </section>
-  );
-}
-
-/** Quantas aparecem antes de "Mostrar todas". */
-const PRIMEIRAS = 6;
-
-function ProximasSemanas({ plano, escolher }: { plano: Plano; escolher: (dia: string) => void }) {
-  const [todas, setTodas] = useState(false);
-  const focar = useFoco();
-  const proximas = plano.semanas.slice(plano.semanaDeHoje + 1);
-  if (!proximas.length) return null;
-  const nomeDa = (id: string) => plano.materias.find((m) => m.id === id)?.nome ?? "";
-  return (
-    <section>
-      <h2>Próximas semanas</h2>
-      <ul className="linhas">
-        {(todas ? proximas : proximas.slice(0, PRIMEIRAS)).map((s) => {
-          const novos = s.dias.flatMap((d) => d.tarefas).filter((t) => t.tipo === "estudo" && !t.continuacao);
-          const daSemana = plano.materias.filter((m) => s.dias.some((d) => d.tarefas.some((t) => t.materia === m.id))).map((m) => m.nome);
-          return (
-            <li key={s.numero}>
-              <details>
-                <summary id={`semana-${s.numero}`}>
-                  <span>
-                    <strong>Semana {s.numero}</strong> <span className="suave num">{diaEMes(s.de)} a {diaEMes(s.ate)}, {tempo(s.minutos)}</span>
-                    <span className="pequeno suave duas-linhas">{s.revisaoGeral ? "Revisão geral" : daSemana.join(", ") || "Folga"}</span>
-                  </span>
-                  <Seta />
-                </summary>
-                <div className="dentro">
-                  {s.revisaoGeral ? (
-                    <p>Volta às matérias, sem assunto novo.</p>
-                  ) : novos.length ? (
-                    <>
-                      <p className="suave pequeno">Assuntos novos, além das revisões:</p>
-                      <ul>
-                        {novos.map((t) => (
-                          <li key={t.id}>
-                            {t.assunto} <span className="suave">({nomeDa(t.materia)})</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  ) : (
-                    <p>Sem assunto novo.</p>
-                  )}
-                  <button
-                    type="button"
-                    className="texto-acao"
-                    onClick={() => {
-                      escolher(s.de);
-                      focar(ID_DO_MAPA);
-                    }}
-                  >
-                    Ver o mapa desta semana<span className="sr-only">: semana {s.numero}</span>
-                  </button>
-                </div>
-              </details>
-            </li>
-          );
-        })}
-      </ul>
-      {!todas && proximas.length > PRIMEIRAS && (
-        <button
-          type="button"
-          className="texto-acao"
-          onClick={() => {
-            setTodas(true);
-            focar(`semana-${(proximas[PRIMEIRAS] as Semana).numero}`);
-          }}
-        >
-          Mostrar todas as {proximas.length} semanas
-        </button>
+        <>
+          <Prateleira {...comum} dias={semana.dias} prova={plano.prova.data} dia={dia.data} aoEscolher={escolher} />
+          <PilhaDoDia {...comum} dia={dia} />
+        </>
       )}
     </section>
   );
@@ -303,23 +253,16 @@ function TempoPorMateria({ plano }: { plano: Plano }) {
   const materias = plano.materias.filter((m) => m.minutos > 0).sort((a, b) => b.minutos - a.minutos);
   const { revisaoGeral } = plano;
   const maior = Math.max(revisaoGeral?.minutos ?? 0, ...materias.map((m) => m.minutos));
+  // Com muitas matérias, as de menos tempo ficam fechadas.
+  const visiveis = materias.length > 10 ? 8 : materias.length;
   if (!materias.length) return null;
   return (
     <section>
       <h2>Onde vai o seu tempo</h2>
-      <p className="suave pequeno">Mais horas para o que vale mais pontos e você conhece menos.</p>
+      <p className="intro">Mais horas para o que vale mais pontos e você conhece menos.</p>
       <ul className="tempo-materias">
-        {materias.map((m) => (
-          <li key={m.id}>
-            <div className="linha">
-              <strong>{m.nome}</strong>
-              <span className="num">{tempo(m.minutos)}</span>
-            </div>
-            <p className="suave pequeno">
-              {dizerValor(m)}. {NOME_DO_NIVEL[m.nivel]}
-            </p>
-            <progress className="barra fina" aria-hidden="true" value={m.minutos} max={maior} />
-          </li>
+        {materias.slice(0, visiveis).map((m) => (
+          <TempoDaMateria key={m.id} m={m} maior={maior} />
         ))}
         {revisaoGeral && (
           <li>
@@ -329,10 +272,36 @@ function TempoPorMateria({ plano }: { plano: Plano }) {
               </strong>
               <span className="num">{tempo(revisaoGeral.minutos)}</span>
             </div>
-            <progress className="barra fina" aria-hidden="true" value={revisaoGeral.minutos} max={maior} />
+            <i className={cn("comprido geral", tamRelativo(revisaoGeral.minutos, maior))} aria-hidden="true" />
           </li>
         )}
       </ul>
+      {visiveis < materias.length && (
+        <details className="outras-materias">
+          <summary>
+            <span>Ver as outras {materias.length - visiveis} matérias</span>
+            <Seta />
+          </summary>
+          <ul className="tempo-materias">
+            {materias.slice(visiveis).map((m) => (
+              <TempoDaMateria key={m.id} m={m} maior={maior} />
+            ))}
+          </ul>
+        </details>
+      )}
     </section>
   );
 }
+
+const TempoDaMateria = ({ m, maior }: { m: MateriaDoPlano; maior: number }) => (
+  <li>
+    <div className="linha">
+      <strong>{m.nome}</strong>
+      <span className="num">{tempo(m.minutos)}</span>
+    </div>
+    <p className="suave pequeno">
+      {dizerValor(m)}. {NOME_DO_NIVEL[m.nivel]}
+    </p>
+    <i className={cn("comprido", m.capa, tamRelativo(m.minutos, maior))} aria-hidden="true" />
+  </li>
+);

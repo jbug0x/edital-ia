@@ -1,0 +1,171 @@
+/* O que só uma tela usa. */
+@layer components {
+/* ---------- Hoje ---------- */
+@media (prefers-reduced-motion: no-preference) { .agora.saindo { transform: translateX(1.625rem); opacity: 0.6; transition: 0.24s var(--saida); } }
+.data-de-hoje h1 { font: 700 1.375rem/1.2 var(--texto); letter-spacing: 0; padding: 0.375rem 0 0; }
+.data-de-hoje + * { margin-top: 1.25rem; }
+.mesa { --un: min(3.1rem, calc(42rem / var(--tam))); display: grid; grid-template-columns: minmax(0, 1fr) 13.5rem; gap: 0 1.75rem; align-items: end; min-height: 37.5rem; margin-inline: calc(var(--lado) * -1); padding: 0 var(--lado) 3rem; background: linear-gradient(var(--tabua) 0 14px, var(--tabua-escura) 14px 34px, rgb(0 0 0 / 0.28) 34px) 0 100% / 100% 3rem no-repeat; }
+.agora { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: space-between; align-items: end; gap: 0.75rem 1.5rem; min-height: max(20.5rem, calc(var(--tam) * var(--un))); padding: 1.25rem 2.5rem 1.625rem; --un: 4.6rem; }
+.agora.livreto { --aba: 1.625rem; padding-left: 3.25rem; }
+.agora > :is(.rotulo, h2, [role="alert"]) { grid-column: 1 / -1; }
+.agora .rotulo { font-weight: 700; font-size: 1.25rem; }
+.agora h2 { font: 800 clamp(3rem, 8vw, 7.25rem)/1.12 var(--larga); font-stretch: 62%; letter-spacing: 0.004em; text-wrap: balance; }
+.agora h2.medio { font-size: clamp(2.25rem, 4.6vw, 4.25rem); line-height: 1; }
+.agora h2.longo { font-size: clamp(1.625rem, 2.6vw, 2.375rem); line-height: 1.08; font-stretch: 74%; font-weight: 750; text-wrap: wrap; }
+.agora h2.imenso { font: 600 1.25rem/1.4 var(--texto); max-width: 60ch; }
+.cabe { display: block; white-space: nowrap; overflow: hidden; }
+.ficha { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; font-size: 1.25rem; max-width: none; }
+.ficha b { font: 800 2.875rem/1 var(--larga); font-stretch: 80%; white-space: nowrap; }
+.agora .marcar { min-height: 4.375rem; padding-inline: 2.5rem; background: var(--tinta); color: #fff6e6; font-size: 1.4375rem; }
+.agora .marcar:hover { background: #45382f; }
+.agora .marcar[data-ocupado] { background: #45382f; }
+.agora [role="alert"] { padding: 0.75rem 1rem; border-radius: 3px; background: #fffdf6; box-shadow: inset 0 0 0 3px #a3260f; font-size: 1.0625rem; }
+.agora :focus-visible, .depois :focus-visible, .lidos :focus-visible { outline-color: var(--tinta); box-shadow: 0 0 0 3px #fff7c9; }
+.depois > .livro { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0.25rem 1.75rem; min-height: max(3.75rem, calc(var(--tam) * var(--un))); padding: 0.625rem 2.125rem; }
+.depois > .livreto { --aba: 1.625rem; padding-left: 2.75rem; }
+.depois .titulo { font-size: 2.375rem; font-stretch: 68%; }
+.depois .medio { font-size: 1.625rem; }
+.depois .longo { font: 600 1.125rem/1.35 var(--texto); }
+.depois .nota { max-width: 17rem; text-align: right; line-height: 1.3; }
+.depois .texto-acao { white-space: nowrap; }
+/* A última pilha: o que já foi, e a prova segurando os livros. */
+.canto h2 { font: 700 1.125rem/1.3 var(--texto); letter-spacing: 0; margin-bottom: 0.625rem; }
+.lidos > .livro { padding: 0.5rem 1.375rem 0.25rem; min-height: calc(var(--tam) * 0.9rem); }
+.lidos .longo { font: 500 0.95rem/1.3 var(--texto); }
+.lidos .texto-acao { min-height: 1.75rem; font-size: 1rem; }
+.aparador { display: flex; flex-direction: column; justify-content: flex-end; width: 8.25rem; height: 10.625rem; margin-left: auto; padding: 0.875rem; border-radius: 3px 5rem 0 0; background: var(--amarelo); color: var(--tinta); line-height: 1.2; }
+.aparador b { font: 900 2.375rem/1 var(--larga); font-stretch: 70%; }
+.canto:has(.lidos) .aparador { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; width: 100%; height: auto; border-radius: 0; padding: 0.625rem 1.125rem; }
+.canto:has(.lidos) .aparador b { font-size: 1.75rem; }
+.recado { align-self: end; padding-bottom: clamp(2rem, 7vw, 6rem); }
+.recado h2 { font-size: clamp(3.25rem, 9vw, 9.375rem); font-weight: 900; line-height: 0.9; }
+.recado > * + * { margin-top: 1.25rem; }
+.recado p { font-size: 1.375rem; line-height: 1.4; max-width: 36em; }
+.recado + .gato { width: 100%; }
+.mesa:has(> .recado) { min-height: 32rem; }
+.espera-agora { display: grid; gap: 0; }
+.espera-agora i { display: block; height: 20.5rem; border-radius: 3px; background: var(--border); }
+.espera-agora i + i { height: 6rem; margin: 2px 4% 0; }
+@media (max-width: 51.25rem) {
+  .data-de-hoje h1 { font-size: 1.1875rem; }
+  .data-de-hoje + * { margin-top: 0.75rem; }
+  .mesa { display: block; min-height: 0; padding-bottom: 2rem; background-size: 100% 2rem; background-image: linear-gradient(var(--tabua) 0 10px, var(--tabua-escura) 10px 24px, rgb(0 0 0 / 0.28) 24px); }
+  .agora { grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 1rem 1.625rem 1.25rem; }
+  .agora.livreto { padding-left: 2.375rem; }
+  .agora h2 { font-size: min(13.4vw, 4.625rem); line-height: 0.98; font-stretch: 58%; }
+  .agora .rotulo { font-size: 1.125rem; }
+  .ficha { font-size: 1.125rem; }
+  .agora .marcar { width: 100%; min-height: 4rem; padding-inline: 1rem; font-size: 1.25rem; }
+  .cabeca { padding-top: 0.5rem; gap: 0.75rem; }
+  .cabeca > * { flex: 1 1 100%; }
+  .cabe { white-space: normal; overflow: visible; }
+  .depois > .livro { grid-template-columns: minmax(0, 1fr) auto; min-height: max(4rem, calc(var(--tam) * var(--un) * 0.72)); padding: 0.5rem 1.375rem; }
+  .depois > .livreto { padding-left: 2.125rem; --aba: 1.125rem; }
+  .depois .titulo { font-size: 1.5rem; }
+  .depois .medio { font-size: 1.3125rem; }
+  .depois .nota { grid-column: 1 / -1; grid-row: 2; max-width: none; text-align: left; font-size: 1rem; }
+  .depois .texto-acao { grid-column: 2; grid-row: 1; }
+  .depois > .livro:has(.longo) .texto-acao { grid-column: 1; grid-row: 3; }
+  .canto h2 { margin: 1.25rem 0 0.5rem; }
+  .lidos > .livro { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 1rem; min-height: 2.75rem; padding-block: 0.25rem; }
+  .lidos .longo { grid-column: 1 / -1; }
+  .aparador, .canto:has(.lidos) .aparador { flex-direction: row; align-items: center; justify-content: space-between; width: 100%; height: auto; border-radius: 0; padding: 0.5rem 1.5rem; }
+  .aparador b { font-size: 1.875rem; }
+  .recado { padding: 1.5rem 0 2.5rem; }
+  .mesa > .gato { width: 11rem; margin: 0 1rem 0 auto; }
+  .espera-agora i { height: 16rem; }
+}
+/* Em 320 px, a ação desce: ao lado, ela partia as palavras do assunto. */
+@media (max-width: 23rem) { .depois > .livro { grid-template-columns: minmax(0, 1fr); } .depois > .livro .texto-acao { grid-column: 1; grid-row: 3; } }
+
+/* ---------- Plano, plano pronto e o que mudou ---------- */
+.cabeca { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1.25rem 4rem; }
+.cabeca h1 { flex: 1 1 34rem; font-size: clamp(3.25rem, 1.2rem + 8vw, 9.375rem); line-height: 0.88; }
+.cabeca > div { flex: 0 1 33rem; }
+.cabeca > div > * + * { margin-top: 1.125rem; }
+.cabeca p { font-size: 1.1875rem; }
+.intro { margin-top: 0.75rem; font-size: 1.1875rem; }
+.no-pe { margin-top: 1rem; }
+.quando-e { font: 500 1.25rem/1.2 var(--texto); letter-spacing: 0; white-space: nowrap; }
+.secoes > * + * { margin-top: 3.5rem; }
+.secoes > section > :is(.linhas, p) { margin-top: 1rem; }
+.semana-nav { display: flex; flex-wrap: wrap; gap: 0 1.75rem; }
+.semana-nav [aria-disabled="true"] { color: var(--muted-foreground); font-weight: 400; text-decoration: none; cursor: default; }
+.semana-escolhida > h2 + .semana-nav { margin-top: 0.5rem; }
+/* Onde vai o tempo: um livro por matéria, com o comprimento do tempo dela. */
+.tempo-materias { margin-top: 1.5rem; display: grid; gap: 1.125rem; }
+.tempo-materias .linha { align-items: baseline; }
+.tempo-materias .num { font: 800 1.5rem/1 var(--larga); font-stretch: 74%; white-space: nowrap; }
+.outras-materias summary { font-weight: 700; }
+.outras-materias .tempo-materias { margin-top: 0.5rem; }
+.comprido { display: block; width: calc(var(--tam) * 1%); min-width: 2rem; height: 1.875rem; margin-top: 0.375rem; border-radius: 3px; background: var(--d), var(--cor); box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.17); }
+.comprido.geral { background: var(--miolo); }
+/* Livro que mudou de pilha, com a fita dizendo de onde e para onde. */
+.mudancas { --un: 1.6rem; margin-top: 1.75rem; }
+.mudancas > .livro { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0.25rem 1.5rem; min-height: max(4.25rem, calc(var(--tam) * var(--un))); padding: 0 1.625rem 0.625rem 1.75rem; }
+.mudancas > .livreto { padding-left: 2rem; }
+.mudancas .texto { align-self: center; padding-top: 0.625rem; }
+.mudancas .titulo { font-size: 1.875rem; }
+.mudancas .medio { font-size: 1.4375rem; }
+.mudancas .longo { font: 600 1.125rem/1.3 var(--texto); }
+.fita { min-width: 9.5rem; margin-top: -4px; padding: 0.875rem 0.875rem 1.25rem; background: var(--fundo); color: #fff6e6; font-weight: 600; font-size: 1.0625rem; line-height: 1.15; text-align: center; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 7px), 0 100%); }
+.fita strong { color: var(--amarelo); font-weight: 800; }
+.de-para { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1.5rem; }
+.de-para s, .fita s { opacity: 0.85; }
+.fez { margin-top: 1.5rem; }
+.fez > * + * { margin-top: 1.25rem; }
+.fez legend { font-weight: 700; }
+@media (max-width: 40rem) {
+  .mudancas > .livro { grid-template-columns: minmax(0, 1fr); padding: 0.5rem 1.5rem 0.625rem 1.625rem; }
+  .mudancas .texto { padding-top: 0; }
+  .fita { justify-self: start; min-width: 0; margin: 0; padding: 0.4rem 0.625rem; clip-path: none; border-radius: 2px; }
+}
+
+/* ---------- Página inicial ---------- */
+.entrada { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17.5rem, 22vw); gap: 0 2.5rem; min-height: calc(100svh - var(--topo) - 2.5rem); grid-template-rows: auto 1fr; }
+.entrada .prateleira-caixa { grid-column: 1 / -1; align-self: end; }
+.entrada h1 { font-size: 7.6vw; font-weight: 800; line-height: 1.04; letter-spacing: 0; text-wrap: wrap; }
+.entrada h1 > span { display: block; }
+.entrada h1 > span + span { color: var(--amarelo); }
+.chamada { padding-top: 0.5rem; }
+.chamada > * + * { margin-top: 1.25rem; }
+.chamada p { font-size: 1.25rem; line-height: 1.35; }
+.rosa { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; gap: 2rem 4rem; padding: clamp(3rem, 5.5vw, 5rem) var(--lado); background: #f7a8c4; color: var(--tinta); --ring: var(--tinta); }
+.rosa p { font-size: 1.3125rem; }
+.rosa h2 + p { margin-top: 1.125rem; }
+.rosa .capa-rosa { --cor: #ffd5e3; }
+.bloco > h2, .rosa h2 { font-size: clamp(2.375rem, 4.9vw, 5.25rem); font-weight: 800; line-height: 0.95; max-width: 15em; }
+.do-pdf { display: grid; grid-template-columns: 3fr 4fr 3fr; gap: 1.5rem 3rem; margin: 2.25rem 0 2.5rem; font-size: 1.25rem; }
+.do-pdf b { display: block; margin-bottom: 0.5rem; font: 800 1.6875rem/1.1 var(--larga); font-stretch: 78%; }
+/* Uma frase grande e a estante embaixo: em construção, erro e página não encontrada. */
+main:has(> .palco) { padding-bottom: 0; }
+.palco { display: grid; grid-template-rows: 1fr auto; gap: 2.5rem; min-height: calc(100svh - var(--topo)); }
+.palco h1 { font-size: clamp(3.25rem, 1.2rem + 8vw, 9.375rem); line-height: 0.9; }
+.palco > :first-child { align-self: center; padding-top: 1.5rem; }
+.palco > :first-child > * + * { margin-top: 1.375rem; }
+.palco .frase { max-width: 32em; font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem); line-height: 1.35; }
+.palco > .sem-nome { height: clamp(11rem, 38svh, 24rem); margin-inline: calc(var(--lado) * -1); padding-inline: var(--lado); }
+@media (max-width: 51.25rem) {
+  .entrada { display: block; min-height: 0; }
+  .entrada h1 { font-size: 16vw; }
+  .entrada h1 > span + span { font-size: 12.4vw; font-stretch: 74%; line-height: 0.98; }
+  .chamada .botao { width: 100%; }
+  .rosa { display: block; }
+  .rosa .mudancas { margin-top: 1.75rem; }
+  .do-pdf { display: block; }
+  .do-pdf li + li { margin-top: 1.375rem; }
+  .sem-nome > div:nth-child(n + 6) { display: none; }
+}
+
+.sem-plano h2 { font-size: clamp(3rem, 1.2rem + 6.4vw, 7.5rem); font-weight: 900; line-height: 0.92; }
+.sem-plano { min-height: calc(100svh - var(--topo) - 3.25rem); }
+.data-de-hoje + .sem-plano { margin-top: 0; }
+.com-lista { grid-template-rows: auto 1fr; padding-bottom: 5rem; }
+.com-lista > section + section { max-width: 44rem; }
+
+/* ---------- Horas: a semana como pilhas ---------- */
+.horas-em-pilha { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0 0.5rem; height: 13.5rem; margin-inline: calc(var(--recuo) * -1); padding: 0 var(--recuo) 1.25rem; --recuo: clamp(1.75rem, 4vw, 4rem); background: linear-gradient(var(--tabua) 0 8px, var(--tabua-escura) 8px) 0 100% / 100% 1.25rem no-repeat; }
+.horas-em-pilha > div { display: flex; flex-direction: column; justify-content: flex-end; }
+.horas-em-pilha i { display: block; height: calc(var(--tam) * 0.25rem); margin-inline: var(--e, 0) var(--f, 0); padding: 0; border-radius: 1px; background: var(--tinta); box-shadow: inset 0 -2px 0 var(--cor); }
+.dias-da-pilha { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0 0.5rem; margin-top: 0.375rem !important; font-weight: 600; font-size: 1rem; text-align: center; max-width: none; }
+}

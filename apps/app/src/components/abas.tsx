@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useContext } from "react";
 
-import { Marca } from "@/components/sinais";
 import { ContextoDaConta } from "@/dados/contexto";
 
 const ABAS = [
@@ -22,8 +21,7 @@ export function Abas({ atual }: { atual: Aba }) {
         {[...ABAS, ...(naConta ? [["/conta", "Conta"] as const] : [])].map(([href, nome]) => (
           <li key={href}>
             <Link href={href} aria-current={atual === href ? "page" : undefined}>
-              {atual === href && <Marca />}
-              <span>{nome}</span>
+              {nome}
             </Link>
           </li>
         ))}

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { Tela } from "@/components/tela";
+import { Caderno } from "@/components/tela";
 import { obterConta } from "@/servidor/conta/sessao";
 import { avisoLocal } from "@/telas/conta/aviso-local";
 import { TelaCadastrar } from "@/telas/conta/pedir-mensagem";
@@ -13,8 +13,8 @@ export const metadata: Metadata = { title: "Criar conta" };
 export default async function Pagina() {
   if (await obterConta()) redirect("/hoje");
   return (
-    <Tela>
+    <Caderno guarda>
       <TelaCadastrar limites={LIMITES_DE_SENHA} aviso={avisoLocal()} />
-    </Tela>
+    </Caderno>
   );
 }

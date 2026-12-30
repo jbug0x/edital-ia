@@ -7,15 +7,17 @@ import { lerCampo } from "@/components/campo";
 import { ComDados } from "@/components/com-dados";
 import { AvisoDeFalha } from "@/components/falha";
 import { CampoNivel, NIVEIS } from "@/components/nivel";
-import { Tela } from "@/components/tela";
+import { MateriasEmPilha } from "@/components/passos-em-pilha";
+import { Caderno } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
 import type { Dados, Respostas } from "@/dados/tipos";
+import { capaDe } from "@/lib/capas";
 import { useExigir, useSalvar, useVisto } from "@/lib/ganchos";
 
 const TITULO = "Quanto você já sabe de cada matéria?";
 
-export const TelaQuantoJaSabe = () => <ComDados titulo={TITULO}>{(dados) => <QuantoJaSabe dados={dados} />}</ComDados>;
+export const TelaQuantoJaSabe = () => <ComDados titulo={TITULO} caderno>{(dados) => <QuantoJaSabe dados={dados} />}</ComDados>;
 
 function QuantoJaSabe({ dados }: { dados: Dados }) {
   const { respostas, responder, montarPlano, plano } = dados;
@@ -37,18 +39,25 @@ function QuantoJaSabe({ dados }: { dados: Dados }) {
     if (await salvar(montarPlano())) router.push(plano ? "/plano" : "/plano-pronto");
   }
   return (
-    <Tela passo={{ numero: 3, nome: "o que já sabe" }} aba={plano ? "/plano" : undefined}>
-      <div className="junto">
+    <Caderno
+      passo={{ numero: 3, nome: "o que já sabe" }}
+      aba={plano ? "/plano" : undefined}
+      cor="rosa"
+      pe={plano && <MateriasEmPilha materias={respostas.materias} />}
+      abertura={
+        <>
         <Titulo>{TITULO}</Titulo>
         <p>
           Vai mais tempo para o que você conhece menos. Não há resposta certa, e dá para mudar depois. O que ficar em branco conta como “nunca
           estudei”.
         </p>
-      </div>
-      <form key={vez} onSubmit={(e) => void montar(e)} className="pilha">
+        </>
+      }
+    >
+      <form key={vez} onSubmit={(e) => void montar(e)} className="pilha-de-blocos">
         <div className="dominios">
-          {respostas.materias.map((m) => (
-            <CampoNivel key={m.id} materia={m.id} nome={m.nome} inicial={respostas.niveis[m.id]} />
+          {respostas.materias.map((m, i) => (
+            <CampoNivel key={m.id} materia={m.id} nome={m.nome} capa={capaDe(i)} inicial={respostas.niveis[m.id]} />
           ))}
         </div>
         <AvisoDeFalha falha={falha} aoSalvar />
@@ -61,6 +70,6 @@ function QuantoJaSabe({ dados }: { dados: Dados }) {
           {plano ? "Refazer o plano" : "Montar meu plano"}
         </Button>
       </form>
-    </Tela>
+    </Caderno>
   );
 }

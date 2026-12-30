@@ -6,8 +6,8 @@ import { useState } from "react";
 import { Aviso } from "@/components/aviso";
 import { ComDados } from "@/components/com-dados";
 import { AvisoDeFalha } from "@/components/falha";
-import { HorasDoDia } from "@/components/horas";
-import { Tela } from "@/components/tela";
+import { HorasDoDia, HorasEmPilha } from "@/components/horas";
+import { Caderno } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
 import type { Dados } from "@/dados/tipos";
@@ -18,7 +18,7 @@ import { NOME_DO_DIA, tempo, type DiaDaSemana } from "@/lib/tempo";
 const TITULO = "Quanto tempo você tem em cada dia?";
 const ORDEM: DiaDaSemana[] = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"];
 
-export const TelaHoras = () => <ComDados titulo={TITULO}>{(dados) => <Horas dados={dados} />}</ComDados>;
+export const TelaHoras = () => <ComDados titulo={TITULO} caderno>{(dados) => <Horas dados={dados} />}</ComDados>;
 
 function Horas({ dados }: { dados: Dados }) {
   const { respostas, responder, plano } = dados;
@@ -44,11 +44,18 @@ function Horas({ dados }: { dados: Dados }) {
     else rever();
   }
   return (
-    <Tela passo={{ numero: 3, nome: "seu tempo" }} aba={plano ? "/plano" : undefined}>
-      <div className="junto">
-        <Titulo>{TITULO}</Titulo>
-        <p>Conte só o que dá para cumprir numa semana comum. Dia com zero vira folga.</p>
-      </div>
+    <Caderno
+      passo={{ numero: 3, nome: "seu tempo" }}
+      aba={plano ? "/plano" : undefined}
+      cor="rosa"
+      pe={<HorasEmPilha minutos={ORDEM.map((d) => minutos[d])} />}
+      abertura={
+        <>
+          <Titulo>{TITULO}</Titulo>
+          <p>Conte só o que dá para cumprir numa semana comum. Dia com zero vira folga.</p>
+        </>
+      }
+    >
       {sugestao && (
         <Aviso>
           <p>Já somamos {tempo(sugestao.aMaisPorSemana)} por semana. Ajuste cada dia como preferir.</p>
@@ -83,12 +90,12 @@ function Horas({ dados }: { dados: Dados }) {
       )}
       <div className="fixo linha">
         <p>
-          <strong>{total ? tempo(total) : "0h"}</strong>
+          <strong className="grande">{total ? tempo(total) : "0h"}</strong>
           <br />
           <span className="suave pequeno">por semana</span>
         </p>
         <Button ocupado={ocupado} onClick={() => void continuar()}>{plano ? "Refazer o plano" : "Continuar"}</Button>
       </div>
-    </Tela>
+    </Caderno>
   );
 }

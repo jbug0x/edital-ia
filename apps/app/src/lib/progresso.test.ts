@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Dia, Tarefa } from "@/dados/tipos";
 
-import { linhaDoMapa, separarDia, somarMinutos } from "./progresso";
+import { minutosPorMateria, separarDia, somarMinutos, soRevisao } from "./progresso";
 
 const t = (id: string, minutos: number, tipo: Tarefa["tipo"] = "estudo", materia = "por"): Tarefa => ({
   id, minutos, tipo, materia, assunto: id, continuacao: false, estudadoEm: null,
@@ -25,19 +25,21 @@ describe("dia", () => {
   it("soma os minutos", () => expect(somarMinutos(DIA)).toBe(120));
 });
 
-describe("linha do mapa", () => {
+describe("semana na estante", () => {
   const dia = (...tarefas: Tarefa[]): Dia => ({ data: "2027-01-12", tarefas, livre: false });
-  const semana = [dia(), dia(t("a", 40)), dia(), dia(t("r", 15, "revisao"), t("b", 45)), dia(t("r2", 15, "revisao")), dia(t("x", 30, "estudo", "mat"))];
-  const linha = linhaDoMapa(semana, "por", ["a", "r"]);
+  const semana = [dia(), dia(t("a", 40)), dia(t("r", 15, "revisao"), t("b", 45)), dia(t("x", 30, "estudo", "mat"))];
 
-  it("soma por dia e só chama de revisão quando tudo é revisão", () => {
-    expect(linha.map((c) => c.minutos)).toEqual([0, 40, 0, 60, 15, 0]);
-    expect(linha.map((c) => c.revisao)).toEqual([false, false, false, false, true, false]);
+  it("soma estudo e revisão de cada matéria, na ordem do edital, sem as que não aparecem", () => {
+    expect(minutosPorMateria(semana, [{ id: "mat" }, { id: "inf" }, { id: "por" }])).toEqual([
+      { materia: { id: "mat" }, minutos: 30 },
+      { materia: { id: "por" }, minutos: 100 },
+    ]);
   });
-  it("só está feita quando tudo no dia está feito", () => {
-    expect(linha.map((c) => c.feita)).toEqual([false, true, false, false, false, false]);
+  it("a soma das matérias é a soma da semana", () => {
+    const total = minutosPorMateria(semana, [{ id: "por" }, { id: "mat" }]).reduce((n, m) => n + m.minutos, 0);
+    expect(total).toBe(somarMinutos(semana.flatMap((d) => d.tarefas)));
   });
-  it("a trilha vai do primeiro ao último dia da matéria", () => {
-    expect(linha.map((c) => `${Number(c.antes)}${Number(c.segue)}`)).toEqual(["00", "01", "11", "11", "10", "00"]);
+  it("só chama o dia de revisão quando tudo é revisão", () => {
+    expect([soRevisao([]), soRevisao([t("r", 15, "revisao")]), soRevisao([t("r", 15, "revisao"), t("b", 45)])]).toEqual([false, true, false]);
   });
 });

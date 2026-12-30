@@ -109,6 +109,8 @@ export type Semana = { numero: number; de: DataISO; ate: DataISO; dias: Dia[]; m
 
 export type MateriaDoPlano = Pick<Materia, "id" | "nome" | "questoes" | "peso"> & {
   sigla: string;
+  /** Classes da capa (lib/capas.ts). */
+  capa: string;
   nivel: Nivel;
   /** Do começo do plano até a prova, sem a revisão geral. */
   minutos: number;

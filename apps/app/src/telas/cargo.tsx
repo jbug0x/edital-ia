@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 import { Campo, lerCampo } from "@/components/campo";
 import { ComDados } from "@/components/com-dados";
 import { AvisoDeFalha } from "@/components/falha";
-import { Tela } from "@/components/tela";
+import { Caderno } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
 import type { Dados, EditaisDaConta } from "@/dados/tipos";
@@ -18,7 +18,7 @@ const PASSO = { numero: 1, nome: "cargo" } as const;
 const TITULO = "Para qual cargo você vai estudar?";
 const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-export const TelaCargo = () => <ComDados titulo={TITULO}>{(dados) => (dados.conta ? <CargoDaConta dados={dados} conta={dados.conta} /> : <Cargo dados={dados} />)}</ComDados>;
+export const TelaCargo = () => <ComDados titulo={TITULO} caderno>{(dados) => (dados.conta ? <CargoDaConta dados={dados} conta={dados.conta} /> : <Cargo dados={dados} />)}</ComDados>;
 
 /** Sem a lista que sai do PDF, a pessoa escreve o cargo. */
 function CargoDaConta({ dados: { edital, respostas }, conta }: { dados: Dados; conta: EditaisDaConta }) {
@@ -61,11 +61,17 @@ function Cargo({ dados }: { dados: Dados }) {
 
   if (foraDaLista) {
     return (
-      <Tela passo={PASSO}>
-        <Titulo>Seu cargo não está na lista?</Titulo>
-        <p>Escreva o nome como está no edital, e procuramos de novo.</p>
+      <Caderno
+        passo={PASSO}
+        abertura={
+          <>
+            <Titulo>Seu cargo não está na lista?</Titulo>
+            <p>Escreva o nome como está no edital, e procuramos de novo.</p>
+          </>
+        }
+      >
         <AvisoDeFalha falha={falha} aoSalvar />
-        <form onSubmit={usar} noValidate className="pilha">
+        <form onSubmit={usar} noValidate className="pilha-de-blocos">
           <Campo id="cargo" rotulo="Nome do cargo" erro={erro} />
           <Button type="submit">Procurar</Button>
         </form>
@@ -74,18 +80,22 @@ function Cargo({ dados }: { dados: Dados }) {
             Voltar à lista
           </button>
         </p>
-      </Tela>
+      </Caderno>
     );
   }
   return (
-    <Tela passo={PASSO}>
-      <div className="junto">
-        <Titulo>{TITULO}</Titulo>
-        <p>
-          {edital.orgao}. Achamos {edital.cargos.length} cargos.
-        </p>
-      </div>
-      <form onSubmit={usar} noValidate className="pilha">
+    <Caderno
+      passo={PASSO}
+      abertura={
+        <>
+          <Titulo>{TITULO}</Titulo>
+          <p>
+            {edital.orgao}. Achamos {edital.cargos.length} cargos.
+          </p>
+        </>
+      }
+    >
+      <form onSubmit={usar} noValidate className="pilha-de-blocos">
         <div className="campo">
           <label htmlFor="busca">Buscar cargo</label>
           <input id="busca" type="search" autoComplete="off" value={busca} onChange={(e) => buscar(e.target.value)} aria-describedby={erro ? "cargo-erro" : undefined} />
@@ -102,7 +112,7 @@ function Cargo({ dados }: { dados: Dados }) {
               // Escondido, e não removido, para a escolha não se perder ao buscar.
               <div key={c.nome} hidden={!combina(c.nome)}>
                 <label className="escolha">
-                  <input type="radio" className="bolha-campo" name="cargo" value={c.nome} defaultChecked={respostas.cargo === c.nome} />
+                  <input type="radio" name="cargo" value={c.nome} defaultChecked={respostas.cargo === c.nome} />
                   <span>
                     <strong>{c.nome}</strong>
                     <br />
@@ -128,6 +138,6 @@ function Cargo({ dados }: { dados: Dados }) {
           </Button>
         </div>
       </form>
-    </Tela>
+    </Caderno>
   );
 }

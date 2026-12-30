@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 import { Aviso } from "@/components/aviso";
 import { Campo, lerCampo } from "@/components/campo";
 import { AvisoDeFalha } from "@/components/falha";
-import { Tela } from "@/components/tela";
+import { Caderno } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
 import type { EditaisDaConta, Resultado } from "@/dados/tipos";
@@ -37,7 +37,7 @@ function FormularioDoCargo({ cargo, orgao, rotulo, gravar }: Props) {
     if (await salvar(gravar(novoCargo, novoOrgao || null))) router.push("/conferir");
   }
   return (
-    <form onSubmit={(e) => void enviar(e)} noValidate className="pilha">
+    <form onSubmit={(e) => void enviar(e)} noValidate className="pilha-de-blocos">
       <Campo id="cargo" rotulo="Nome do cargo" maxLength={LIMITES.letras} defaultValue={cargo ?? ""} erro={erro} />
       <Campo id="orgao" rotulo="Órgão do concurso, se quiser" maxLength={LIMITES.letras} defaultValue={orgao ?? ""} />
       <AvisoDeFalha falha={falha} aoSalvar />
@@ -50,21 +50,24 @@ function FormularioDoCargo({ cargo, orgao, rotulo, gravar }: Props) {
 
 /** Enquanto o site não lê PDF, a pessoa digita o que está no edital. */
 export const DigitarEdital = ({ conta }: { conta: EditaisDaConta }) => (
-  <Tela passo={PASSO}>
-    <div className="junto">
-      <Titulo>Digite os dados do edital</Titulo>
-      <p>Com o edital aberto ao lado, comece pelo cargo. Depois vêm a data da prova e as matérias.</p>
-    </div>
+  <Caderno
+    passo={PASSO}
+    abertura={
+      <>
+        <Titulo>Digite os dados do edital</Titulo>
+        <p>Com o edital aberto ao lado, comece pelo cargo. Depois vêm a data da prova e as matérias.</p>
+      </>
+    }
+  >
     <Aviso>
       <p>O site ainda não lê o PDF. Por enquanto, quem passa os dados do edital para cá é você.</p>
     </Aviso>
     <FormularioDoCargo rotulo="Continuar" gravar={conta.criar} />
-  </Tela>
+  </Caderno>
 );
 
 export const CorrigirCargo = ({ conta, cargo, orgao }: { conta: EditaisDaConta } & Pick<Props, "cargo" | "orgao">) => (
-  <Tela passo={PASSO}>
-    <Titulo>Corrija o cargo ou o órgão</Titulo>
+  <Caderno passo={PASSO} abertura={<Titulo>Corrija o cargo ou o órgão</Titulo>}>
     <FormularioDoCargo cargo={cargo ?? null} orgao={orgao ?? null} rotulo="Salvar" gravar={conta.renomear} />
-  </Tela>
+  </Caderno>
 );

@@ -1,0 +1,189 @@
+/* Os livros: capa, espessura, pilha do dia, semana na prateleira e estante até a prova. */
+@layer components {
+/* ---------- Capas: cor e estampa ---------- */
+.capa-rosa { --cor: #f7a8c4; --faixa: #8c1d4f; }
+.capa-amarela { --cor: #ffc933; --faixa: #1a1512; }
+.capa-azul { --cor: #a9d3f5; --faixa: #17406d; }
+.capa-laranja { --cor: #f47b3a; --faixa: #3d1200; }
+.capa-creme { --cor: #f4eedd; --faixa: #0f6b4c; }
+.capa-lilas { --cor: #b9a2f2; --faixa: #35177c; }
+/* --d: estampa nas pontas do livro deitado. --p: em cima e embaixo do livro em pé. */
+.estampa-fita { --tom: linear-gradient(var(--faixa) 0 0); --d: var(--tom) 7px 0 / 5px 100% no-repeat, var(--tom) calc(100% - 7px) 0 / 5px 100% no-repeat; --p: var(--tom) 0 9px / 100% 5px no-repeat, var(--tom) 0 calc(100% - 9px) / 100% 5px no-repeat; }
+.estampa-cantoneira { --tom: linear-gradient(var(--faixa) 0 0); --d: var(--tom) 0 0 / 11px 100% no-repeat, var(--tom) 100% 0 / 11px 100% no-repeat; --p: var(--tom) 0 0 / 100% 11px no-repeat, var(--tom) 0 100% / 100% 11px no-repeat; }
+.estampa-furos { --tom: radial-gradient(circle, var(--faixa) 3px, transparent 3.6px); --d: var(--tom) 0 0 / 13px 11px repeat-y, var(--tom) 100% 0 / 13px 11px repeat-y; --p: var(--tom) 0 2px / 11px 13px repeat-x, var(--tom) 0 calc(100% - 2px) / 11px 13px repeat-x; }
+.estampa-listras { --d: repeating-linear-gradient(var(--faixa) 0 4px, transparent 4px 8px) 0 0 / 12px 100% no-repeat, repeating-linear-gradient(var(--faixa) 0 4px, transparent 4px 8px) 100% 0 / 12px 100% no-repeat; --p: repeating-linear-gradient(90deg, var(--faixa) 0 4px, transparent 4px 8px) 0 0 / 100% 12px no-repeat, repeating-linear-gradient(90deg, var(--faixa) 0 4px, transparent 4px 8px) 0 100% / 100% 12px no-repeat; }
+.estampa-dupla { --tom: linear-gradient(var(--faixa) 0 0); --d: var(--tom) 4px 0 / 3px 100% no-repeat, var(--tom) 10px 0 / 3px 100% no-repeat, var(--tom) calc(100% - 4px) 0 / 3px 100% no-repeat, var(--tom) calc(100% - 10px) 0 / 3px 100% no-repeat; --p: var(--tom) 0 5px / 100% 3px no-repeat, var(--tom) 0 11px / 100% 3px no-repeat, var(--tom) 0 calc(100% - 5px) / 100% 3px no-repeat, var(--tom) 0 calc(100% - 11px) / 100% 3px no-repeat; }
+.estampa-xadrez { --tom: conic-gradient(var(--faixa) 25%, transparent 0 50%, var(--faixa) 0 75%, transparent 0) ; --d: var(--tom) 0 0 / 12px 12px repeat-y, var(--tom) 100% 0 / 12px 12px repeat-y; --p: var(--tom) 0 0 / 12px 12px repeat-x, var(--tom) 0 100% / 12px 12px repeat-x; }
+
+/* ---------- Livro deitado ---------- */
+.livro { position: relative; min-width: 0; margin-inline: var(--e, 0) var(--f, 0); padding: 0.25rem 1.375rem; border-radius: 3px; background: var(--d), var(--cor); color: var(--tinta); box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.17), inset 0 2px 0 rgb(255 255 255 / 0.3); }
+/* Revisão: caderno fino e claro, com a cor da matéria só na aba. */
+.livreto { --aba: 1rem; padding-left: calc(var(--aba) + 0.5rem); border-radius: 0; background: linear-gradient(var(--cor) 0 0) 0 0 / var(--aba) 100% no-repeat, var(--miolo); box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.17); }
+.titulo { font: 800 1.0625rem/1.02 var(--larga); font-stretch: 62%; letter-spacing: 0; text-wrap: wrap; }
+.livreto .titulo { font-weight: 650; }
+/* Feita: um visto na ponta. A palavra também aparece onde o texto cabe, e sempre para o leitor de tela. */
+.feito::after { content: ""; position: absolute; right: 1.125rem; bottom: 0.4rem; width: 1.25rem; height: 1.25rem; background: var(--tinta); clip-path: polygon(0 55%, 14% 40%, 38% 64%, 86% 12%, 100% 26%, 38% 92%); }
+.dia .livro.feito { padding-right: 2.375rem; }
+.dia .feito::after { width: 1rem; height: 1rem; }
+.sigla { font: 800 0.8125rem/1 var(--larga); font-stretch: 62%; }
+/* As pontas desencontradas, fixas pela posição. */
+.livro:nth-child(6n + 1) { --f: 4%; }
+.livro:nth-child(6n + 2) { --e: 4%; }
+.livro:nth-child(6n + 3) { --e: 1%; --f: 6%; }
+.livro:nth-child(6n + 4) { --e: 5%; --f: 2%; }
+.livro:nth-child(6n + 5) { --f: 3%; }
+.livro:nth-child(6n) { --e: 3%; --f: 5%; }
+.amostra { flex: none; width: 2.5rem; height: 1.25rem; margin-top: 0.15rem; border-radius: 2px; background: var(--d), var(--cor); box-shadow: inset 0 0 0 1px rgb(26 21 18 / 0.35); }
+
+/* Pilha com tudo escrito: o dia escolhido e o que mudou. A espessura é o mínimo, e o texto nunca é cortado. */
+.pilha { --un: 1.35rem; }
+.pilha > .livro { min-height: calc(var(--tam) * var(--un)); display: grid; align-content: center; gap: 0.25rem; padding: 0.625rem 1.75rem; }
+.pilha > .livreto { --aba: 1.125rem; }
+.pilha .titulo { font-size: 1.625rem; }
+.pilha .medio { font-size: 1.375rem; }
+.pilha .longo { font: 600 1.125rem/1.3 var(--texto); }
+.pilha .nota { font-size: 1.0625rem; line-height: 1.3; }
+
+/* ---------- Semana na prateleira ---------- */
+.prateleira-caixa { margin-inline: calc(var(--lado) * -1); }
+main > .prateleira-caixa, section > .prateleira-caixa { margin-top: 2.5rem; }
+/* Uma semana de dias cheios encolhe a escala inteira, e as pilhas continuam comparáveis. */
+.prateleira { --un: min(1.5rem, calc(25rem / var(--tam))); display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 0 var(--lado) 0.75rem; background: linear-gradient(var(--tabua) 0 10px, var(--tabua-escura) 10px 4.125rem, rgb(0 0 0 / 0.28) 4.125rem) 0 100% / 100% 4.875rem no-repeat; }
+.dia { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; padding: 0 0.5rem; }
+.dia:first-child { padding-left: 0; }
+.dia:last-child { padding-right: 0; }
+.dia > .beira { order: 2; }
+.beira { position: relative; display: flex; align-items: center; gap: 0.4rem; width: 100%; height: 3.5rem; margin-top: 10px; padding: 0 0.625rem; border: 0; border-radius: 0; background: none; color: #fff6e6; font: 500 1.125rem/1 var(--texto); text-decoration: none; }
+.beira b { font: 800 1.6875rem/1 var(--larga); }
+.beira .total { margin-left: auto; white-space: nowrap; }
+.beira:hover { background: rgb(26 21 18 / 0.3); }
+.beira:focus-visible { outline-offset: -3px; box-shadow: none; z-index: 1; }
+.hoje > .beira { box-shadow: inset 0 0 0 3px var(--claro); }
+:is(.escolhido > .beira, .hoje > a.beira) { background: var(--claro); color: var(--tinta); }
+:is(.escolhido > .beira, .hoje > a.beira):focus-visible { outline-color: #0f6b4c; }
+.dia:has(button) { cursor: pointer; }
+.dia .livro { container: livro / size; height: calc(var(--tam) * var(--un)); padding-block: 0; }
+
+.dia .livreto .sigla { position: absolute; inset: 0 auto 0 0; width: 2.125rem; display: grid; place-items: center; }
+.dia :is(.titulo, .nota) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.dia .livro { display: flex; flex-direction: column; justify-content: center; gap: 0.125rem; padding-inline: 1.125rem; }
+.dia .titulo { line-height: 1.14; flex: none; }
+.dia .nota { display: block; font-size: 0.9375rem; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis; }
+.dia .livreto { --aba: 2.125rem; padding-inline: 2.625rem 0.5rem; }
+.dia .livreto .titulo { font-size: 0.9688rem; }
+.dia .livreto .nota { display: none; }
+@container livro (height < 3.4rem) { .dia .livro .titulo { -webkit-line-clamp: 1; } }
+@container livro (height < 2.3rem) { .dia .livro .nota { display: none; } }
+@container livro (height < 1.05rem) { .dia .livro :is(.titulo, .sigla) { display: none !important; } }
+.dia .etiqueta { position: absolute; right: 0.875rem; bottom: 0.3rem; padding: 0.2rem 0.4rem; border-radius: 2px; background: var(--fundo); color: #fff6e6; font-size: 0.875rem; font-weight: 600; line-height: 1; }
+.dia .veio .nota { display: none; }
+.dia .veio .titulo { -webkit-line-clamp: 1; }
+.dia .veio:not(.livreto) { justify-content: flex-start; padding-top: 0.4rem; }
+/* No livreto não sobra lugar: o dia de antes está na lista embaixo. */
+.dia .veio.livreto .etiqueta { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.gato { display: block; width: 88%; max-width: 11rem; margin: 0 auto; }
+.gato .g1 { fill: #1a1512; }
+.gato .g2 { fill: none; stroke: #f4eedd; stroke-width: 2.6; stroke-linecap: round; }
+.da-prova { justify-content: flex-end; padding-bottom: 4.125rem; }
+.da-prova p { display: flex; flex-direction: column; justify-content: flex-end; width: 100%; max-width: 8.25rem; height: 10.5rem; margin-inline: auto; padding: 0.875rem; border-radius: 3px 5rem 0 0; background: var(--amarelo); color: var(--tinta); line-height: 1.2; }
+.da-prova b { font: 900 2.25rem/1 var(--larga); font-stretch: 66%; }
+/* Carregando: os livros sem capa, parados. */
+.espera i { display: block; height: calc(var(--tam) * 1.5rem); border-radius: 3px; background: var(--border); }
+.espera .beira { background: none; }
+
+@media (max-width: 51.25rem) {
+  /* Sete pilhas cabem na largura do celular sem texto. O dia tocado abre embaixo, por extenso. */
+  .prateleira { --un: min(0.9375rem, calc(13rem / var(--tam))); padding-bottom: 0.5rem; background: linear-gradient(var(--tabua) 0 8px, var(--tabua-escura) 8px 5rem, rgb(0 0 0 / 0.28) 5rem) 0 100% / 100% 5.5rem no-repeat; }
+  .dia, .dia:first-child, .dia:last-child { padding: 0 2px; }
+  .dia .livro { padding: 0; }
+  .dia .livro :is(.titulo, .nota, .sigla), .dia .veio :is(.nota, .etiqueta) { display: block !important; position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .dia .livreto { --aba: 40%; }
+  .beira { flex-direction: column; justify-content: center; gap: 0.2rem; height: 4.5rem; margin-top: 8px; padding: 0; font-size: 0.9375rem; }
+  .beira b { font-size: 1.375rem; font-stretch: 84%; }
+  .beira .total { margin: 0; }
+  .dia.da-prova { padding-bottom: 5rem; }
+  .da-prova p { height: 5rem; padding: 0.25rem; font-size: 0.8125rem; white-space: nowrap; border-radius: 3px 2.5rem 0 0; }
+  .da-prova b { font-size: 1rem; font-stretch: 58%; }
+  .dia .livro.feito { padding: 0; }
+  .dia .feito::after { right: calc(50% - 0.5rem); bottom: calc(50% - 0.5rem); }
+  .espera i { height: calc(var(--tam) * 0.9rem); }
+}
+@media (max-width: 23rem) { .beira { font-size: 0.875rem; } }
+
+/* ---------- O dia escolhido ---------- */
+.do-dia { display: grid; gap: 1.25rem 4rem; margin-top: 2.5rem; align-items: start; }
+.do-dia > div > * + * { margin-top: 0.75rem; }
+@media (min-width: 60rem) { .do-dia { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } }
+
+/* ---------- Estante até a prova ---------- */
+.estante-caixa { margin-top: 2.25rem; }
+.estante-caixa > .botao { margin-top: 1rem; }
+.estante { --maior: var(--tam); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2.75rem 0; margin-inline: calc(var(--lado) * -1); }
+.semana { display: flex; flex-direction: column; min-width: 0; padding: 0 0.875rem; }
+.semana:nth-child(5n + 1) { padding-left: var(--lado); }
+.semana:nth-child(5n) { padding-right: var(--lado); }
+.semana > .em-pe { order: -1; }
+.em-pe { display: flex; align-items: flex-end; gap: 1px; height: 14rem; padding-bottom: 1.75rem; position: relative; }
+/* A tábua de cada semana encosta na da vizinha. */
+.em-pe::after { content: ""; position: absolute; inset: auto -0.875rem 0; height: 1.75rem; background: linear-gradient(var(--tabua) 0 9px, var(--tabua-escura) 9px 20px, rgb(0 0 0 / 0.28) 20px); }
+.semana:nth-child(5n + 1) > .em-pe::after { left: calc(var(--lado) * -1); }
+.semana:nth-child(5n) > .em-pe::after { right: calc(var(--lado) * -1); }
+/* Na última fileira, a tábua segue até a borda da tela. */
+.semana:last-child > .em-pe::after { right: -100vw; }
+.estante { overflow-x: clip; }
+.lombada { flex: none; width: calc(100% * var(--tam) / var(--maior) - 1px); height: 94%; display: grid; place-items: center; overflow: hidden; padding: 1.25rem 0 1rem; border-radius: 2px 2px 0 0; background: var(--p), var(--cor); color: var(--tinta); box-shadow: inset -2px 0 0 rgb(0 0 0 / 0.16); }
+.lombada:nth-child(5n + 2) { height: 88%; }
+.lombada:nth-child(5n + 3) { height: 97%; }
+.lombada:nth-child(5n + 4) { height: 90%; }
+.lombada:nth-child(5n) { height: 100%; }
+.lombada.livreto { padding-top: 1.75rem; border-radius: 0; background: linear-gradient(var(--cor) 0 0) 0 0 / 100% 1.375rem no-repeat, var(--miolo); }
+.lombada > [aria-hidden] { writing-mode: vertical-rl; rotate: 180deg; max-height: 100%; font: 800 1.0625rem/1 var(--larga); font-stretch: 58%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lombada > .so-sigla { font-size: 0.9375rem; }
+.lombada > .sigla-no-celular { display: none; }
+.semana h3 { margin-top: 0.75rem; font-size: 1.3125rem; font-stretch: 70%; }
+.semana h3 button { padding: 0.25rem 0.5rem; margin-left: -0.5rem; border: 0; border-radius: 2px; background: none; color: inherit; font: inherit; font-stretch: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+.semana h3 button:hover { background: var(--fundo); }
+.semana.atual h3 :is(button, span) { background: var(--claro); color: var(--tinta); }
+.semana .quando { font-size: 1rem; line-height: 1.35; }
+.semana summary { justify-content: flex-start; gap: 0.25rem; min-height: 2.25rem; padding: 0.25rem 0; color: var(--muted-foreground); font-size: 1rem; }
+.semana summary .seta { width: 1.125rem; height: 1.125rem; }
+.semana details ul { padding-bottom: 0.5rem; font-size: 1rem; line-height: 1.35; color: var(--muted-foreground); }
+.semana details li + li { margin-top: 0.375rem; }
+.fim-prova { display: flex; align-items: baseline; justify-content: space-between; max-width: none; margin-top: 2.5rem; padding: 0.1em 0.18em 0.12em; border-radius: 3px; background: var(--amarelo); color: var(--tinta); font: 900 clamp(2.5rem, 9.6vw, 9rem)/1 var(--larga); font-stretch: 100%; letter-spacing: -0.03em; }
+.fim-prova b { font-weight: 900; }
+@media (max-width: 70rem) and (min-width: 51.3125rem) { .estante { grid-template-columns: repeat(3, minmax(0, 1fr)); } .semana:nth-child(n) { padding-inline: 0.875rem; } .semana:nth-child(3n + 1) { padding-left: var(--lado); } .semana:nth-child(n) > .em-pe::after { inset-inline: -0.875rem; } .semana:nth-child(3n + 1) > .em-pe::after { left: calc(var(--lado) * -1); } .semana:is(:nth-child(3n), :last-child) > .em-pe::after { right: -100vw; } }
+@media (max-width: 51.25rem) {
+  /* Uma faixa baixa por semana: o nome ao lado das datas, e a sigla na lombada. */
+  .estante { display: block; }
+  .estante > .semana { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 0 0.625rem; padding-inline: var(--lado); }
+  .semana + .semana { margin-top: 0.5rem; }
+  .semana > .em-pe { grid-column: 1 / -1; height: 4.75rem; padding-bottom: 1rem; }
+  .semana:nth-child(n) > .em-pe::after { inset-inline: calc(var(--lado) * -1); height: 1rem; background: linear-gradient(var(--tabua) 0 6px, var(--tabua-escura) 6px 13px, rgb(0 0 0 / 0.28) 13px); }
+  .semana h3 { margin-top: 0; font-size: 1.125rem; }
+  .semana h3 button { min-height: 2.25rem; }
+  .semana summary { min-height: 2.25rem; }
+  .semana details { display: contents; }
+  .semana .quando { font-size: 0.9375rem; }
+  .semana details:not([open]) > ul { display: none; }
+  .semana details > ul { grid-column: 1 / -1; }
+  .lombada { padding: 0.75rem 0 0.75rem; }
+  .lombada.livreto { padding-top: 0.75rem; background: linear-gradient(var(--cor) 0 0) 0 0 / 100% 0.625rem no-repeat, var(--miolo); }
+  .lombada > [aria-hidden] { writing-mode: horizontal-tb; rotate: none; overflow: visible; font-size: 0.8125rem; font-stretch: 54%; }
+  .semana .so-largo { display: none; }
+  .lombada > .nome-inteiro { display: none; }
+  .lombada > .sigla-no-celular { display: block; }
+  .fim-prova { margin-top: 1.5rem; margin-inline: 0; }
+}
+
+/* ---------- Pilhas sem nome: só desenho ---------- */
+.sem-nome { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0 0.625rem; height: 100%; padding: 0 0.875rem 2.125rem; background: linear-gradient(var(--tabua) 0 14px, var(--tabua-escura) 14px) 0 100% / 100% 2.125rem no-repeat; overflow: hidden; }
+.sem-nome > div { display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; }
+.sem-nome i { display: block; flex: none; height: calc(0.5rem + var(--tam) * 0.8rem); padding: 0; border-radius: 2px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .guardou { animation: guardar 0.24s var(--saida); }
+  @keyframes guardar { from { transform: translateY(-2.5rem); } }
+  .puxou { animation: puxar 0.24s var(--saida); }
+  @keyframes puxar { from { transform: translateX(-1.625rem); } }
+}
+}

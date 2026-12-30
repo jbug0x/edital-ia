@@ -13,26 +13,10 @@ export const somarMinutos = (tarefas: readonly Tarefa[]) => tarefas.reduce((tota
 export const ehRevisao = (t: Tarefa) => t.tipo !== "estudo";
 export const soRevisao = (tarefas: readonly Tarefa[]) => tarefas.length > 0 && tarefas.every(ehRevisao);
 
-export type CelulaDoMapa = {
-  /** Minutos da matéria no dia. 0: não há tarefa. */
-  minutos: number;
-  revisao: boolean;
-  feita: boolean;
-  /** Trilha: a matéria apareceu antes, ou segue depois. */
-  antes: boolean;
-  segue: boolean;
-};
-
-/** Uma linha do mapa. É revisão só quando tudo no dia é revisão, e feita só quando tudo está feito. */
-export function linhaDoMapa(dias: readonly Dia[], materia: string, feitas: readonly string[]): CelulaDoMapa[] {
-  const porDia = dias.map((d) => d.tarefas.filter((t) => t.materia === materia));
-  const primeiro = porDia.findIndex((l) => l.length > 0);
-  const ultimo = porDia.findLastIndex((l) => l.length > 0);
-  return porDia.map((lista, i) => ({
-    minutos: somarMinutos(lista),
-    revisao: soRevisao(lista),
-    feita: lista.length > 0 && lista.every((t) => feitas.includes(t.id)),
-    antes: i > primeiro && i <= ultimo,
-    segue: primeiro >= 0 && i >= primeiro && i < ultimo,
-  }));
+/** Os minutos de cada matéria em alguns dias, na ordem dada. Só as que aparecem. */
+export function minutosPorMateria<M extends { id: string }>(dias: readonly Dia[], materias: readonly M[]): { materia: M; minutos: number }[] {
+  const tarefas = dias.flatMap((d) => d.tarefas);
+  return materias
+    .map((materia) => ({ materia, minutos: somarMinutos(tarefas.filter((t) => t.materia === materia.id)) }))
+    .filter((x) => x.minutos > 0);
 }

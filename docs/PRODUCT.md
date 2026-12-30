@@ -28,4 +28,4 @@ Calmo, claro, prático. Alguém que já organizou tudo e indica o próximo passo
 5. Tudo que se toca se desfaz.
 
 ## Accessibility & Inclusion
-WCAG 2.2 AA, celular primeiro, uso em 320 px, teclado, claro e escuro, `prefers-reduced-motion`. Cor nunca é o único sinal. Português simples, frase curta.
+WCAG 2.2 AA, celular primeiro, uso em 320 px, teclado, um tema só (escuro), `prefers-reduced-motion`. Cor nunca é o único sinal. Português simples, frase curta.

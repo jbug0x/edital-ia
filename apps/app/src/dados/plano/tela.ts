@@ -1,5 +1,6 @@
 import { compararPlanos, type Plano as PlanoDoMotor, type Tarefa as TarefaDoMotor } from "@edital/cronograma";
 
+import { capaDe } from "../../lib/capas";
 import { somarMinutos } from "../../lib/progresso";
 import { comSiglas } from "../../lib/siglas";
 import { diasEntre, somarDias, type DataISO } from "../../lib/tempo";
@@ -161,8 +162,8 @@ export function montarPlano(a: Acompanhamento): Plano | null {
     semanaDeHoje: Math.min(semanas.length - 1, Math.max(0, Math.floor(diasEntre(inicio, hoje) / 7))),
     totalDeAssuntos: motor.assuntos.length,
     minutos: somarMinutos(tarefas),
-    materias: comSiglas(respostas.materias).map(({ id, nome, sigla, questoes, peso }) => ({
-      id, nome, sigla, questoes, peso, nivel: respostas.niveis[id] ?? "nunca", minutos: porMateria.get(id) ?? 0,
+    materias: comSiglas(respostas.materias).map(({ id, nome, sigla, questoes, peso }, i) => ({
+      id, nome, sigla, capa: capaDe(i), questoes, peso, nivel: respostas.niveis[id] ?? "nunca", minutos: porMateria.get(id) ?? 0,
     })),
     revisaoGeral: diasDeGeral.length
       ? { de: (diasDeGeral[0] as Dia).data, ate: (diasDeGeral.at(-1) as Dia).data, minutos: somarMinutos(geral) }

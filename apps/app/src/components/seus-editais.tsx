@@ -33,7 +33,7 @@ export function SeusEditais({ conta }: { conta: EditaisDaConta }) {
     setTimeout(() => document.getElementById("titulo")?.focus());
   }
   return (
-    <section className="pilha">
+    <section>
       <h2>Seus editais</h2>
       <AvisoDeFalha falha={falha} aoSalvar />
       <ul className="linhas">

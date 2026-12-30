@@ -107,6 +107,17 @@ export const EDITAL: Edital = {
 };
 export const EDITAL_SEM_DATA: Edital = { ...EDITAL, prova: null };
 export const EDITAL_COM_14_MATERIAS: Edital = { ...EDITAL, materias: muitas };
+/** Mais matérias que cores, e nomes do tamanho dos que os editais de verdade têm. */
+export const EDITAL_COM_18_MATERIAS: Edital = {
+  ...EDITAL,
+  materias: [
+    ...muitas,
+    ...["Direito Tributário", "Contabilidade Pública", "Arquivologia", "Legislação sobre Pessoas com Deficiência, Acessibilidade e Atendimento Prioritário no Serviço Público Municipal"].map(
+      (nome, i): Materia => ({ id: `m${i + 15}`, nome, questoes: null, peso: null, pagina: 41, paginaDosAssuntos: 41, assuntos: assuntosDe(`m${i + 15}`, [`${ASSUNTO_LONGO}; ${ASSUNTO_LONGO.toLowerCase()}`, "Conceitos gerais"]) }),
+    ),
+  ],
+};
+export const comProvaEm = (prova: string): Edital => ({ ...EDITAL, prova });
 export const EDITAL_COM_ASSUNTO_LONGO: Edital = {
   ...EDITAL,
   materias: materias.map((m) => (m.id === "adm" ? { ...m, assuntos: [{ id: "adm-1", nome: ASSUNTO_LONGO }, ...m.assuntos.slice(1)] } : m)),

@@ -36,7 +36,7 @@ function AbrirLink({ titulo, vencido, children }: { titulo: string; vencido: Rea
     setRecusado(lido.vez);
     return true;
   };
-  return <div key={lido.vez} className="pilha">{children({ token: lido.token, aoRecusar })}</div>;
+  return <div key={lido.vez} className="corpo">{children({ token: lido.token, aoRecusar })}</div>;
 }
 
 const NAO_VALE = "Este link não vale mais";

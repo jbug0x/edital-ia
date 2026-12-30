@@ -5,8 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { ComDados } from "@/components/com-dados";
-import { Marca } from "@/components/sinais";
-import { Tela } from "@/components/tela";
+import { Caderno } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
 import type { Dados, LeituraDoPdf } from "@/dados/tipos";
@@ -15,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 const PASSO = { numero: 1, nome: "leitura" } as const;
 
-export const TelaLendo = () => <ComDados titulo="Lendo seu edital">{(dados) => (dados.pdf ? <Lendo dados={dados} pdf={dados.pdf} /> : <SemLeitura />)}</ComDados>;
+export const TelaLendo = () => <ComDados titulo="Lendo seu edital" caderno>{(dados) => (dados.pdf ? <Lendo dados={dados} pdf={dados.pdf} /> : <SemLeitura />)}</ComDados>;
 
 /** Na conta ainda não há leitura de PDF. */
 function SemLeitura() {
@@ -39,38 +38,35 @@ function Lendo({ dados, pdf: { leitura } }: { dados: Dados; pdf: LeituraDoPdf })
 
   if (leitura.etapa === "cargos_prontos") {
     return (
-      <Tela passo={PASSO}>
-        <Titulo>Seu edital está lido</Titulo>
+      <Caderno passo={PASSO} abertura={<Titulo>Seu edital está lido</Titulo>}>
         <p role="status">
           {edital.orgao}. Achamos {edital.cargos.length} cargos em {edital.totalDePaginas} páginas.
         </p>
         <Button asChild>
           <Link href="/cargo">Escolher meu cargo</Link>
         </Button>
-      </Tela>
+      </Caderno>
     );
   }
   if (leitura.etapa === "fila") {
     return (
-      <Tela passo={PASSO}>
-        <Titulo>Seu edital está na fila</Titulo>
+      <Caderno passo={PASSO} abertura={<Titulo>Seu edital está na fila</Titulo>}>
         <p>Lemos um edital por vez. O seu começa sozinho, sem precisar enviar de novo.</p>
         <p>
           <strong>Pode fechar esta página.</strong> É só voltar depois.
         </p>
         {pular}
-      </Tela>
+      </Caderno>
     );
   }
 
   const paginas = leitura.etapa === "paginas" ? leitura : null;
   return (
-    <Tela passo={PASSO}>
-      <Titulo>{paginas ? "Lendo seu edital" : "Buscando as matérias do seu cargo"}</Titulo>
+    <Caderno passo={PASSO} abertura={<Titulo>{paginas ? "Lendo seu edital" : "Buscando as matérias do seu cargo"}</Titulo>}>
       {paginas && (
-        <div className="junto">
+        <div>
           <p>
-            <strong className="num">
+            <strong className="grande num">
               Página {paginas.lidas} de {paginas.total}
             </strong>
           </p>
@@ -103,14 +99,13 @@ function Lendo({ dados, pdf: { leitura } }: { dados: Dados; pdf: LeituraDoPdf })
           </Link>
         )}
       </div>
-    </Tela>
+    </Caderno>
   );
 }
 
 function Etapa({ nome, situacao }: { nome: string; situacao: "pronto" | "agora" | "depois" }) {
   return (
     <li className={cn(situacao === "agora" && "atual")}>
-      {situacao === "agora" && <Marca />}
       <span>{nome}</span>
       <span className="suave pequeno">{situacao}</span>
     </li>

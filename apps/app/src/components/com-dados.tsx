@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import { Aviso } from "@/components/aviso";
 import type { Aba } from "@/components/abas";
-import { Tela } from "@/components/tela";
+import { Caderno, Tela } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
 import { useEstadoDosDados } from "@/dados/contexto";
@@ -15,7 +15,8 @@ type Props = {
   /** O título enquanto os dados não chegam. */
   titulo: string;
   aba?: Aba;
-  larga?: boolean;
+  /** Telas de livro aberto esperam e falham no mesmo livro. */
+  caderno?: boolean;
   /** Texto e contorno da espera. */
   esperando?: ReactNode;
   /** Troca a mensagem comum quando a tela tem a sua. `oQueFazer` depende do motivo. */
@@ -24,15 +25,14 @@ type Props = {
 };
 
 /** Espera, falha ou a tela pronta. Toda tela que lê dados passa por aqui. */
-export function ComDados({ titulo, aba, larga = false, esperando, falhou, children }: Props) {
+export function ComDados({ titulo, aba, caderno = false, esperando, falhou, children }: Props) {
   const estado = useEstadoDosDados();
   if (estado.situacao === "pronto") return children(estado.dados);
   const { situacao } = estado;
-  return (
-    <Tela aba={aba} larga={larga}>
-      <Titulo>{titulo}</Titulo>
+  const conteudo = (
+    <>
       {situacao === "carregando" ? (
-        <div className="espera-tela pilha" aria-busy="true">
+        <div className="espera-tela" aria-busy="true">
           {esperando ?? <p role="status">Abrindo</p>}
         </div>
       ) : falhou ? (
@@ -45,6 +45,18 @@ export function ComDados({ titulo, aba, larga = false, esperando, falhou, childr
           </Button>
         </Aviso>
       )}
+    </>
+  );
+  return caderno ? (
+    <Caderno aba={aba} abertura={<Titulo>{titulo}</Titulo>}>
+      {conteudo}
+    </Caderno>
+  ) : (
+    <Tela aba={aba}>
+      <div className={aba === "/hoje" ? "data-de-hoje" : "cabeca"}>
+        <Titulo>{titulo}</Titulo>
+      </div>
+      {conteudo}
     </Tela>
   );
 }

@@ -72,7 +72,7 @@ export function FormularioDeConta({ rota, campos, limites, token, rotulo, envian
 
   return (
     // method="post": se alguém enviar antes de a página ficar pronta, a senha não vai parar no endereço.
-    <form method="post" noValidate className="pilha" onSubmit={(e) => void enviar(e)}>
+    <form method="post" noValidate className="pilha-de-blocos" onSubmit={(e) => void enviar(e)}>
       {children(erros)}
       <AvisoDeFalha falha={falha} />
       <Button type="submit" largo ocupado={ocupado}>

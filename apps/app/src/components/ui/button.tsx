@@ -12,7 +12,7 @@ type Props = ComponentProps<"button"> & {
   ocupado?: boolean;
 };
 
-/** Botão do design: 48 px, com o estilo em estilos/componentes.css. */
+/** Botão do design: 60 px, com o estilo em estilos/base.css. */
 export function Button({ className, asChild = false, variante = "cheio", largo = false, ocupado = false, onClick, ...props }: Props) {
   const Comp = asChild ? Slot.Root : "button";
   return (

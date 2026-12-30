@@ -7,6 +7,8 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Aviso } from "@/components/aviso";
 import { ComDados } from "@/components/com-dados";
 import { AvisoDeFalha } from "@/components/falha";
+import { classesDoLivro, tamanho } from "@/components/livro";
+import { Prateleira } from "@/components/prateleira";
 import { Seta } from "@/components/sinais";
 import { Tela } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
@@ -16,6 +18,7 @@ import { anunciar } from "@/lib/anunciar";
 import { useExigir, useSalvar } from "@/lib/ganchos";
 import { dizerDiaCurto, explicarMudanca } from "@/lib/mudanca";
 import { diaEMes, dataInteira, nomeDoDia, somarDias, tempo, type DataISO } from "@/lib/tempo";
+import { cn } from "@/lib/utils";
 
 const TITULO = "O plano foi refeito";
 /** Um dia aberto empurra quase tudo até a prova. Por extenso, só o que está perto. */
@@ -38,28 +41,30 @@ function Mudou({ dados }: { dados: Dados }) {
 function Resumo({ dados, plano, mudanca }: { dados: Dados; plano: Plano; mudanca: Mudanca }) {
   const { hoje } = dados;
   const nomeDa = (t: Tarefa) => plano.materias.find((m) => m.id === t.materia)?.nome ?? "";
-  // Até uma semana à frente, para caber na cabeça. O resto está no mapa.
+  // Até uma semana à frente, para caber na cabeça. O resto está no plano.
   const perto = mudanca.deDia.filter((x) => x.para <= somarDias(hoje, 7)).slice(0, DE_PERTO);
   const longe = mudanca.deDia.length - perto.length;
   return (
     <Tela aba="/hoje">
-      <div className="junto">
+      <header className="cabeca">
         <Titulo>{TITULO}</Titulo>
-        <p>
-          {explicarMudanca(mudanca, hoje)} {!mudanca.prova && `A prova continua em ${diaEMes(plano.prova.data)}. `}O que você já fez está salvo.
-        </p>
-      </div>
-      <div className="acoes">
-        <Button asChild>
-          <Link href="/hoje">Ir para hoje</Link>
-        </Button>
-        <Link className="texto-acao" href="/plano">
-          Ver a semana refeita
-        </Link>
-        <Link className="texto-acao" href="/horas">
-          Mudar minhas horas
-        </Link>
-      </div>
+        <div>
+          <p>
+            {explicarMudanca(mudanca, hoje)} {!mudanca.prova && `A prova continua em ${diaEMes(plano.prova.data)}. `}O que você já fez está salvo.
+          </p>
+          <div className="acoes">
+            <Button asChild>
+              <Link href="/hoje">Ir para hoje</Link>
+            </Button>
+            <Link className="texto-acao" href="/plano">
+              Ver a semana refeita
+            </Link>
+            <Link className="texto-acao" href="/horas">
+              Mudar minhas horas
+            </Link>
+          </div>
+        </div>
+      </header>
       {plano.falta && (
         <Aviso tipo="atencao">
           <p>Não cabe tudo até {diaEMes(plano.prova.data)}.</p>
@@ -68,47 +73,73 @@ function Resumo({ dados, plano, mudanca }: { dados: Dados; plano: Plano; mudanca
           </Link>
         </Aviso>
       )}
-      {mudanca.diasAbertos.length > 0 && <FezENaoMarcou dados={dados} dias={mudanca.diasAbertos} nomeDa={nomeDa} />}
-      {(mudanca.prova || mudanca.minutos) && (
-        <section>
-          <h2>No total</h2>
-          <ul className="linhas">
-            {mudanca.prova && <DePara nome="Data da prova" de={dataInteira(mudanca.prova.de)} para={dataInteira(mudanca.prova.para)} />}
-            {mudanca.minutos && <DePara nome="Tempo até a prova" de={tempo(mudanca.minutos.de)} para={tempo(mudanca.minutos.para)} />}
-          </ul>
-        </section>
-      )}
-      {mudanca.tempoPorMateria.length > 0 && (
-        <section>
-          <h2>Tempo de cada matéria</h2>
-          <ul className="linhas">
-            {mudanca.tempoPorMateria.map((m) => (
-              <DePara key={m.materia} nome={m.materia} de={tempo(m.de)} para={tempo(m.para)} />
-            ))}
-          </ul>
-        </section>
-      )}
-      <Assuntos titulo="Foram para o fim, se sobrar tempo" lista={mudanca.foramParaOFim} />
-      <Assuntos titulo="Voltaram para o plano" lista={mudanca.voltaram} />
-      <Assuntos titulo="Assuntos novos" lista={mudanca.novos} />
-      <Assuntos titulo="Assuntos retirados" lista={mudanca.retirados} />
-      {mudanca.deDia.length > 0 && (
-        <section>
-          <h2>O que mudou de dia</h2>
-          {perto.length > 0 && (
-            <ul className="linhas">
-              {perto.map(({ tarefa, de, para }) => (
-                <DePara key={tarefa.id} nome={nomeCurto(tarefa, nomeDa(tarefa))} de={dizerDiaCurto(de, hoje)} para={dizerDiaCurto(para, hoje)} />
-              ))}
-            </ul>
+      <section>
+        <h2 className="sr-only">A semana refeita</h2>
+        <Prateleira
+          dias={plano.semanas[plano.semanaDeHoje]?.dias ?? []}
+          materias={plano.materias}
+          feitas={dados.progresso.feitas}
+          hoje={hoje}
+          vieram={new Map(mudanca.deDia.map((x) => [x.tarefa.id, x.de]))}
+          prova={plano.prova.data}
+          levaPara="/plano"
+        />
+      </section>
+      <div className={cn("bloco", mudanca.diasAbertos.length > 0 && "colunas")}>
+        <div className="secoes">
+          {(mudanca.prova || mudanca.minutos) && (
+            <section>
+              <h2>No total</h2>
+              <ul className="linhas">
+                {mudanca.prova && <DePara nome="Data da prova" de={dataInteira(mudanca.prova.de)} para={dataInteira(mudanca.prova.para)} />}
+                {mudanca.minutos && <DePara nome="Tempo até a prova" de={tempo(mudanca.minutos.de)} para={tempo(mudanca.minutos.para)} />}
+              </ul>
+            </section>
           )}
-          {longe > 0 && (
-            <p className="suave pequeno respiro">
-              {perto.length ? "As tarefas seguintes também mudaram de dia." : "Só mudaram tarefas mais para a frente."} Estão no mapa das semanas.
-            </p>
+          {mudanca.deDia.length > 0 && (
+            <section>
+              <h2>O que mudou de dia</h2>
+              {perto.length > 0 && (
+                <ul className="pilha mudancas">
+                  {perto.map(({ tarefa, de, para }) => (
+                    <li key={tarefa.id} className={classesDoLivro(tarefa, plano.materias.find((m) => m.id === tarefa.materia))}>
+                      <div className="texto">
+                        <h3 className={cn("titulo", tamanho(tarefa.assunto))}>{nomeCurto(tarefa, nomeDa(tarefa))}</h3>
+                        <p className="nota">
+                          {tempo(tarefa.minutos)}, {nomeDa(tarefa)}
+                        </p>
+                      </div>
+                      <p className="fita">
+                        <DeAPara de={dizerDiaCurto(de, hoje)} para={dizerDiaCurto(para, hoje)} />
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {longe > 0 && (
+                <p className="suave">
+                  {perto.length ? "As tarefas seguintes também mudaram de dia." : "Só mudaram tarefas mais para a frente."} Estão na estante do plano.
+                </p>
+              )}
+            </section>
           )}
-        </section>
-      )}
+          {mudanca.tempoPorMateria.length > 0 && (
+            <section>
+              <h2>Tempo de cada matéria</h2>
+              <ul className="linhas">
+                {mudanca.tempoPorMateria.map((m) => (
+                  <DePara key={m.materia} nome={m.materia} de={tempo(m.de)} para={tempo(m.para)} />
+                ))}
+              </ul>
+            </section>
+          )}
+          <Assuntos titulo="Foram para o fim, se sobrar tempo" lista={mudanca.foramParaOFim} />
+          <Assuntos titulo="Voltaram para o plano" lista={mudanca.voltaram} />
+          <Assuntos titulo="Assuntos novos" lista={mudanca.novos} />
+          <Assuntos titulo="Assuntos retirados" lista={mudanca.retirados} />
+        </div>
+        {mudanca.diasAbertos.length > 0 && <FezENaoMarcou dados={dados} dias={mudanca.diasAbertos} nomeDa={nomeDa} />}
+      </div>
     </Tela>
   );
 }
@@ -118,13 +149,20 @@ const nomeCurto = (t: Tarefa, materia: string) => {
   return `${t.assunto}${t.tipo === "revisao" ? ", revisão" : t.continuacao ? ", continuação" : ""}`;
 };
 
+/** O riscado é o dia ou o tempo de antes. */
+const DeAPara = ({ de, para }: { de: string; para: string }) => (
+  <>
+    <span className="sr-only">era </span>
+    <s>{de}</s> <span className="sr-only">, agora </span>
+    <strong>{para}</strong>
+  </>
+);
+
 const DePara = ({ nome, de, para }: { nome: ReactNode; de: string; para: string }) => (
-  <li className="mudanca">
+  <li className="de-para">
     <span>{nome}</span>
-    <span className="pequeno">
-      <span className="sr-only">era </span>
-      <s>{de}</s> <span aria-hidden="true">→</span>
-      <span className="sr-only">, agora </span> <strong>{para}</strong>
+    <span>
+      <DeAPara de={de} para={para} />
     </span>
   </li>
 );
@@ -169,16 +207,16 @@ function FezENaoMarcou({ dados, dias, nomeDa }: { dados: Dados; dias: { data: Da
     anunciar(`${ids.length === 1 ? "1 marcada como feita" : `${ids.length} marcadas como feitas`}. O plano foi ajustado.`);
   }
   const formulario = (
-    <form onSubmit={(e) => void marcar(e)} className="junto">
+    <form onSubmit={(e) => void marcar(e)} className="fez">
       {dias.map(({ data, tarefas }) => (
         <fieldset key={data}>
-          <legend className="suave pequeno">
+          <legend>
             Tarefas de {nomeDoDia(data).toLowerCase()}, {diaEMes(data)}
           </legend>
           <div className="escolhas">
             {tarefas.map((t) => (
               <label key={t.id} className="escolha">
-                <input type="checkbox" className="bolha-campo" name="fiz" value={t.id} onChange={() => setNenhuma(false)} />
+                <input type="checkbox" name="fiz" value={t.id} onChange={() => setNenhuma(false)} />
                 <span>
                   {t.assunto}
                   <br />
@@ -197,7 +235,7 @@ function FezENaoMarcou({ dados, dias, nomeDa }: { dados: Dados; dias: { data: Da
         </p>
       )}
       <AvisoDeFalha falha={falha} aoSalvar />
-      <Button type="submit" variante="contorno" className="respiro">
+      <Button type="submit" variante="contorno">
         Marcar as que fiz
       </Button>
     </form>

@@ -4,16 +4,18 @@ import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
 
 import { Aviso } from "@/components/aviso";
+import { Cabe } from "@/components/cabe";
 import { ComDados } from "@/components/com-dados";
 import { SaidaDaFalha } from "@/components/falha";
-import { dizerTipo, LinhaDeTarefa, LinhaFeita } from "@/components/linha-de-tarefa";
-import { MapaDaSemana } from "@/components/mapa-da-semana";
-import { Bolha, Capsula, Selo } from "@/components/sinais";
+import { classesDoLivro, dizerTipo, Gato, tamanho } from "@/components/livro";
+import { Prateleira } from "@/components/prateleira";
+import { Selo } from "@/components/sinais";
 import { Tela } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
 import type { Dados, Dia, Plano, Resultado, Tarefa } from "@/dados/tipos";
 import { anunciar } from "@/lib/anunciar";
+import { tam } from "@/lib/capas";
 import { dizerFalhaAoSalvar, SEM_INTERNET, type Falha } from "@/lib/conta";
 import { useFoco } from "@/lib/ganchos";
 import { dizerAbertos } from "@/lib/mudanca";
@@ -22,23 +24,23 @@ import { dataInteira, diaEMes, nomeDoDia, porExtenso, somarDias, tempo } from "@
 import { cn } from "@/lib/utils";
 import { SemPlano } from "@/telas/sem-plano";
 
-/** O tempo de a bolha encher (docs/design.md, Movimento). */
-const ENCHER = 240;
+/** O tempo de o livro sair da pilha (docs/design.md, Movimento). */
+const GUARDAR = 240;
 
 export const TelaHoje = () => (
   <ComDados
     titulo="Hoje"
     aba="/hoje"
-    larga
     esperando={
-      <div className="agora">
+      <>
         <p role="status">Abrindo seu dia</p>
-        <div className="espera-agora" aria-hidden="true">
-          <i />
-          <i />
-          <b />
+        <div className="mesa tam-8" aria-hidden="true">
+          <div className="espera-agora">
+            <i />
+            <i />
+          </div>
         </div>
-      </div>
+      </>
     }
     falhou={(tentarDeNovo, oQueFazer) => (
       <Fixa titulo="Não deu para abrir seu dia" alerta>
@@ -51,29 +53,32 @@ export const TelaHoje = () => (
   </ComDados>
 );
 
-/** Mesmo lugar da tarefa de agora, quando não há tarefa. */
-function Fixa({ titulo, alerta = false, children }: { titulo: string; alerta?: boolean; children: ReactNode }) {
+/** Quando não há tarefa: o recado no lugar da pilha, na mesma tábua. */
+function Fixa({ titulo, alerta = false, prova, folga = false, children }: { titulo: string; alerta?: boolean; prova?: Plano["prova"]; folga?: boolean; children: ReactNode }) {
   return (
-    <section className="agora fixa" aria-labelledby="agora" role={alerta ? "alert" : undefined}>
-      <h2 id="agora">{titulo}</h2>
-      {children}
-    </section>
+    <div className="mesa tam-4">
+      <section className="recado" aria-labelledby="agora" role={alerta ? "alert" : undefined}>
+        <h2 id="agora">{titulo}</h2>
+        {children}
+      </section>
+      {folga ? <Gato /> : prova && <Aparador prova={prova} />}
+    </div>
   );
 }
 
-function Topo({ dados, plano }: { dados: Dados; plano: Plano }) {
-  const { data, estimativa } = plano.prova;
-  return (
-    <header className="hoje-topo">
-      <Titulo>{porExtenso(dados.hoje)}</Titulo>
-      {data > dados.hoje && (
-        <p className="suave">
-          Prova em {diaEMes(data)} {estimativa && <Selo />}
-        </p>
-      )}
-    </header>
-  );
-}
+/** A data da prova, segurando os livros na ponta da tábua. */
+const Aparador = ({ prova }: { prova: Plano["prova"] }) => (
+  <p className="aparador">
+    <span>Prova em</span> <b>{diaEMes(prova.data)}</b>
+    {prova.estimativa && <Selo />}
+  </p>
+);
+
+const Topo = ({ dados }: { dados: Dados }) => (
+  <header className="data-de-hoje">
+    <Titulo>{porExtenso(dados.hoje)}</Titulo>
+  </header>
+);
 
 /** "1h30, começando por uma revisão curta". `null` em folga. */
 function dizerDia(dia: Dia | undefined): string | null {
@@ -87,8 +92,8 @@ function Hoje({ dados, plano }: { dados: Dados; plano: Plano }) {
   const dia = dias.find((d) => d.data === dados.hoje);
   if (plano.prova.data === dados.hoje) {
     return (
-      <Tela aba="/hoje" larga>
-        <Topo dados={dados} plano={plano} />
+      <Tela aba="/hoje">
+        <Topo dados={dados} />
         <Fixa titulo="Hoje é a prova">
           <p>Nada de estudo hoje. Confira documento, local e horário no cartão de convocação.</p>
         </Fixa>
@@ -97,8 +102,8 @@ function Hoje({ dados, plano }: { dados: Dados; plano: Plano }) {
   }
   if (plano.situacao === "encerrado") {
     return (
-      <Tela aba="/hoje" larga>
-        <Topo dados={dados} plano={plano} />
+      <Tela aba="/hoje">
+        <Topo dados={dados} />
         <Fixa titulo="A prova já passou">
           <p>Ela foi em {dataInteira(plano.prova.data)}, e este plano terminou. O que você fez continua salvo.</p>
           <Button asChild variante="contorno">
@@ -113,10 +118,10 @@ function Hoje({ dados, plano }: { dados: Dados; plano: Plano }) {
     const nome = nomeDoDia(dados.hoje).toLowerCase();
     const dito = dizerDia(amanha);
     return (
-      <Tela aba="/hoje" larga>
-        <Topo dados={dados} plano={plano} />
+      <Tela aba="/hoje">
+        <Topo dados={dados} />
         <Notas dados={dados} plano={plano} />
-        <Fixa titulo="Hoje é folga">
+        <Fixa titulo="Hoje é folga" folga>
           <p>
             Você marcou {nome} sem estudo.{dito && ` Amanhã: ${dito}.`}
             {!amanha && " Amanhã é a prova."}
@@ -125,25 +130,43 @@ function Hoje({ dados, plano }: { dados: Dados; plano: Plano }) {
             <Link href="/plano">Ver a semana</Link>
           </Button>
         </Fixa>
+        <SuaSemana dados={dados} plano={plano} />
       </Tela>
     );
   }
   return <DiaDeEstudo key={dados.hoje} dados={dados} plano={plano} dia={dia} amanha={amanha} />;
 }
 
-const tamanho = (assunto: string) => (assunto.length > 90 ? "longo" : assunto.length > 45 ? "medio" : undefined);
+const SuaSemana = ({ dados, plano }: { dados: Dados; plano: Plano }) => (
+  <section className="bloco" aria-labelledby="sua-semana">
+    <h2 id="sua-semana">Sua semana</h2>
+    <Prateleira
+      dias={plano.semanas[plano.semanaDeHoje]?.dias ?? []}
+      materias={plano.materias}
+      feitas={dados.progresso.feitas}
+      hoje={dados.hoje}
+      prova={plano.prova.data}
+      levaPara="/plano"
+    />
+    <p>
+      <Link className="texto-acao" href="/plano">
+        Ver o plano até a prova
+      </Link>
+    </p>
+  </section>
+);
 
 function DiaDeEstudo({ dados, plano, dia, amanha }: { dados: Dados; plano: Plano; dia: Dia; amanha: Dia | undefined }) {
   const { progresso, hoje } = dados;
   const { faltam, feitas } = separarDia(dia.tarefas, progresso);
   const [agora, ...depois] = faltam;
   const focar = useFoco();
-  const [enchendo, setEnchendo] = useState(false);
+  const [saindo, setSaindo] = useState(false);
   const [mexeu, setMexeu] = useState(false);
   /** O que falhou ao salvar, e por quê. */
   const [falha, setFalha] = useState<{ tipo: "marcar" | "outra"; motivo: Falha } | null>(null);
   const marcando = useRef(false);
-  const nomeDa = (t: Tarefa) => plano.materias.find((m) => m.id === t.materia)?.nome ?? "";
+  const materiaDa = (t: Tarefa) => plano.materias.find((m) => m.id === t.materia);
 
   async function gravar(gravacao: Promise<Resultado>, tipo: "marcar" | "outra") {
     const { ok, falha: motivo = SEM_INTERNET } = await gravacao;
@@ -157,12 +180,12 @@ function DiaDeEstudo({ dados, plano, dia, amanha }: { dados: Dados; plano: Plano
   async function marcar(tarefa: Tarefa) {
     if (marcando.current) return; // toque duplo não marca duas
     marcando.current = true;
-    setEnchendo(true);
+    setSaindo(true);
     const parado = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    await new Promise((pronto) => setTimeout(pronto, parado ? 0 : ENCHER));
+    await new Promise((pronto) => setTimeout(pronto, parado ? 0 : GUARDAR));
     const ok = await gravar(dados.marcar(tarefa.id), "marcar");
     marcando.current = false;
-    setEnchendo(false);
+    setSaindo(false);
     if (ok) anunciar(`${tarefa.assunto}, feita. ${depois[0] ? `Agora: ${depois[0].assunto}.` : "Por hoje é só."}`);
   }
   async function desfazer(tarefa: Tarefa) {
@@ -173,79 +196,90 @@ function DiaDeEstudo({ dados, plano, dia, amanha }: { dados: Dados; plano: Plano
   }
 
   return (
-    <Tela aba="/hoje" larga>
-      <Topo dados={dados} plano={plano} />
+    <Tela aba="/hoje">
+      <Topo dados={dados} />
       {agora && <Notas dados={dados} plano={plano} />}
-      <div className="hoje-grade">
-        <section className={cn("agora", mexeu && "entrou")} aria-labelledby="agora">
-          {/* A chave faz a tarefa nova entrar com o movimento. */}
-          <div className="tarefa" key={agora?.id ?? "fim"}>
-            <p className="rotulo-agora">{!agora ? "Tudo feito" : ehRevisao(agora) ? "Revise agora" : "Estude agora"}</p>
-            <h2 id="agora" tabIndex={-1} className={agora && tamanho(agora.assunto)}>
-              {agora ? agora.assunto : "Por hoje é só"}
-            </h2>
-            {agora ? (
-              <div className="meta">
-                <Capsula minutos={agora.minutos} revisao={ehRevisao(agora)} />
+      <div className={cn("mesa", tam(somarMinutos(faltam)))}>
+        <div>
+          {agora ? (
+            // A chave faz a tarefa nova entrar com o movimento.
+            <section key={agora.id} className={cn("agora", classesDoLivro(agora, materiaDa(agora)), mexeu && "puxou", saindo && "saindo")} aria-labelledby="agora">
+              <p className="rotulo">{ehRevisao(agora) ? "Revise agora" : "Estude agora"}</p>
+              <h2 id="agora" tabIndex={-1} className={tamanho(agora.assunto)}>
+                <Cabe>{agora.assunto}</Cabe>
+              </h2>
+              <p className="ficha">
+                <b>{tempo(agora.minutos)}</b>{" "}
                 <span>
-                  <strong>{nomeDa(agora)}</strong>
-                  <br />
-                  {dizerTipo(agora, hoje)}
+                  {materiaDa(agora)?.nome}. {dizerTipo(agora, hoje)}
                 </span>
-              </div>
-            ) : (
+              </p>
+              <button type="button" className="botao marcar" data-ocupado={saindo ? "" : undefined} onClick={() => void marcar(agora)}>
+                {falha?.tipo === "marcar" ? "Tentar de novo" : "Marcar como feita"}
+              </button>
+              {falha && <Falhou motivo={falha.motivo} />}
+            </section>
+          ) : (
+            <section className="recado" aria-labelledby="agora">
+              <h2 id="agora" tabIndex={-1}>
+                Por hoje é só
+              </h2>
               <p>{!amanha ? "Amanhã é a prova." : amanha.tarefas.length ? `Amanhã: ${dizerDia(amanha)}.` : "Amanhã é folga."}</p>
-            )}
-          </div>
-          {falha && (
-            <p role="alert" className="falhou">
-              <strong>{dizerFalhaAoSalvar(falha.motivo).titulo}.</strong> {dizerFalhaAoSalvar(falha.motivo).texto} <SaidaDaFalha falha={falha.motivo} aoSalvar />
-            </p>
+              {falha && <Falhou motivo={falha.motivo} />}
+            </section>
           )}
-          {agora && (
-            <button type="button" className="botao marcar" onClick={() => void marcar(agora)}>
-              <Bolha cheia={enchendo} />
-              <span>{falha?.tipo === "marcar" ? "Tentar de novo" : "Marcar como feita"}</span>
-            </button>
-          )}
-        </section>
-        <div className="pilha resto-dia">
           {depois.length > 0 && (
             <section>
-              <h2>Depois</h2>
-              <ul className="tarefas">
+              <h2 className="sr-only">Depois</h2>
+              <ul className="depois">
                 {depois.map((t) => (
-                  <LinhaDeTarefa key={t.id} tarefa={t} detalhe={`${nomeDa(t)}${ehRevisao(t) ? ". Revisão" : t.continuacao ? ". Continuação" : ""}`}>
+                  <li key={t.id} className={classesDoLivro(t, materiaDa(t))}>
+                    <h3 className={cn("titulo", tamanho(t.assunto))}>{t.assunto}</h3>
+                    <p className="nota">
+                      {tempo(t.minutos)}, {materiaDa(t)?.nome}
+                      {ehRevisao(t) ? ". Revisão" : t.continuacao ? ". Continuação" : ""}
+                    </p>
                     <button type="button" className="texto-acao" onClick={() => void fazerAgora(t)}>
                       Fazer agora<span className="sr-only">: {t.assunto}</span>
                     </button>
-                  </LinhaDeTarefa>
+                  </li>
                 ))}
               </ul>
             </section>
           )}
+        </div>
+        <div className="canto">
           {feitas.length > 0 && (
             <section>
               <h2>
                 Feitas, {feitas.length} de {dia.tarefas.length}
               </h2>
-              <ul className="tarefas feitas">
+              <ul className="lidos">
                 {feitas.map((t) => (
-                  <LinhaFeita key={t.id} tarefa={t} aoDesfazer={() => void desfazer(t)} />
+                  <li key={t.id} className={cn(classesDoLivro(t, materiaDa(t), true), mexeu && "guardou")}>
+                    <span className={cn("titulo", tamanho(t.assunto))}>{t.assunto}</span>
+                    <button type="button" className="texto-acao" onClick={() => void desfazer(t)}>
+                      Desfazer<span className="sr-only">: {t.assunto}</span>
+                    </button>
+                  </li>
                 ))}
               </ul>
             </section>
           )}
-          {agora && <p className="suave pequeno">São {tempo(somarMinutos(dia.tarefas))} hoje. O que não der tempo volta para o plano sozinho.</p>}
+          <Aparador prova={plano.prova} />
         </div>
-        <section className="semana-ao-lado" aria-labelledby="sua-semana">
-          <h2 id="sua-semana">Sua semana</h2>
-          <MapaDaSemana dias={plano.semanas[plano.semanaDeHoje]?.dias ?? []} materias={plano.materias} feitas={progresso.feitas} hoje={hoje} dia={hoje} levaPara="/plano" />
-        </section>
       </div>
+      {agora && <p className="suave no-pe">São {tempo(somarMinutos(dia.tarefas))} hoje. O que não der tempo volta para o plano sozinho.</p>}
+      <SuaSemana dados={dados} plano={plano} />
     </Tela>
   );
 }
+
+const Falhou = ({ motivo }: { motivo: Falha }) => (
+  <p role="alert">
+    <strong>{dizerFalhaAoSalvar(motivo).titulo}.</strong> {dizerFalhaAoSalvar(motivo).texto} <SaidaDaFalha falha={motivo} aoSalvar />
+  </p>
+);
 
 /** O que a pessoa precisa saber antes de estudar: o plano mudou, ou a data é dela. */
 function Notas({ dados, plano }: { dados: Dados; plano: Plano }) {

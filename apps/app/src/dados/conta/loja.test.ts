@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LIMITES as DO_MOTOR } from "@edital/cronograma";
 import { montarPlano } from "../plano/tela";
 import { separarTextos } from "../plano/transporte";
+import { enviarPdf } from "../../lib/leitura";
 import { LIMITES } from "../../lib/limites";
 import { acompanhamentoDe, type LinhaDeProgresso } from "../../servidor/editais/acompanhar";
 import { dadosDeTeste } from "../../servidor/editais/exemplo-de-teste";
@@ -13,11 +14,13 @@ import { comRespostas, lerEdital, lerRespostas, novosDados } from "./formato";
 import { juntar } from "./juntar";
 import { comMarcas, criarLoja } from "./loja";
 
+vi.mock("../../lib/leitura", async (original) => ({ ...(await original<typeof import("../../lib/leitura")>()), enviarPdf: vi.fn() }));
+
 const HOJE = "2027-01-12";
 
 /** Um servidor de mentira, com as regras do contrato que importam para a loja. */
 function servidor() {
-  const editais = new Map<string, { versao: number; dados: DadosDoEdital; inicio: string | null; feitas: string[] }>();
+  const editais = new Map<string, { versao: number; dados: DadosDoEdital | null; inicio: string | null; feitas: string[]; situacao?: string }>();
   const pedidos: string[] = [];
   let dona = "ana";
   const falhas = new Map<string, () => Response | Promise<Response>>();
@@ -25,6 +28,7 @@ function servidor() {
   const plano = (id: string) => {
     const e = editais.get(id);
     if (!e) return erro("nao_encontrado", 404);
+    if (!e.dados) return Response.json(separarTextos({ versao: 0, hoje: HOJE, inicio: null, plano: null, feitas: [] }));
     const a = acompanhamentoDe({ dados: e.dados, inicio: e.inicio, dadosAntes: null, mudouEm: null }, [] as LinhaDeProgresso[], new Date(`${HOJE}T15:00:00Z`));
     return Response.json(separarTextos({ versao: e.versao, hoje: HOJE, inicio: e.inicio, plano: montarPlano(a), feitas: e.feitas }));
   };
@@ -48,7 +52,10 @@ function servidor() {
       return plano(id);
     }
     if (!id && opcoes.method === "GET") {
-      return Response.json({ conta: dona, editais: [...editais].map(([um, e]) => ({ id: um, inicio: e.inicio, orgao: e.dados.orgao.valor, cargo: e.dados.cargo?.nome.valor ?? null, prova: e.dados.prova.data.valor })) });
+      return Response.json({ conta: dona, editais: [...editais].map(([um, e]) => ({
+          id: um, versao: e.versao, situacao: e.situacao ?? "pronto", falha: null, criadoEm: "2026-12-30T17:20:00Z",
+          inicio: e.inicio, orgao: e.dados?.orgao.valor ?? null, cargo: e.dados?.cargo?.nome.valor ?? null, prova: e.dados?.prova.data.valor ?? null,
+        })) });
     }
     if (opcoes.method === "GET") return edital ? Response.json({ id, versao: edital.versao, inicio: edital.inicio, dados: edital.dados }) : erro("nao_encontrado", 404);
     if (opcoes.method === "DELETE") return editais.delete(id) ? new Response(null, { status: 204 }) : erro("nao_encontrado", 404);
@@ -69,13 +76,15 @@ function servidor() {
     editais,
     pedidos,
     falhar: (chave: string, como: () => Response | Promise<Response>) => falhas.set(chave, como),
+    /** Um PDF de que ninguém passou os dados. */
+    porPdf: (id: string, situacao: string) => editais.set(id, { versao: 0, dados: null, inicio: null, feitas: [], situacao }),
     por: (id: string, dados = dadosDeTeste(), inicio: string | null = HOJE) => editais.set(id, { versao: 1, dados, inicio, feitas: [] }),
     /** Outra pessoa entrou neste navegador. */
     trocarConta: (quem: string) => void (dona = quem),
     /** Outro aparelho gravou. */
     mudarFora(id: string, mudar: (d: DadosDoEdital) => DadosDoEdital) {
       const e = editais.get(id);
-      if (e) Object.assign(e, { dados: mudar(e.dados), versao: e.versao + 1 });
+      if (e?.dados) Object.assign(e, { dados: mudar(e.dados), versao: e.versao + 1 });
     },
   };
 }
@@ -199,7 +208,7 @@ describe("loja", () => {
       loja.responder("a", { materias: renomear(visto.materias, "m1", "Dois") }, visto),
     ]);
     expect(respostas).toEqual([{ ok: true }, { ok: true }]);
-    expect(s.editais.get("a")?.dados.materias.map((m) => m.nome.valor)).toEqual(["Um", "Dois", "Matéria 2"]);
+    expect(s.editais.get("a")?.dados?.materias.map((m) => m.nome.valor)).toEqual(["Um", "Dois", "Matéria 2"]);
   });
   it("409: junta o que é diferente e recusa o que é igual, sem apagar nada", async () => {
     s.por("a");
@@ -211,10 +220,10 @@ describe("loja", () => {
 
     s.mudarFora("a", (d) => ({ ...d, minutosPorDia: horas(90) }));
     expect(await loja.responder("a", { minutosPorDia: horas(60) }, vistas(loja))).toMatchObject({ ok: false, falha: { codigo: "versao_antiga" } });
-    expect(s.editais.get("a")?.dados.minutosPorDia.seg).toBe(90);
+    expect(s.editais.get("a")?.dados?.minutosPorDia.seg).toBe(90);
     expect(vistas(loja).minutosPorDia.seg, "a tela já tem a de lá").toBe(90);
     expect(await loja.responder("a", { minutosPorDia: horas(60) }, vistas(loja))).toEqual({ ok: true });
-    expect(s.editais.get("a")?.dados.minutosPorDia.seg).toBe(60);
+    expect(s.editais.get("a")?.dados?.minutosPorDia.seg).toBe(60);
   });
   it("o que foi atualizado enquanto a pessoa digitava também é conflito", async () => {
     s.por("a");
@@ -224,7 +233,7 @@ describe("loja", () => {
     loja.atualizar();
     await vi.waitFor(() => expect(vistas(loja).minutosPorDia.seg).toBe(90));
     expect(await loja.responder("a", { minutosPorDia: horas(60) }, visto)).toMatchObject({ falha: { codigo: "versao_antiga" } });
-    expect(s.editais.get("a")?.dados.minutosPorDia.seg).toBe(90);
+    expect(s.editais.get("a")?.dados?.minutosPorDia.seg).toBe(90);
   });
   it("edital apagado em outro aparelho não vira outro edital", async () => {
     s.por("b");
@@ -318,5 +327,95 @@ describe("loja", () => {
     expect(loja.ler().aberto?.id).toBe("b");
     await loja.apagar("b");
     expect(loja.ler()).toMatchObject({ aberto: null, lista: [], situacao: "pronto" });
+  });
+  it("PDF sem dados não abre sozinho, e passar os dados usa o mesmo edital", async () => {
+    s.porPdf("pdf", "pronto");
+    const loja = await abrir();
+    expect(loja.ler()).toMatchObject({ situacao: "pronto", aberto: null, lista: [{ id: "pdf", versao: 0 }] });
+    expect(await loja.preencher("pdf", "Cargo", null)).toEqual({ ok: true });
+    expect(s.pedidos).not.toContain("POST /api/editais");
+    expect([s.editais.size, loja.ler().aberto?.id, loja.ler().lista[0]?.versao]).toEqual([1, "pdf", 1]);
+    // Outra aba, com a tela de antes, não apaga o que já foi digitado.
+    expect(await loja.preencher("pdf", "Outro cargo", null)).toMatchObject({ ok: false, falha: { codigo: "versao_antiga" } });
+    expect(s.editais.get("pdf")?.dados?.cargo?.nome.valor).toBe("Cargo");
+  });
+  it("quem tem um plano continua nele enquanto outro PDF é lido", async () => {
+    s.porPdf("pdf", "processando");
+    s.por("a");
+    lembrado = "pdf";
+    expect((await abrir()).ler().aberto?.id).toBe("a");
+  });
+});
+
+describe("envio do PDF", () => {
+  const LIMITES_DO_PDF = { megabytes: 1, paginas: 300, escaneadas: 40, porDia: 5 };
+  const pdf = (texto = "%PDF-1.7 teste", nome = "edital.pdf") => new File([texto], nome);
+  /** O envio espera aqui até o teste responder por ele. */
+  let responder: ((resposta: Awaited<ReturnType<typeof enviarPdf>>) => void) | undefined;
+  beforeEach(() => {
+    responder = undefined;
+    vi.mocked(enviarPdf).mockReset().mockImplementation((_arquivo, { aoAndar }) => new Promise((ok) => {
+      aoAndar(3, false);
+      responder = ok;
+    }));
+  });
+  const chegar = () => vi.waitFor(() => expect(responder).toBeDefined());
+  const falha = (codigo: "sem_internet" | "envios_demais", esperarS = 0) => ({ ok: false as const, falha: { codigo, campos: {}, esperarS } });
+
+  it("recusa aqui mesmo o que não é PDF ou é grande, sem pedir nada", async () => {
+    const loja = await abrir();
+    const antes = s.pedidos.length;
+    for (const [arquivo, codigo] of [[pdf("PK", "edital.docx"), "nao_e_pdf"], [pdf("PK disfarçado"), "nao_e_pdf"], [pdf("%PDF-".padEnd(1024 * 1024 + 1)), "grande_demais"]] as const) {
+      expect(await loja.enviar(arquivo, LIMITES_DO_PDF)).toBeNull();
+      expect(loja.ler().envio).toMatchObject({ situacao: "falhou", falha: { codigo } });
+    }
+    expect(s.pedidos.length).toBe(antes);
+    expect(enviarPdf).not.toHaveBeenCalled();
+  });
+  it("mostra o andamento e devolve o id, com a leitura já na lista", async () => {
+    const loja = await abrir();
+    const enviando = loja.enviar(pdf(), LIMITES_DO_PDF);
+    await chegar();
+    expect(loja.ler().envio).toEqual({ situacao: "enviando", enviados: 3, total: 14, inteiro: false });
+    expect(await loja.enviar(pdf(), LIMITES_DO_PDF), "um por vez").toBeNull();
+    s.porPdf("novo", "recebido");
+    responder?.({ ok: true, dados: { id: "novo" } });
+    expect(await enviando).toBe("novo");
+    expect(loja.ler()).toMatchObject({ envio: { situacao: "parado" }, lista: [{ id: "novo" }] });
+  });
+  it("só a resposta se perdeu: a leitura que começou vale", async () => {
+    const loja = await abrir();
+    const enviando = loja.enviar(pdf(), LIMITES_DO_PDF);
+    await chegar();
+    s.porPdf("novo", "recebido");
+    responder?.(falha("sem_internet"));
+    expect(await enviando).toBe("novo");
+    expect(loja.ler().envio.situacao).toBe("parado");
+  });
+  it("diz por que não deu, e com outra leitura andando nem começa", async () => {
+    const loja = await abrir();
+    const enviando = loja.enviar(pdf(), LIMITES_DO_PDF);
+    await chegar();
+    responder?.(falha("envios_demais", 7200));
+    expect(await enviando).toBeNull();
+    expect(loja.ler().envio).toEqual({ situacao: "falhou", falha: { codigo: "envios_demais", campos: {}, esperarS: 7200 } });
+    s.porPdf("de-outra-aba", "processando");
+    expect(await loja.enviar(pdf(), LIMITES_DO_PDF)).toBeNull();
+    expect(loja.ler().envio).toMatchObject({ falha: { codigo: "leitura_em_andamento" } });
+    expect(enviarPdf).toHaveBeenCalledOnce();
+  });
+  it("cancelar para o envio, e a resposta atrasada não muda a tela; sair também para", async () => {
+    const loja = await abrir();
+    const enviando = loja.enviar(pdf(), LIMITES_DO_PDF);
+    await chegar();
+    loja.cancelarEnvio();
+    expect(vi.mocked(enviarPdf).mock.calls[0]?.[1].sinal.aborted).toBe(true);
+    responder?.(falha("sem_internet"));
+    expect(await enviando).toBeNull();
+    expect(loja.ler().envio).toEqual({ situacao: "parado" });
+    void loja.enviar(pdf(), LIMITES_DO_PDF);
+    await vi.waitFor(() => expect(enviarPdf).toHaveBeenCalledTimes(2));
+    loja.sair();
+    expect(vi.mocked(enviarPdf).mock.calls[1]?.[1].sinal.aborted).toBe(true);
   });
 });

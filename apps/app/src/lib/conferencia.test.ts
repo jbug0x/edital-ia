@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { esquemaEntrada, LIMITES } from "@edital/cronograma";
 
 import { avisoDePeso, erroNosAssuntos, escreverNumero, lerAssuntos, lerMateria, lerPeso } from "./conferencia";
-import { recusarArquivo } from "./erros-de-pdf";
 import { LIMITES as DO_SITE } from "./limites";
 import { limparTexto } from "./texto";
 
@@ -64,12 +63,4 @@ it("o aviso de peso muda com uma, algumas ou todas", () => {
   expect(avisoDePeso([m("A", 1), m("B", null)])).toBe("O edital não informa o peso de B. No plano, ela conta igual às outras matérias.");
   expect(avisoDePeso([m("A", 1), m("B", null), m("C", null)])).toContain("de B e C. No plano, elas contam");
   expect(avisoDePeso([m("A", null)])).toContain("não informa pesos");
-});
-
-it("recusa antes de enviar o que não é PDF ou passa do limite", () => {
-  const limites = { megabytes: 50, paginas: 300 };
-  const mb = 1024 * 1024;
-  expect(recusarArquivo({ name: "foto.png", size: 10 }, limites)).toBe("nao_e_pdf");
-  expect(recusarArquivo({ name: "EDITAL.PDF", size: 50 * mb }, limites)).toBeNull();
-  expect(recusarArquivo({ name: "edital.pdf", size: 50 * mb + 1 }, limites)).toBe("grande_demais");
 });

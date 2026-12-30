@@ -52,6 +52,7 @@ const subirDev = (exemplo: string | undefined) =>
     DADOS_DE_EXEMPLO: exemplo,
     URL_DO_SITE: DEV_COM_CONTAS,
     ENVIO_DE_EMAIL: "arquivo",
+    ENVIO_DE_PDF: "0",
   });
 test.afterAll(descer);
 
@@ -61,8 +62,7 @@ async function semExemplo(base: string, contasLigadas = true) {
   for (const rota of ROTAS) {
     const resposta = await pedidos.get(`${rota}?exemplo=comum`, { maxRedirects: 0 });
     expect(resposta.status(), rota).toBe(contasLigadas ? 307 : 404);
-    // Só a leitura do PDF não tem volta: na conta, ela ainda não existe.
-    if (contasLigadas) expect(resposta.headers()["location"], rota).toBe(`/entrar?volta=${rota === "/lendo" ? "/hoje" : rota}`);
+    if (contasLigadas) expect(resposta.headers()["location"], rota).toBe(`/entrar?volta=${rota}`);
     expect(await resposta.text(), rota).not.toMatch(/Exempl[óo]polis|Banca Exemplo/);
   }
   const inicio = await (await pedidos.get("/")).text();

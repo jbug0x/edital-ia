@@ -1,26 +1,24 @@
 import type { ReactNode } from "react";
 
-import type { Falha } from "@/lib/conta";
+import type { FalhaDaLeitura } from "@edital/banco";
+
+import type { Falha, Resposta } from "@/lib/conta";
 import type { DataISO, DiaDaSemana } from "@/lib/tempo";
+import type { Andamento } from "@/servidor/editais/leitura";
 
 /*
  * O que as telas leem e gravam. Há duas implementações, escolhidas em dados/provedor.tsx: a da conta (dados/conta),
  * que usa as rotas da API, e a de exemplo (dados/exemplo). Texto do edital e da pessoa é dado, nunca HTML.
  */
 
-export type Limites = { megabytes: number; paginas: number };
+export type { Andamento };
+/** Do PDF. `escaneadas`: páginas que são só imagem. `porDia`: envios em 24 horas. */
+export type Limites = { megabytes: number; paginas: number; escaneadas: number; porDia: number };
 
-/** Os códigos do leitor, menos "ocupado", que é espera, mais dois que são do site. */
-export type CodigoDeErro =
-  | "protegido_por_senha"
-  | "grande_demais"
-  | "paginas_demais"
-  | "nao_e_pdf"
-  | "corrompido"
-  | "tempo_esgotado"
-  | "pedido_invalido"
-  | "nao_e_edital"
-  | "conexao";
+/** Por que a leitura parou, mais dois que só o exemplo mostra. */
+export type CodigoDeErro = FalhaDaLeitura | "nao_e_edital" | "conexao";
+
+/* O envio e a leitura do exemplo, com as etapas que só vão existir com a IA. Os da conta estão mais abaixo. */
 
 export type Envio =
   | { situacao: "parado" }
@@ -202,7 +200,27 @@ export type PaginaCitada = {
 export type Resultado = { ok: boolean; falha?: Falha };
 
 /** Um edital da conta, na lista. */
-export type EditalNaLista = { id: string; inicio: DataISO | null; orgao: string | null; cargo: string | null; prova: DataISO | null };
+export type EditalNaLista = {
+  id: string;
+  inicio: DataISO | null;
+  orgao: string | null;
+  cargo: string | null;
+  prova: DataISO | null;
+  /** 0: ninguém passou os dados dele ainda. Só acontece com o que veio de um PDF. */
+  versao: number;
+  situacao: "recebido" | "processando" | "pronto" | "falhou";
+  falha: FalhaDaLeitura | null;
+  /** Data e hora, em UTC. */
+  criadoEm: string;
+};
+
+/** Se o servidor recebe PDF, e até quanto. */
+export type PdfDaConta = { ligado: boolean; limites: Limites };
+export type EnvioDoPdf =
+  | { situacao: "parado" }
+  /** Em bytes. `inteiro`: já saiu tudo daqui, e falta o servidor responder. */
+  | { situacao: "enviando"; enviados: number; total: number; inteiro: boolean }
+  | { situacao: "falhou"; falha: Falha };
 
 type Conteudo = {
   /** Na conta, é sempre o do servidor. */
@@ -231,8 +249,8 @@ type Acoes = {
 /** Só no modo de exemplo. Fora dele não existe, e as telas não mostram nada disto. */
 export type AtalhosDoExemplo = { avisoDoEnvio: string; enviarSemArquivo: () => void; pularLeitura: () => void };
 
-/** O envio e a leitura do PDF. Por enquanto, só o exemplo tem. */
-export type LeituraDoPdf = {
+/** O envio e a leitura do PDF no exemplo. */
+export type LeituraDoExemplo = {
   limites: Limites;
   envio: Envio;
   leitura: Leitura;
@@ -249,9 +267,18 @@ export type EditaisDaConta = {
   apagar: (id: string) => Promise<Resultado>;
   /** Cria um edital e o abre. */
   criar: (cargo: string, orgao: string | null) => Promise<Resultado>;
+  /** Passa os primeiros dados para um edital que veio de um PDF, e o abre. */
+  preencher: (id: string, cargo: string, orgao: string | null) => Promise<Resultado>;
   /** Corrige o que está aberto. */
   renomear: (cargo: string, orgao: string | null) => Promise<Resultado>;
+  pdf: PdfDaConta;
+  envio: EnvioDoPdf;
+  /** Devolve o id do edital novo, ou `null`: o motivo aparece em `envio`. */
+  enviar: (arquivo: File) => Promise<string | null>;
+  cancelarEnvio: () => void;
+  /** Pergunta em que pé está a leitura até ela acabar. Devolve como parar. */
+  acompanhar: (id: string, aoReceber: (resposta: Resposta<Andamento>) => void) => () => void;
 };
 
-export type Dados = Conteudo & Acoes & { exemplo?: AtalhosDoExemplo; pdf?: LeituraDoPdf; conta?: EditaisDaConta };
+export type Dados = Conteudo & Acoes & { exemplo?: AtalhosDoExemplo; pdf?: LeituraDoExemplo; conta?: EditaisDaConta };
 export type EstadoDosDados = { situacao: "carregando" } | { situacao: "erro"; falha?: Falha; tentarDeNovo: () => void } | { situacao: "pronto"; dados: Dados };

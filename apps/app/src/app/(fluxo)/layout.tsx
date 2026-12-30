@@ -8,6 +8,7 @@ import { ProvedorDeDados } from "@/dados/provedor";
 import { CABECALHO_DO_CAMINHO, paraEntrar } from "@/lib/conta";
 import { examinarConfiguracao } from "@/servidor/conta/configuracao";
 import { obterConta } from "@/servidor/conta/sessao";
+import { envioParaAsTelas } from "@/servidor/editais/pasta";
 
 /**
  * Quem entrou usa os dados da conta. Quem não entrou vê o exemplo fictício, se estiver ligado, ou vai entrar.
@@ -16,8 +17,8 @@ import { obterConta } from "@/servidor/conta/sessao";
 export default async function LayoutDoFluxo({ children }: { children: ReactNode }) {
   await connection();
   const contasLigadas = Boolean(examinarConfiguracao().configuracao);
-  if (contasLigadas && (await obterConta())) return <ProvedorDeDados daConta>{children}</ProvedorDeDados>;
-  if (exemploLigado()) return <ProvedorDeDados daConta={false}>{children}</ProvedorDeDados>;
+  if (contasLigadas && (await obterConta())) return <ProvedorDeDados daConta={envioParaAsTelas()}>{children}</ProvedorDeDados>;
+  if (exemploLigado()) return <ProvedorDeDados daConta={null}>{children}</ProvedorDeDados>;
   if (!contasLigadas) notFound();
   redirect(paraEntrar((await headers()).get(CABECALHO_DO_CAMINHO) ?? undefined));
 }

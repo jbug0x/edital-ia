@@ -37,11 +37,11 @@ export const LIMITES = {
   /** Quem espera a vez de calcular, na mesma conta e no total. Só um cálculo roda por vez, e quem calculou menos passa na frente. */
   fila: { conta: 5, total: 20, metadeS: 10 },
   /**
-   * PDF. `megabytes` é o LIMITE_MB do leitor. `porDia` conta só os recebidos inteiros, em 24 horas. `prazoS`, para o arquivo todo chegar,
+   * PDF. `megabytes`, `paginas` e `escaneadas` são os valores de fábrica do leitor: LIMITE_MB, LIMITE_PAGINAS e LIMITE_PAGINAS_OCR. `porDia` conta só os recebidos inteiros, em 24 horas. `prazoS`, para o arquivo todo chegar,
    * fica abaixo dos 300 s em que o Node corta qualquer pedido: 50 MB chegam a tempo com 1,75 Mbps. `paradoS`: sem nenhum byte. `juntos` e
    * `espaco` são do site inteiro, e `espaco` cabe no volume do Compose.
    */
-  pdf: { megabytes: 50, porDia: 5, prazoS: 240, paradoS: 20, juntos: 6, espaco: 300 * MB },
+  pdf: { megabytes: 50, paginas: 300, escaneadas: 40, porDia: 5, prazoS: 240, paradoS: 20, juntos: 6, espaco: 300 * MB },
   /** Planos prontos na memória. */
   prontos: 32 * MB,
 } as const;

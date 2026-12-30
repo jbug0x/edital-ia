@@ -1,9 +1,11 @@
 import { chamar, SEM_INTERNET, type Falha, type Resposta } from "../../lib/conta";
+import { conferirArquivo } from "../../lib/erros-de-pdf";
+import { acompanharLeitura, enviarPdf, estaLendo } from "../../lib/leitura";
 import { LIMITES } from "../../lib/limites";
 import type { DadosDoEdital } from "@/servidor/editais/formato";
 
 import { juntarTextos, type RespostaCurta, type RespostaDoPlano } from "../plano/transporte";
-import type { EditalNaLista, Respostas, Resultado } from "../tipos";
+import type { Andamento, EditalNaLista, EnvioDoPdf, Limites, Respostas, Resultado } from "../tipos";
 import { comNome, comRespostas, lerRespostas, novosDados } from "./formato";
 import { juntar } from "./juntar";
 
@@ -23,8 +25,10 @@ export type EstadoDaLoja = {
   marcas: Marca[];
   /** O que a pessoa pediu para fazer antes. Só neste aparelho, e só hoje. */
   naFrente: string[];
+  envio: EnvioDoPdf;
 };
-export const INICIO: EstadoDaLoja = { situacao: "carregando", falha: null, lista: [], aberto: null, marcas: [], naFrente: [] };
+const PARADO: EnvioDoPdf = { situacao: "parado" };
+export const INICIO: EstadoDaLoja = { situacao: "carregando", falha: null, lista: [], aberto: null, marcas: [], naFrente: [], envio: PARADO };
 
 type Meios = {
   /** A sessão acabou antes de a tela abrir, a pessoa saiu em outra aba, ou quem entrou nela é outra. */
@@ -54,6 +58,7 @@ async function pedirPlano(caminho: string, opcoes?: Parameters<typeof chamar>[1]
 export function criarLoja({ aoSair, memoria, fuso }: Meios) {
   let estado = INICIO;
   let saiu = false;
+  let envioAtual: AbortController | null = null;
   const ouvintes = new Set<() => void>();
   function trocar(parte: Partial<EstadoDaLoja>) {
     // Um pedido que ainda estava a caminho não traz de volta o que era da conta.
@@ -65,6 +70,7 @@ export function criarLoja({ aoSair, memoria, fuso }: Meios) {
   function sair() {
     if (saiu) return;
     saiu = true;
+    envioAtual?.abort();
     trocar(INICIO);
     aoSair();
   }
@@ -86,28 +92,34 @@ export function criarLoja({ aoSair, memoria, fuso }: Meios) {
     const mesmoDia = aberto?.id === estado.aberto?.id && aberto?.hoje === estado.aberto?.hoje;
     const lista = (parte.lista ?? estado.lista).map((e) => {
       const d = e.id === aberto?.id ? aberto.dados : null;
-      return d && aberto ? { ...e, inicio: aberto.inicio, orgao: d.orgao.valor, cargo: d.cargo?.nome.valor ?? null, prova: d.prova.data.valor } : e;
+      return d && aberto ? { ...e, inicio: aberto.inicio, orgao: d.orgao.valor, cargo: d.cargo?.nome.valor ?? null, prova: d.prova.data.valor, versao: aberto.versao } : e;
     });
     trocar({ naFrente: mesmoDia ? estado.naFrente : [], ...parte, situacao: "pronto", falha: null, aberto, lista });
   }
 
+  /** A lista de agora. Se quem está logado é outra pessoa, a tela esvazia. */
+  async function pedirLista(): Promise<Resposta<EditalNaLista[]>> {
+    const lido = await pedir<{ conta: string; editais: EditalNaLista[] }>("/api/editais");
+    if (!lido.ok) return lido;
+    dona ??= lido.dados.conta;
+    if (dona === lido.dados.conta) return { ok: true, dados: lido.dados.editais };
+    sair();
+    return { ok: false, falha: OUTRA_CONTA };
+  }
+
   /**
    * Busca a lista e um edital. Se ele não existe mais, a tela não troca para outro sem avisar. Com `null`, vale o que
-   * este aparelho abriu por último e, depois, o mais novo com plano.
+   * este aparelho abriu por último e, depois, o mais novo com plano. PDF de que ninguém passou os dados não abre sozinho.
    */
   async function buscar(id = estado.aberto?.id ?? null): Promise<Falha | null> {
-    const lido = await pedir<{ conta: string; editais: EditalNaLista[] }>("/api/editais");
+    const lido = await pedirLista();
     if (!lido.ok) return lido.falha;
-    dona ??= lido.dados.conta;
-    if (dona !== lido.dados.conta) {
-      sair();
-      return OUTRA_CONTA;
-    }
-    const lista = lido.dados.editais;
+    const lista = lido.dados;
+    const comDados = lista.filter((e) => e.versao > 0);
     const procurado = id ?? memoria.ler();
-    const achado = lista.find((e) => e.id === procurado);
+    const achado = comDados.find((e) => e.id === procurado);
     if (id && !achado) return SUMIU;
-    const edital = achado ?? lista.find((e) => e.inicio !== null) ?? lista[0];
+    const edital = achado ?? comDados.find((e) => e.inicio !== null) ?? comDados[0];
     if (!edital) {
       mostrar(null, { lista });
       return null;
@@ -206,12 +218,16 @@ export function criarLoja({ aoSair, memoria, fuso }: Meios) {
 
   const naFrente = (id: string) => trocar({ naFrente: [id, ...estado.naFrente.filter((x) => x !== id)] });
 
-  function criar(cargo: string, orgao: string | null): Promise<Resultado> {
+  /** Com `id`, os primeiros dados vão para um edital que veio de um PDF. Sem ele, nasce um edital. */
+  function comecarEdital(cargo: string, orgao: string | null, id?: string): Promise<Resultado> {
     return naFila(async () => {
-      const novo = await pedir<{ id: string }>("/api/editais", { metodo: "POST", corpo: { dados: comFuso(novosDados(cargo, orgao)) } });
+      const dados = comFuso(novosDados(cargo, orgao));
+      const novo = await (id
+        ? pedir<{ id: string }>(`/api/editais/${id}`, { metodo: "PUT", corpo: { versao: 0, dados } })
+        : pedir<{ id: string }>("/api/editais", { metodo: "POST", corpo: { dados } }));
       if (!novo.ok) return errado(novo.falha);
       const falha = await buscar(novo.dados.id);
-      // Já foi criado: tentar de novo não pode criar outro.
+      // Já está salvo: tentar de novo não pode criar outro.
       if (falha) {
         memoria.guardar(novo.dados.id);
         trocar({ situacao: "erro", falha, aberto: null });
@@ -220,8 +236,62 @@ export function criarLoja({ aoSair, memoria, fuso }: Meios) {
     });
   }
 
+  /** Só a lista, sem mexer no edital aberto. */
+  const atualizarLista = () =>
+    naFila(async () => {
+      const lido = await pedirLista();
+      if (lido.ok && estado.situacao === "pronto") trocar({ lista: lido.dados });
+      return lido;
+    });
+
+  /** Fora da fila dos outros pedidos, que continuam andando. Devolve o id do edital novo. */
+  async function enviar(arquivo: File, limites: Limites): Promise<string | null> {
+    if (envioAtual) return null;
+    const controle = new AbortController();
+    const { signal: sinal } = controle;
+    envioAtual = controle;
+    const parar = (falha: Falha | null) => {
+      if (envioAtual !== controle) return null; // a pessoa cancelou
+      envioAtual = null;
+      trocar({ envio: falha ? { situacao: "falhou", falha } : PARADO });
+      return null;
+    };
+    const recusa = await conferirArquivo(arquivo, limites);
+    if (recusa) return parar({ ...SEM_INTERNET, codigo: recusa });
+    if (sinal.aborted) return null;
+    trocar({ envio: { situacao: "enviando", enviados: 0, total: arquivo.size, inteiro: false } });
+    // Antes de gastar a internet da pessoa: a sessão vale, e nenhum PDF dela está sendo lido.
+    const antes = await atualizarLista();
+    if (!antes.ok) return parar(antes.falha);
+    if (antes.dados.some(estaLendo)) return parar({ ...SEM_INTERNET, codigo: "leitura_em_andamento" });
+    const enviado = await enviarPdf(arquivo, {
+      sinal,
+      aoAndar: (enviados, inteiro) => sinal.aborted || trocar({ envio: { situacao: "enviando", enviados, total: arquivo.size, inteiro } }),
+    });
+    // Se foi só a resposta que se perdeu, ou se outra aba enviou antes, a leitura já aparece na lista.
+    const depois = await atualizarLista();
+    if (sinal.aborted) return null;
+    const id = enviado.ok ? enviado.dados.id : ["sem_internet", "interrompido"].includes(enviado.falha.codigo) && depois.ok ? depois.dados.find(estaLendo)?.id : undefined;
+    parar(enviado.ok || id ? null : enviado.falha);
+    return id ?? null;
+  }
+
   return {
     ler: () => estado,
+    enviar,
+    cancelarEnvio() {
+      envioAtual?.abort();
+      envioAtual = null;
+      trocar({ envio: PARADO });
+    },
+    /** Quando a leitura acaba, as outras telas também ficam sabendo. */
+    acompanhar: (id: string, aoReceber: (resposta: Resposta<Andamento>) => void) =>
+      acompanharLeitura(id, (resposta) => {
+        const naLista = estado.lista.find((e) => e.id === id);
+        const agora = resposta.ok ? ({ fila: "recebido", lendo: "processando", pronta: "pronto", falhou: "falhou" } as const)[resposta.dados.etapa] : undefined;
+        if (resposta.ok ? agora !== naLista?.situacao : resposta.falha.codigo === "nao_encontrado") void atualizarLista();
+        aoReceber(resposta);
+      }),
     assinar(ouvinte: () => void) {
       ouvintes.add(ouvinte);
       return () => void ouvintes.delete(ouvinte);
@@ -243,7 +313,8 @@ export function criarLoja({ aoSair, memoria, fuso }: Meios) {
     /** Alguém entrou em outra aba. Se for a mesma pessoa, nada muda, e o que ela digitou continua na tela. */
     conferirConta: () => void naFila(() => buscarDona()),
 
-    criar,
+    criar: (cargo: string, orgao: string | null) => comecarEdital(cargo, orgao),
+    preencher: (id: string, cargo: string, orgao: string | null) => comecarEdital(cargo, orgao, id),
     renomear(id: string, cargo: string, orgao: string | null) {
       const nomes = (d?: DadosDoEdital | null) => JSON.stringify([d?.cargo?.nome.valor, d?.orgao.valor]);
       const vistos = nomes(estado.aberto?.dados);

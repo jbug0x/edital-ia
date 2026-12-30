@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
-import { APP, APP_COM_CONTAS, APP_SEM_BANCO, PASTA_DOS_PDFS } from "./ambiente.ts";
+import { APP, APP_COM_CONTAS, APP_SEM_BANCO, APP_SEM_ENVIO, PASTA_DOS_PDFS } from "./ambiente.ts";
 
 // No PC, as variáveis vêm do .env da raiz. O que já está no ambiente tem preferência.
 const arquivoEnv = fileURLToPath(new URL("../.env", import.meta.url));
@@ -11,7 +11,7 @@ const emCi = Boolean(process.env["CI"]);
 // Só para máquinas com um Chromium já instalado em outro lugar.
 const executablePath = process.env["CHROMIUM_E2E"];
 
-function servidor(url: string, urlBanco: string, urlDoSite: string) {
+function servidor(url: string, urlBanco: string, urlDoSite: string, envio: "0" | "1" = "0") {
   return {
     command: "node --import tsx servidor.ts",
     url,
@@ -21,8 +21,7 @@ function servidor(url: string, urlBanco: string, urlDoSite: string) {
       URL_BANCO_APP: urlBanco,
       URL_DO_SITE: urlDoSite,
       ENVIO_DE_EMAIL: "arquivo",
-      // Só o site com contas recebe PDF. O outro mostra o que a API responde com o envio desligado.
-      ENVIO_DE_PDF: urlDoSite ? "1" : "0",
+      ENVIO_DE_PDF: envio,
       PASTA_DOS_PDFS,
     },
     reuseExistingServer: false,
@@ -32,6 +31,9 @@ function servidor(url: string, urlBanco: string, urlDoSite: string) {
 
 const urlBanco = process.env["URL_BANCO_APP"];
 if (!urlBanco) throw new Error("Defina URL_BANCO_APP: os testes de ponta a ponta usam um Postgres real.");
+
+/** Os que usam a pasta dos PDFs, a fila, o worker e o leitor, que são um só para todos. */
+const DO_PDF = /pdf.*\.spec\.ts/;
 
 export default defineConfig({
   testDir: "testes",
@@ -50,8 +52,14 @@ export default defineConfig({
     ...(executablePath ? { launchOptions: { executablePath } } : {}),
   },
   projects: [
-    { name: "celular", use: { ...devices["Pixel 7"] } },
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "celular", testIgnore: DO_PDF, use: { ...devices["Pixel 7"] } },
+    { name: "desktop", testIgnore: DO_PDF, use: { ...devices["Desktop Chrome"] } },
+    // Um por vez: o worker de um arquivo pegaria o PDF do outro.
+    { name: "pdf", testMatch: DO_PDF, workers: 1, use: { ...devices["Desktop Chrome"] } },
   ],
-  webServer: [servidor(APP, urlBanco, APP_COM_CONTAS), servidor(APP_SEM_BANCO, "postgresql://edital_app:ficticia@127.0.0.1:1/edital", "")],
+  webServer: [
+    servidor(APP, urlBanco, APP_COM_CONTAS, "1"),
+    servidor(APP_SEM_ENVIO.replace("localhost", "127.0.0.1"), urlBanco, APP_SEM_ENVIO),
+    servidor(APP_SEM_BANCO, "postgresql://edital_app:ficticia@127.0.0.1:1/edital", ""),
+  ],
 });

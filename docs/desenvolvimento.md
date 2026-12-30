@@ -55,7 +55,7 @@ O cadastro não envia e-mail de verdade: a mensagem fica em `apps/app/emails-loc
    ```
 
 4. Confirme com a mesma senha. O site abre em Hoje, ainda sem plano.
-5. Toque em "Digitar os dados do edital". O site ainda não lê PDF: informe o cargo, a data da prova e as matérias, com um assunto por linha.
+5. Toque em "Começar" e depois em "Digitar os dados". Se `ENVIO_DE_PDF` não estiver ligado, o botão é "Digitar os dados do edital". Informe o cargo, a data da prova e as matérias, com um assunto por linha.
 6. Informe as horas, o que já sabe e monte o plano. Marque uma tarefa e recarregue a página: ela continua feita.
 7. Para fazer o papel do segundo aparelho, abra uma janela anônima, entre com a mesma conta e deixe as duas em "Mudar minhas horas". Mude a segunda-feira nas duas. A segunda a salvar recebe um aviso e nada é apagado.
 8. Em Conta, baixe seus dados e, se quiser, exclua a conta. A exclusão pede a senha e não tem volta.
@@ -82,24 +82,39 @@ curl.exe -H "Content-Type: application/pdf" --data-binary "@C:\caminho\edital.pd
 ```
 
 ### Enviar um PDF pelo site
-*(Roteiro não testado no Windows.)* Ainda não há tela. O `.env` precisa de `ENVIO_DE_PDF=1` e `PASTA_DOS_PDFS=../../pdfs-locais`, que já vêm no `.env.example`. Se o seu `.env` é antigo, acrescente as duas linhas e rode `npm.cmd run banco:migrar`.
+*(Roteiro não testado no Windows. O mesmo caminho passou no Linux, em teste automático no build de produção.)*
 
-1. Suba o leitor e o worker com os comandos acima, e o site com `npm.cmd run dev`.
-2. Entre na sua conta em `http://localhost:3000`, abra as ferramentas do navegador (F12) e, em Console, cole:
+O `.env` precisa de `ENVIO_DE_PDF=1` e `PASTA_DOS_PDFS=../../pdfs-locais`, que já vêm no `.env.example`. Se o seu `.env` é antigo, acrescente as duas linhas.
 
-   ```js
-   const campo = Object.assign(document.createElement("input"), { type: "file" });
-   campo.onchange = async () => console.log(await (await fetch("/api/editais/pdf", { method: "POST", headers: { "Content-Type": "application/pdf" }, body: campo.files[0] })).json());
-   campo.click();
+1. Abra o Docker Desktop, espere ele iniciar e, na pasta do projeto, rode um comando por vez:
+
+   ```powershell
+   docker compose --profile leitor up -d --build --wait
+   npm.cmd run banco:migrar
+   npm.cmd run dev
    ```
 
-3. Com o `id` que apareceu, abra `http://localhost:3000/api/editais/ID/leitura`. No fim, o texto está no arquivo de Conta, "Baixar meus dados".
+   O primeiro sobe o Postgres e o leitor. O último é o site, e a janela fica ocupada com ele.
+2. Em outra janela do PowerShell, na mesma pasta, ligue o worker, que tira o PDF da fila. Deixe a janela aberta:
+
+   ```powershell
+   npm.cmd run dev -w "@edital/worker"
+   ```
+
+3. Entre na sua conta em `http://localhost:3000`. Em Hoje, toque em "Começar". Se você já tem um plano, abra Edital e toque em "Começar outro edital".
+4. Toque em "Escolher o PDF" ou solte o arquivo na área pontilhada. A tela mostra o envio, a fila e a leitura.
+5. Feche a página e abra `http://localhost:3000/hoje`: a leitura continua, e "Ver a leitura" leva até ela.
+6. No fim aparece "Lemos N páginas". O site ainda não separa as matérias: toque em "Digitar os dados" e siga até montar o plano. O texto lido está em Conta, "Baixar meus dados".
+
+São 5 envios em 24 horas por conta. Para ver a fila, envie com o worker desligado e ligue depois.
+
+No fim, aperte `Ctrl+C` nas duas janelas e rode `docker compose --profile leitor stop`.
 
 O PDF fica em `pdfs-locais`, fora do Git, só até a leitura acabar.
 
 Para conferir se o leitor do container funciona, inclusive o OCR: `node infra\scripts\conferir-leitor.ts`.
 
-Os limites do leitor (`LIMITE_MB`, `LIMITE_PAGINAS`, `LIMITE_PAGINAS_OCR` e `TEMPO_LIMITE_S`) ficam no `.env`. Mudou o valor, repita o comando que sobe o leitor.
+Os limites do leitor (`LIMITE_MB`, `LIMITE_PAGINAS`, `LIMITE_PAGINAS_OCR` e `TEMPO_LIMITE_S`) ficam no `.env`. Mudou o valor, repita o comando que sobe o leitor. As telas dizem os valores de fábrica, que estão em `apps/app/src/servidor/editais/limites.ts`: mude os dois juntos.
 
 Antes de um commit:
 
@@ -110,7 +125,7 @@ powershell -ExecutionPolicy Bypass -File infra\scripts\verificar.ps1 -Banco   # 
 
 Os testes que usam poppler e tesseract (`npm.cmd run teste:binario`) não rodam no Windows. O CI roda a cada envio.
 
-Testes de ponta a ponta, com o Postgres no ar (usam as portas 3300 a 3305; feche o `npm.cmd run dev` antes):
+Testes de ponta a ponta, com o Postgres no ar (usam as portas 3300 a 3308; feche o `npm.cmd run dev` antes):
 
 ```powershell
 npx.cmd playwright install chromium   # só na primeira vez

@@ -13,11 +13,12 @@ import { Selo } from "@/components/sinais";
 import { Tela } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
-import type { Dados, Dia, Plano, Resultado, Tarefa } from "@/dados/tipos";
+import type { Dados, Dia, EditaisDaConta, Plano, Resultado, Tarefa } from "@/dados/tipos";
 import { anunciar } from "@/lib/anunciar";
 import { tam } from "@/lib/capas";
 import { dizerFalhaAoSalvar, SEM_INTERNET, type Falha } from "@/lib/conta";
 import { useFoco } from "@/lib/ganchos";
+import { etapaDe, pdfPendente } from "@/lib/leitura";
 import { dizerAbertos } from "@/lib/mudanca";
 import { ehRevisao, separarDia, somarMinutos } from "@/lib/progresso";
 import { dataInteira, diaEMes, nomeDoDia, porExtenso, somarDias, tempo } from "@/lib/tempo";
@@ -75,10 +76,36 @@ const Aparador = ({ prova }: { prova: Plano["prova"] }) => (
 );
 
 const Topo = ({ dados }: { dados: Dados }) => (
-  <header className="data-de-hoje">
-    <Titulo>{porExtenso(dados.hoje)}</Titulo>
-  </header>
+  <>
+    <header className="data-de-hoje">
+      <Titulo>{porExtenso(dados.hoje)}</Titulo>
+    </header>
+    {dados.conta && <DoPdf conta={dados.conta} />}
+  </>
 );
+
+/** Quem já tem um plano e enviou outro edital acha o caminho por aqui. */
+function DoPdf({ conta: { lista, envio } }: { conta: EditaisDaConta }) {
+  const pdf = pdfPendente(lista);
+  const etapa = pdf && etapaDe(pdf);
+  if (envio.situacao !== "enviando" && !etapa) return null;
+  const [texto, acao, href] =
+    envio.situacao === "enviando"
+      ? ["O PDF do outro edital ainda está sendo enviado.", "Ver o envio", "/enviar"]
+      : [
+          etapa === "falhou" ? "Não deu para ler o PDF que você enviou." : etapa === "lida" ? "O PDF que você enviou está lido. Falta passar os dados." : "Estamos lendo o PDF que você enviou.",
+          etapa === "falhou" ? "Ver o que fazer" : etapa === "lida" ? "Continuar" : "Ver a leitura",
+          `/lendo?edital=${pdf?.id}`,
+        ];
+  return (
+    <Aviso>
+      <p>{texto}</p>
+      <Link className="texto-acao" href={href}>
+        {acao}
+      </Link>
+    </Aviso>
+  );
+}
 
 /** "1h30, começando por uma revisão curta". `null` em folga. */
 function dizerDia(dia: Dia | undefined): string | null {

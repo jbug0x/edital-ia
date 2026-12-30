@@ -8,21 +8,20 @@ import { ComDados } from "@/components/com-dados";
 import { Caderno } from "@/components/tela";
 import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
-import type { Dados, LeituraDoPdf } from "@/dados/tipos";
-import { useExigir } from "@/lib/ganchos";
+import type { Dados, LeituraDoExemplo } from "@/dados/tipos";
 import { cn } from "@/lib/utils";
+import { LeituraDaConta } from "@/telas/leitura-da-conta";
 
 const PASSO = { numero: 1, nome: "leitura" } as const;
 
-export const TelaLendo = () => <ComDados titulo="Lendo seu edital" caderno>{(dados) => (dados.pdf ? <Lendo dados={dados} pdf={dados.pdf} /> : <SemLeitura />)}</ComDados>;
+export const TelaLendo = ({ edital }: { edital: string | undefined }) => (
+  <ComDados titulo="Leitura do edital" caderno>
+    {(dados) => (dados.conta ? <LeituraDaConta key={edital} conta={dados.conta} pedido={edital} /> : dados.pdf && <LendoNoExemplo dados={dados} pdf={dados.pdf} />)}
+  </ComDados>
+);
 
-/** Na conta ainda não há leitura de PDF. */
-function SemLeitura() {
-  useExigir(false, "/enviar");
-  return null;
-}
-
-function Lendo({ dados, pdf: { leitura } }: { dados: Dados; pdf: LeituraDoPdf }) {
+/** As etapas de quando a IA existir. Na conta, elas ainda não acontecem. */
+function LendoNoExemplo({ dados, pdf: { leitura } }: { dados: Dados; pdf: LeituraDoExemplo }) {
   const { edital, exemplo } = dados;
   const router = useRouter();
   const pronta = leitura.etapa === "pronta";

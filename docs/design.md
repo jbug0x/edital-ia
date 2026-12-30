@@ -119,6 +119,13 @@ Aprovados pelo líder. O texto completo está em `apps/app/src/telas` e `apps/ap
 | Plano, sobra de tempo | “Sobram 3h depois de todos os assuntos. Esse tempo virou reforço do que você já estudou.” |
 | Limites | “A prova precisa ser nos próximos 2 anos.” e “Use um número até 1.000.” Os números vêm de `LIMITES`, em `apps/app/src/lib/limites.ts` |
 | Sem plano | “Você ainda não tem um plano. Envie o edital do seu concurso para montar o seu.” *(novo, a aprovar)* |
+| Enviar *(a aprovar)* | “Envie o PDF ou digite os dados”. “Hoje o site lê o texto do PDF, mas ainda não separa as matérias e a data da prova. Nos dois caminhos, quem passa esses dados é você.” Os dois botões têm o mesmo peso: “Escolher o PDF” e “Digitar os dados” |
+| Enviando *(a aprovar)* | “12 de 38 MB”. “Deixe esta página aberta até o envio terminar. Depois, pode fechar.” |
+| Leitura na conta *(a aprovar)* | “Seu edital está na fila” e “Lendo seu edital”, com “Pode fechar esta página.” Sem página N de M |
+| Leitura pronta *(a aprovar)* | “Lemos 40 páginas”. “A parte que separa as matérias e a data da prova ainda está em construção. Por enquanto, quem digita esses dados é você.” |
+| Cancelar a leitura *(a aprovar)* | “Cancelar a leitura? O PDF é apagado. O envio continua contando nos 5 por dia.” Saídas: “Sim, cancelar” e “Não cancelar” |
+| Sem plano, com PDF *(a aprovar)* | “Estamos lendo seu PDF”, “Seu PDF está lido” ou “Não deu para ler seu PDF” |
+| Lista de editais *(a aprovar)* | “PDF enviado em 30/12 às 14h20”, com “Na fila para ser lido”, “Sendo lido agora”, “Lido. Falta passar os dados” ou “Não deu para ler” |
 
 Enquanto não existir assinatura, nenhuma tela promete parte grátis nem primeira semana.
 
@@ -141,6 +148,7 @@ Enquanto não existir assinatura, nenhuma tela promete parte grátis nem primeir
 No campo: “Use pelo menos 15 caracteres.”, “Essa senha é fácil de adivinhar. Use uma frase sua, que não seja o e-mail.”, “Confira o e-mail. Ele tem a forma nome@exemplo.com.”, “Esta não é a sua senha atual.” e “Esta não é a senha do cadastro.”
 
 ### Erros de PDF
+Ficam em `apps/app/src/lib/erros-de-pdf.ts`.
 
 | Código do leitor | Título | O que fazer |
 |---|---|---|
@@ -148,11 +156,24 @@ No campo: “Use pelo menos 15 caracteres.”, “Essa senha é fácil de adivin
 | `grande_demais` | O arquivo passa de 50 MB | Procurar versão menor ou anexos separados |
 | `paginas_demais` | O PDF passa de 300 páginas | Enviar só o edital |
 | `nao_e_pdf` | Este arquivo não é um PDF | Baixar o PDF no site da banca |
+| `ocr_demais` | Este PDF tem muitas páginas escaneadas | Procurar um PDF em que dê para selecionar o texto |
 | `corrompido` | Não conseguimos abrir o arquivo | Baixar de novo |
 | `tempo_esgotado` | A leitura demorou demais e parou | Enviar de novo |
-| `ocupado` | Seu edital está na fila | Nada, é espera e não erro |
-| `pedido_invalido` | Não conseguimos ler agora | Enviar de novo. É falha nossa, registrar no log |
-| *(app)* não é edital | Não achamos um concurso neste PDF | Conferir se é o edital de abertura |
+| `falha_interna` | Não conseguimos ler agora | Enviar de novo. É falha nossa |
+| *(só no exemplo)* não é edital | Não achamos um concurso neste PDF | Conferir se é o edital de abertura |
+
+Depois de recebido o arquivo, `grande_demais` fala do texto: “Este PDF tem texto demais”.
+
+No envio *(a aprovar)*:
+
+| Código do servidor | Título | O que fazer |
+|---|---|---|
+| `interrompido` ou sem internet | O envio parou no meio | Conferir a conexão e enviar de novo |
+| `leitura_em_andamento` | Já tem um PDF seu chegando | Esperar. Se a leitura já começou, a tela mostra “Ver a leitura” |
+| `envios_demais` | Você já enviou 5 PDFs em 24 horas | “Dá para enviar outro em 3 horas.” Ou digitar |
+| `ocupado` | Tem muita gente enviando agora | Esperar o tempo que o servidor disse |
+| `sem_sessao` | Você saiu da conta | Entrar de novo e voltar para a mesma tela |
+| `nao_encontrado` | O envio de PDF está desligado agora | Digitar os dados |
 
 Os limites saem da configuração, nunca fixos no texto. Envio que falha não gasta o edital grátis *(aguarda o dono)*.
 
@@ -180,6 +201,7 @@ Os estados de cada tela estão em `apps/app/src/dados/exemplo/estados.ts` e abre
 - **Atraso:** o plano se refaz antes de a pessoa abrir o app. Hoje já vem certo, com uma linha de aviso. “Fez alguma e não marcou?” corrige depois. Em O que mudou, a explicação e “Ir para hoje” vêm primeiro. Com mais de um dia aberto, a lista começa fechada. A tela não conta quantas tarefas mudaram.
 - **Veja seu e-mail:** a mesma tela para criar conta e para esqueci a senha, com ou sem conta. Diz o endereço usado e deixa corrigir.
 - **Link do e-mail:** o token sai do endereço assim que a página abre. Confirmar pede a senha do cadastro: “Assim, ninguém abre uma conta no seu lugar.”
+- **Leitura do PDF:** a tela pergunta a cada 3 s, só com a aba à vista. O leitor de tela ouve a etapa quando ela muda, e não a cada pergunta. Quem volta acha a leitura em Hoje, em Plano e na lista de editais. Digitar os dados usa o mesmo edital do PDF.
 - **Entrar e sair** carregam a página inteira, para o que é da conta não ficar na memória.
 - **Não cabe:** duas saídas, mais horas ou prioridades. Nenhuma matéria sai inteira, porque pode haver mínimo de pontos por matéria.
 - **Retificação:** mostra as mudanças antes de aplicar.

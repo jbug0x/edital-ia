@@ -6,7 +6,7 @@ import { ouvirAbas } from "@/lib/aviso-entre-abas";
 import { paraEntrar } from "@/lib/conta";
 
 import { ContextoDaConta, ContextoDeDados } from "../contexto";
-import type { EstadoDosDados } from "../tipos";
+import type { EstadoDosDados, PdfDaConta } from "../tipos";
 import { lerEdital, lerRespostas } from "./formato";
 import { comMarcas, criarLoja, INICIO, type EstadoDaLoja, type Loja } from "./loja";
 
@@ -38,10 +38,10 @@ const novaLoja = () =>
   });
 
 type Lido = Pick<Extract<EstadoDosDados, { situacao: "pronto" }>["dados"], "edital" | "respostas">;
-function montarEstado(loja: Loja, estado: EstadoDaLoja, lido: Lido): EstadoDosDados {
+function montarEstado(loja: Loja, estado: EstadoDaLoja, lido: Lido, pdf: PdfDaConta): EstadoDosDados {
   if (estado.situacao === "carregando") return { situacao: "carregando" };
   if (estado.situacao === "erro") return { situacao: "erro", tentarDeNovo: loja.tentarDeNovo, ...(estado.falha && { falha: estado.falha }) };
-  const { aberto, lista, marcas, naFrente } = estado;
+  const { aberto, lista, marcas, naFrente, envio } = estado;
   const id = aberto?.id ?? "";
   return {
     situacao: "pronto",
@@ -65,14 +65,20 @@ function montarEstado(loja: Loja, estado: EstadoDaLoja, lido: Lido): EstadoDosDa
         abrir: loja.abrir,
         apagar: loja.apagar,
         criar: loja.criar,
+        preencher: loja.preencher,
         renomear: (cargo, orgao) => loja.renomear(id, cargo, orgao),
+        pdf,
+        envio,
+        enviar: (arquivo) => loja.enviar(arquivo, pdf.limites),
+        cancelarEnvio: loja.cancelarEnvio,
+        acompanhar: loja.acompanhar,
       },
     },
   };
 }
 
 /** Os editais de quem está logado, pelas rotas da API. */
-export default function ProvedorDaConta({ children }: { children: ReactNode }) {
+export default function ProvedorDaConta({ pdf, children }: { pdf: PdfDaConta; children: ReactNode }) {
   const [loja] = useState(novaLoja);
   const estado = useSyncExternalStore(loja.assinar, loja.ler, () => INICIO);
   useEffect(() => {
@@ -86,9 +92,18 @@ export default function ProvedorDaConta({ children }: { children: ReactNode }) {
     };
   }, [loja]);
 
+  // Fechar a página no meio perde o envio: o navegador pergunta antes.
+  const enviando = estado.envio.situacao === "enviando";
+  useEffect(() => {
+    if (!enviando) return;
+    const perguntar = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener("beforeunload", perguntar);
+    return () => removeEventListener("beforeunload", perguntar);
+  }, [enviando]);
+
   const guardados = estado.aberto?.dados ?? null;
   const lido = useMemo<Lido>(() => ({ edital: lerEdital(guardados), respostas: lerRespostas(guardados) }), [guardados]);
-  const dados = useMemo(() => montarEstado(loja, estado, lido), [loja, estado, lido]);
+  const dados = useMemo(() => montarEstado(loja, estado, lido, pdf), [loja, estado, lido, pdf]);
   return (
     <ContextoDaConta value>
       <ContextoDeDados value={dados}>

@@ -15,6 +15,7 @@ import { apagar, criar, editar, exportar, listar } from "./acoes";
 import { dadosDeTeste } from "./exemplo-de-teste";
 import { enviarPdf, verLeitura } from "./leitura";
 import { LIMITES } from "./limites";
+import { envioParaAsTelas } from "./pasta";
 
 const { navegador } = await vi.hoisted(async () => ({ navegador: new (await import("node:async_hooks")).AsyncLocalStorage<string | undefined>() }));
 vi.mock("server-only", () => ({}));
@@ -105,16 +106,19 @@ describe("enviar", () => {
     expect(await andamento(ana, id)).toEqual([200, { etapa: "lendo" }]);
     await mudar(id, "falhou", "protegido_por_senha");
     expect(await andamento(ana, id)).toEqual([200, { etapa: "falhou", codigo: "protegido_por_senha" }]);
+    expect((await pedir(ana, listar)).corpo).toMatchObject({ editais: [{ id, situacao: "falhou", falha: "protegido_por_senha", versao: 0 }] });
     await guardarTexto(ana, id, "um", "dois");
     expect(await andamento(ana, id)).toEqual([200, { etapa: "pronta", paginas: 2 }]);
     expect((await pedir(ana, listar)).corpo).toMatchObject({ editais: [{ id, situacao: "pronto", versao: 0 }] });
   });
 
   it("desligado, responde 404 mesmo com sessão, e não guarda nada", async () => {
+    expect(envioParaAsTelas().ligado).toBe(true);
     for (const valor of ["", "0", "true"]) {
       vi.stubEnv("ENVIO_DE_PDF", valor);
       expect(resumo(await enviar(ana)), valor).toEqual([404, { erro: "nao_encontrado" }]);
       expect((await enviar(null)).status).toBe(404);
+      expect(envioParaAsTelas().ligado, "as telas também ficam sabendo").toBe(false);
     }
     vi.stubEnv("ENVIO_DE_PDF", "1");
     vi.stubEnv("PASTA_DOS_PDFS", "");

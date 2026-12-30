@@ -9,6 +9,7 @@ import { Titulo } from "@/components/titulo";
 import { Button } from "@/components/ui/button";
 import { exemploLigado } from "@/dados/modo-exemplo";
 import { examinarConfiguracao } from "@/servidor/conta/configuracao";
+import { envioParaAsTelas } from "@/servidor/editais/pasta";
 
 const DESCRICAO = "Transforma o PDF do edital do seu concurso em um plano de estudo até o dia da prova.";
 
@@ -28,7 +29,10 @@ export default async function Inicio() {
       <Titulo>{NOME_DO_APP}</Titulo>
       <p className="frase">{DESCRICAO}</p>
       <p className="suave">
-        O site ainda está em construção e não lê o PDF. {contasLigadas ? "Por enquanto, você cria uma conta e digita os dados do edital." : "Por enquanto, não dá para enviar um edital."}
+        {contasLigadas && envioParaAsTelas().ligado
+          ? "O site ainda está em construção. Ele já lê o PDF, mas ainda não separa as matérias e as datas."
+          : "O site ainda está em construção e não lê o PDF."}{" "}
+        {contasLigadas ? "Por enquanto, você cria uma conta e digita os dados do edital." : "Por enquanto, não dá para enviar um edital."}
       </p>
       {contasLigadas && (
         <Button asChild>

@@ -50,17 +50,20 @@ const TEXTOS: Record<Codigo, Texto> = {
   limite_atingido: { titulo: "Sua conta chegou ao limite", texto: "Para continuar, apague um edital que você não usa mais." },
   leitura_em_andamento: { titulo: "Já estamos lendo um edital seu", texto: "Espere a leitura acabar ou cancele antes de continuar." },
   envios_demais: { titulo: "Você já enviou 5 PDFs em 24 horas", texto: "Tente de novo amanhã ou digite os dados do edital." },
-  // Os mesmos de lib/erros-de-pdf.ts, para quando a recusa vem do servidor.
+  // Na tela de envio, quem fala é lib/erros-de-pdf.ts, com os limites da configuração.
   nao_e_pdf: { titulo: "Este arquivo não é um PDF", texto: "Baixe o edital em PDF no site da banca." },
   grande_demais: { titulo: "O arquivo passa de 50 MB", texto: "Veja se a banca oferece uma versão menor ou com os anexos separados." },
 };
 export const SEM_INTERNET: Falha = { codigo: "sem_internet", campos: {}, esperarS: 0 };
 
-/** "Espere 1 minuto" ou "Espere 12 minutos", sempre para cima. */
-const esperar = (segundos: number) => {
+/** "12 minutos" ou "3 horas", sempre para cima. */
+export function emQuantoTempo(segundos: number): string {
   const minutos = Math.max(1, Math.ceil(segundos / 60));
-  return `Espere ${minutos} ${minutos === 1 ? "minuto" : "minutos"} e tente de novo.`;
-};
+  const [n, um] = minutos < 60 ? [minutos, "minuto"] : [Math.ceil(minutos / 60), "hora"];
+  return `${n} ${um}${n === 1 ? "" : "s"}`;
+}
+/** "Espere 1 minuto" ou "Espere 12 minutos", sempre para cima. */
+const esperar = (segundos: number) => `Espere ${emQuantoTempo(segundos)} e tente de novo.`;
 export const dizerFalha = ({ codigo, esperarS }: Pick<Falha, "codigo" | "esperarS">): Texto =>
   codigo === "muitas_tentativas" ? { ...TEXTOS[codigo], texto: esperar(esperarS) } : TEXTOS[codigo];
 
@@ -104,6 +107,17 @@ export function dizerCampo(erro: ErroDeCampo | "vazio", campo: NomeDoCampo, limi
 
 const ehCodigo = (valor: unknown): valor is Codigo => typeof valor === "string" && Object.hasOwn(TEXTOS, valor);
 
+/** O que o servidor recusou. Quem responde também pode ser o Cloudflare, com HTML. */
+export function lerFalha(corpo: string, esperar: string | null): Falha {
+  let lido = null as { erro?: unknown; campos?: Falha["campos"] } | null;
+  try {
+    lido = JSON.parse(corpo) as typeof lido;
+  } catch {
+    // Não é JSON.
+  }
+  return { codigo: ehCodigo(lido?.erro) ? lido.erro : "erro_interno", campos: lido?.campos ?? {}, esperarS: Number(esperar) || 0 };
+}
+
 export type Resposta<T> = { ok: true; dados: T } | { ok: false; falha: Falha };
 type Pedido = {
   metodo?: "GET" | "POST" | "PUT" | "DELETE";
@@ -124,10 +138,7 @@ export async function chamar<T>(caminho: string, { metodo = "GET", corpo, desist
       ...(manter && { keepalive: true }),
     });
     if (resposta.ok) return { ok: true, dados: (resposta.status === 200 || resposta.status === 201 ? await resposta.json() : undefined) as T };
-    // Quem responde pode ser o Cloudflare, com HTML.
-    const lido = (await resposta.json().catch(() => null)) as { erro?: unknown; campos?: Falha["campos"] } | null;
-    const codigo = ehCodigo(lido?.erro) ? lido.erro : "erro_interno";
-    return { ok: false, falha: { codigo, campos: lido?.campos ?? {}, esperarS: Number(resposta.headers.get("Retry-After")) || 0 } };
+    return { ok: false, falha: lerFalha(await resposta.text().catch(() => ""), resposta.headers.get("Retry-After")) };
   } catch {
     return { ok: false, falha: SEM_INTERNET };
   }
@@ -150,7 +161,7 @@ export const CABECALHO_DO_CAMINHO = "x-caminho-da-pagina";
 
 /** Para onde ir depois de entrar. Só estes caminhos: um link de fora não escolhe outro. */
 export const DESTINOS: readonly string[] = [
-  "/hoje", "/plano", "/edital", "/conta", "/enviar", "/cargo", "/conferir", "/horas", "/quanto-ja-sabe", "/plano-pronto", "/nao-cabe", "/o-que-mudou",
+  "/hoje", "/plano", "/edital", "/conta", "/enviar", "/lendo", "/cargo", "/conferir", "/horas", "/quanto-ja-sabe", "/plano-pronto", "/nao-cabe", "/o-que-mudou",
 ];
 export const destinoSeguro = (volta: string | string[] | undefined): string =>
   typeof volta === "string" && DESTINOS.includes(volta) ? volta : "/hoje";

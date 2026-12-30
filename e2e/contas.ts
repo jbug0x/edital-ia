@@ -74,6 +74,12 @@ export async function vencerLinks(email: string) {
   const { rowCount } = await noBanco("UPDATE edital.links_de_conta SET expira_em = now() - interval '1 minute' WHERE email = $1", [email]);
   expect(rowCount, "havia link para vencer").toBeGreaterThan(0);
 }
+/** Como se a pessoa já tivesse enviado `quantos` PDFs, o mais antigo há `horas`. */
+export const gastarEnvios = (email: string, quantos: number, horas: number) =>
+  noBanco(
+    "INSERT INTO edital.envios (edital_id, usuario_id, enviado_em) SELECT gen_random_uuid(), id, now() - $3 * interval '1 hour' + n * interval '1 minute' FROM edital.contas, generate_series(0, $2::int - 1) n WHERE email = $1",
+    [email, quantos, horas],
+  );
 /** Apaga só o que os testes criaram. */
 export async function limparContasDeTeste() {
   const daqui = [`%@${DOMINIO}`];

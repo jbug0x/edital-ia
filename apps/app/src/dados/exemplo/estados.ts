@@ -93,7 +93,7 @@ export const ESTADOS = {
   "nao-e-pdf": { telas: ["/enviar"], rotulo: "Não é PDF", cena: erroDeEnvio("nao_e_pdf") },
   corrompido: { telas: ["/enviar"], rotulo: "Arquivo com defeito", cena: erroDeEnvio("corrompido") },
   demorou: { telas: ["/enviar"], rotulo: "Leitura demorou", cena: erroDeEnvio("tempo_esgotado") },
-  "falha-nossa": { telas: ["/enviar"], rotulo: "Falha nossa", cena: erroDeEnvio("pedido_invalido") },
+  "falha-nossa": { telas: ["/enviar"], rotulo: "Falha nossa", cena: erroDeEnvio("falha_interna") },
   "nao-e-edital": { telas: ["/enviar"], rotulo: "Não é edital", cena: erroDeEnvio("nao_e_edital") },
   "sem-conexao": { telas: ["/enviar"], rotulo: "Conexão caiu", cena: erroDeEnvio("conexao") },
 

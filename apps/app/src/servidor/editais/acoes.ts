@@ -58,6 +58,7 @@ export const listar = rota("leitura", { limite: "ler" }, () =>
       .select({
         id: editais.id,
         situacao: editais.situacao,
+        falha: editais.falha,
         versao: editais.versao,
         inicio: editais.inicio,
         criadoEm: editais.criadoEm,

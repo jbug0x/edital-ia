@@ -17,7 +17,7 @@ import { lojaDe, type Loja } from "./loja";
 import { paginaDoExemplo } from "./pagina";
 
 // No site, vêm da configuração do leitor (LIMITE_MB e LIMITE_PAGINAS).
-const LIMITES: Limites = { megabytes: 50, paginas: 300 };
+const LIMITES: Limites = { megabytes: 50, paginas: 300, escaneadas: 40, porDia: 5 };
 
 function leituraDe(etapa: Leitura["etapa"], cena: Cena): Leitura {
   if (etapa !== "paginas") return { etapa };

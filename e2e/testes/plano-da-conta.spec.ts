@@ -89,11 +89,14 @@ test("digitar o edital, montar o plano, estudar, sair e encontrar tudo em outro 
   await page.goto("/hoje");
   await expect(main(page).getByRole("heading", { name: "Você ainda não tem um plano" })).toBeVisible();
   await semDefeito(page, "conta sem edital");
-  await elo(page, "Digitar os dados do edital").click();
+  await elo(page, "Começar").click();
+  await expect(titulo(page)).toHaveText("Envie o PDF ou digite os dados");
+  await elo(page, "Digitar os dados").click();
+  await expect(page).toHaveURL("/cargo?edital=novo");
 
   await expect(titulo(page)).toHaveText("Digite os dados do edital");
   await expect(titulo(page)).toBeFocused();
-  await expect(main(page).getByText("O site ainda não lê o PDF.")).toBeVisible();
+  await expect(main(page).getByText("O site ainda não separa os dados do PDF.")).toBeVisible();
   await botao(page, "Continuar").click();
   await expect(main(page).getByLabel("Nome do cargo")).toBeFocused();
   await expect(main(page).getByLabel("Nome do cargo")).toHaveAccessibleDescription("Escreva o nome do cargo.");
@@ -451,6 +454,8 @@ test("só com o teclado dá para digitar o edital e marcar uma tarefa", async ({
     await expect(alvo).toBeInViewport({ ratio: 1 });
   };
   await page.goto("/enviar");
+  await ate(elo(page, "Digitar os dados"));
+  await page.keyboard.press("Enter");
   await ate(main(page).getByLabel("Nome do cargo"));
   await page.keyboard.type("Cargo");
   await page.keyboard.press("Enter");

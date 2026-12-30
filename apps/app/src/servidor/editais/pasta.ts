@@ -2,6 +2,8 @@ import "server-only";
 import { accessSync, constants, mkdirSync } from "node:fs";
 import { resumirErro } from "@edital/banco";
 import { limparPelaIdade } from "@edital/banco/pdfs";
+import type { PdfDaConta } from "../../dados/tipos";
+import { LIMITES } from "./limites";
 
 const HORA = 3_600_000;
 
@@ -10,6 +12,12 @@ export const pastaDosPdfs = (): string | undefined => process.env.PASTA_DOS_PDFS
 
 /** Onde guardar um PDF novo, ou undefined se o envio está desligado. Só "1" liga: sem a IA, a produção fica sem ele (D36). */
 export const pastaDeEnvio = (): string | undefined => (process.env.ENVIO_DE_PDF === "1" ? pastaDosPdfs() : undefined);
+
+/** O que as telas sabem do envio. */
+export function envioParaAsTelas(): PdfDaConta {
+  const { megabytes, paginas, escaneadas, porDia } = LIMITES.pdf;
+  return { ligado: pastaDeEnvio() !== undefined, limites: { megabytes, paginas, escaneadas, porDia } };
+}
 
 /** Para instrumentation.ts. Com a pasta errada, o resto do site funciona e o envio responde erro. */
 export function cuidarDosPdfs(): void {

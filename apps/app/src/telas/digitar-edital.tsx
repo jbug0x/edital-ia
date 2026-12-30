@@ -48,8 +48,8 @@ function FormularioDoCargo({ cargo, orgao, rotulo, gravar }: Props) {
   );
 }
 
-/** Enquanto o site não lê PDF, a pessoa digita o que está no edital. */
-export const DigitarEdital = ({ conta }: { conta: EditaisDaConta }) => (
+/** Enquanto o site não tira os dados do PDF, a pessoa digita o que está no edital. */
+export const DigitarEdital = ({ conta, gravar }: { conta: EditaisDaConta } & Pick<Props, "gravar">) => (
   <Caderno
     passo={PASSO}
     abertura={
@@ -60,9 +60,9 @@ export const DigitarEdital = ({ conta }: { conta: EditaisDaConta }) => (
     }
   >
     <Aviso>
-      <p>O site ainda não lê o PDF. Por enquanto, quem passa os dados do edital para cá é você.</p>
+      <p>{conta.pdf.ligado ? "O site ainda não separa os dados do PDF." : "O site ainda não lê o PDF."} Por enquanto, quem passa os dados do edital para cá é você.</p>
     </Aviso>
-    <FormularioDoCargo rotulo="Continuar" gravar={conta.criar} />
+    <FormularioDoCargo rotulo="Continuar" gravar={gravar} />
   </Caderno>
 );
 

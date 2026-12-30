@@ -79,8 +79,9 @@ main > .prateleira-caixa, section > .prateleira-caixa { margin-top: 2.5rem; }
 .dia .veio .nota { display: none; }
 .dia .veio .titulo { -webkit-line-clamp: 1; }
 .dia .veio:not(.livreto) { justify-content: flex-start; padding-top: 0.4rem; }
-/* No livreto não sobra lugar: o dia de antes está na lista embaixo. */
+/* No livreto e no livro fino não sobra lugar: o dia de antes está na lista embaixo. */
 .dia .veio.livreto .etiqueta { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@container livro (height < 3.4rem) { .dia .etiqueta { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 .gato { display: block; width: 88%; max-width: 11rem; margin: 0 auto; }
 .gato .g1 { fill: #1a1512; }
 .gato .g2 { fill: none; stroke: #f4eedd; stroke-width: 2.6; stroke-linecap: round; }
